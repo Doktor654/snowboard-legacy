@@ -33,6 +33,8 @@ func _init() -> void:
 		"marker_set": [_btn(JOY_BUTTON_BACK), _key(KEY_T)],
 		"marker_go": [_btn(JOY_BUTTON_Y), _key(KEY_R)],
 		"pause": [_btn(JOY_BUTTON_START), _key(KEY_ESCAPE)],
+		"ui_accept": [_btn(JOY_BUTTON_A), _key(KEY_ENTER), _key(KEY_KP_ENTER), _key(KEY_SPACE)],
+		"ui_cancel": [_btn(JOY_BUTTON_B), _key(KEY_ESCAPE)],
 		"debug_panel": [_key(KEY_F1)],
 	}
 	for a: String in map:

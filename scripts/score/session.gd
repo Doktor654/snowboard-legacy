@@ -89,7 +89,10 @@ func _physics_process(dt: float) -> void:
 		return
 	# djup snö bromsar först, sedan återställs man
 	var off := course.field.off_piste(p.x, p.z)
-	_off = _off + dt if off > 14.0 or (off > 5.0 and rider.speed() < 2.0 and not rider.waiting) else 0.0
+	if off > 14.0 or (off > 5.0 and rider.speed() < 2.5 and not rider.waiting):
+		_off += dt
+	else: # studsar man mellan träd ska tiden inte börja om
+		_off = 0.0 if off < 5.0 else maxf(0.0, _off - dt * 0.5)
 	if off > 40.0 or _off > 2.5 or -p.z < -25.0:
 		_back_on_piste()
 

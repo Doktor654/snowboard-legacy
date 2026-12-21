@@ -1,0 +1,312 @@
+class_name Menu
+extends CanvasLayer
+## Pausmeny, garderob, utmaningar, kontroller, inställningar och resultatlapp.
+
+signal look_changed
+
+var session: Session
+var sound: Sound
+var atmo: Atmosphere
+var hud: Hud
+var _fresh: Array[Dictionary] = [] ## klarade utmaningar under åket
+var _root: Control
+var _list: VBoxContainer
+var _page: PanelContainer
+var _result: Sticker
+var _open := false
+var _preview: SubViewport
+var _model: RiderVisual
+var _shade: ColorRect
+var _sub := ""
+
+
+func setup(s: Session, snd: Sound, a: Atmosphere) -> void:
+	session = s; sound = snd; atmo = a
+	layer = 20
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_root = Control.new()
+	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_root.visible = false
+	add_child(_root)
+	_shade = ColorRect.new()
+	_shade.color = Color(0.10, 0.09, 0.10, 0.62)
+	_shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_root.add_child(_shade)
+	_list = VBoxContainer.new()
+	_list.position = Vector2(120, 270)
+	_list.add_theme_constant_override("separation", 6)
+	_root.add_child(_list)
+	_page = PanelContainer.new()
+	_page.add_theme_stylebox_override("panel", Style.sticker_box(Style.PAPER, 10, 34))
+	_page.position = Vector2(690, 130)
+	_page.custom_minimum_size = Vector2(1110, 0)
+	_root.add_child(_page)
+	s.finished.connect(_show_result)
+	s.challenges.completed.connect(func(c: Dictionary) -> void: _fresh.append(c))
+	s.respawned.connect(func() -> void: _fresh.clear())
+
+
+func _unhandled_input(e: InputEvent) -> void:
+	if e.is_action_pressed("pause"):
+		if _open:
+			close()
+		else:
+			open_pause()
+	elif _open and e.is_action_pressed("ui_cancel") and not session.done:
+		if _sub != "":
+			open_pause()
+		else:
+			close()
+
+
+func _btn(t: String, cb: Callable, size := 46) -> Button:
+	var b := Button.new()
+	b.text = t
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.add_theme_font_override("font", Style.fat())
+	b.add_theme_font_size_override("font_size", size)
+	for st: String in ["normal", "hover", "pressed"]:
+		b.add_theme_stylebox_override(st, Style.box(Color(0, 0, 0, 0), Color.TRANSPARENT, 0, 8, 10))
+	b.add_theme_stylebox_override("focus", Style.sticker_box(Style.RED, 12, 10))
+	for c: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+		b.add_theme_color_override(c, Style.PAPER)
+	b.pressed.connect(func() -> void: sound.play("slap", 0.6); cb.call())
+	b.focus_entered.connect(func() -> void: sound.play("tick", 0.5))
+	b.mouse_entered.connect(b.grab_focus)
+	return b
+
+
+func _clear(n: Node) -> void:
+	for c in n.get_children():
+		n.remove_child(c)
+		c.queue_free()
+
+
+func _show() -> void:
+	_open = true
+	_root.visible = true
+	if hud: hud.visible = false
+	get_tree().paused = true
+	sound.duck = 1.0
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+func close() -> void:
+	_open = false; _sub = ""
+	_root.visible = false
+	if hud: hud.visible = true
+	get_tree().paused = false
+	sound.duck = 0.0
+	session.rider.inp.swallow()
+	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
+	Game.save()
+
+
+func open_pause(focus := 0) -> void:
+	_sub = ""
+	_show()
+	_clear(_list)
+	var items: Array = [["Keep riding", close], ["Back to the top", func() -> void: close(); session.restart_top()],
+		["Go to marker", func() -> void: close(); session.go_marker()], ["Locker", _locker], ["Settings", _settings], ["Quit", _quit]]
+	if session.done:
+		items.pop_front()
+	for i in items.size():
+		var b := _btn(items[i][0], items[i][1])
+		_list.add_child(b)
+		if i == focus:
+			b.grab_focus.call_deferred()
+	if session.done:
+		return
+	_overview()
+
+
+func _quit() -> void:
+	Game.save()
+	get_tree().quit()
+
+
+func _page_new(t: String) -> VBoxContainer:
+	_clear(_page)
+	_page.visible = true
+	_page.reset_size()
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 8)
+	_page.add_child(v)
+	v.add_child(Style.label(t, 60, Style.INK))
+	return v
+
+
+## Pausens första sida: utmaningar och kontroller tillsammans
+func _overview() -> void:
+	var v := _page_new("Challenges  %d / %d" % [session.challenges.done_count(), Challenges.LIST.size()])
+	var g := GridContainer.new()
+	g.columns = 2
+	g.add_theme_constant_override("h_separation", 26); g.add_theme_constant_override("v_separation", 6)
+	v.add_child(g)
+	for c in Challenges.LIST:
+		var done := session.challenges.is_done(c.id)
+		var it: Dictionary = Looks.ITEMS[c.unlock[0]][c.unlock[1]]
+		var b := VBoxContainer.new()
+		b.custom_minimum_size.x = 505
+		b.add_theme_constant_override("separation", -6)
+		b.add_child(Style.label(("DONE  " if done else "") + c.name, 34, Style.TEAL if done else Style.RED))
+		b.add_child(Style.label(c.text, 20, Style.INK, Style.pen()))
+		b.add_child(Style.label("%s: %s" % [Looks.TITLES[c.unlock[0]], it.name], 17, Color(Style.INK, 0.6), Style.pen()))
+		g.add_child(b)
+	v.add_child(Style.label("Controls", 44))
+	var cg := GridContainer.new()
+	cg.columns = 4
+	cg.add_theme_constant_override("h_separation", 22); cg.add_theme_constant_override("v_separation", 0)
+	v.add_child(cg)
+	for a: Array in [["Left stick", "Turn, spin, flip, balance"], ["A", "Hold and let go to ollie"], ["Stick up / down", "Tuck / brake"], ["B", "Revert to switch"],
+			["Right stick in air", "Grab, let go to land"], ["LT / RT", "Tweak a grab, turn on a rail"], ["Back", "Set session marker"], ["Y", "Back to marker"],
+			["Right stick on snow", "Look around"], ["Start / F1", "Pause / tuning panel"]]:
+		cg.add_child(Style.label(a[0], 21, Style.RED)); cg.add_child(Style.label(a[1], 17, Style.INK, Style.pen()))
+	v.add_child(Style.label("Best run %s     Best combo %s" % [Hud.num(int(Game.data.best_score)), Hud.num(int(Game.data.best_combo))], 28, Style.PURPLE))
+
+
+# ------------------------------------------------------------------ garderob
+
+func _locker() -> void:
+	_sub = "locker"
+	_clear(_list)
+	var v := _page_new("Locker")
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 24)
+	v.add_child(h)
+	var svc := SubViewportContainer.new()
+	svc.stretch = true
+	svc.custom_minimum_size = Vector2(640, 660)
+	h.add_child(svc)
+	_preview = SubViewport.new()
+	_preview.own_world_3d = true
+	_preview.msaa_3d = Viewport.MSAA_4X
+	svc.add_child(_preview)
+	_stage(_preview)
+	var boards := HBoxContainer.new()
+	boards.add_theme_constant_override("separation", 14)
+	h.add_child(boards)
+	for side: String in ["top", "base"]:
+		var col := VBoxContainer.new()
+		var t := TextureRect.new()
+		t.name = side
+		t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		t.custom_minimum_size = Vector2(150, 600)
+		t.flip_h = side == "base"
+		var clip := PanelContainer.new() # rundad brädform
+		clip.add_theme_stylebox_override("panel", Style.box(Color.WHITE, Color.WHITE, 0, 74, 0))
+		clip.clip_children = CanvasItem.CLIP_CHILDREN_ONLY
+		clip.add_child(t)
+		col.add_child(clip)
+		var l := Style.label("Top" if side == "top" else "Base", 24)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		col.add_child(l)
+		boards.add_child(col)
+	var tops := boards.find_children("*", "TextureRect", true, false)
+	var refresh := func() -> void:
+		_model.apply_look(Game.data.look)
+		tops[0].texture = load("res://assets/textures/board_%d_top.png" % Looks.current("board"))
+		tops[1].texture = load("res://assets/textures/board_%d_base.png" % Looks.current("board"))
+		look_changed.emit()
+	refresh.call()
+	for c in Looks.CATS:
+		var b := Chooser.new(self, c, refresh)
+		_list.add_child(b)
+	_list.add_child(_btn("Done", open_pause.bind(3)))
+	(_list.get_child(0) as Control).grab_focus.call_deferred()
+
+
+func _stage(vp: SubViewport) -> void:
+	var env := WorldEnvironment.new()
+	env.environment = Environment.new()
+	env.environment.background_mode = Environment.BG_COLOR
+	env.environment.background_color = Color("b9b19c")
+	env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.environment.ambient_light_color = Color("a8b8d8"); env.environment.ambient_light_energy = 0.8
+	vp.add_child(env)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-32, 58, 0); sun.light_color = Color("ffe0b0"); sun.light_energy = 1.5; sun.shadow_enabled = true
+	vp.add_child(sun)
+	_model = RiderVisual.new()
+	_model.force_pose = "idle"
+	vp.add_child(_model)
+	var floor_ := MeshInstance3D.new()
+	var pm := PlaneMesh.new(); pm.size = Vector2(8, 8)
+	floor_.mesh = pm
+	var m := StandardMaterial3D.new(); m.albedo_color = Color("d8d3c4")
+	floor_.material_override = m
+	vp.add_child(floor_)
+	var cam := Camera3D.new()
+	cam.fov = 32
+	vp.add_child(cam)
+	cam.look_at_from_position(Vector3(3.3, 1.35, -1.6), Vector3(0, 0.88, 0))
+	cam.make_current()
+
+
+func _process(dt: float) -> void:
+	if _sub == "locker" and is_instance_valid(_model):
+		var x := RiderInput.raw_right().x
+		_model.rotate_y((x * 2.6 if absf(x) > 0.2 else 0.25) * dt)
+
+
+# ------------------------------------------------------------------ inställningar
+
+func _settings() -> void:
+	_sub = "settings"
+	_clear(_list)
+	var v := _page_new("Settings")
+	v.add_child(Style.label("Your own songs go in this folder (mp3, ogg, wav):", 24, Style.INK, Style.pen()))
+	v.add_child(Style.label(Sound.music_dir(), 20, Style.TEAL, Style.pen()))
+	v.add_child(Style.label("F1 opens the tuning panel with every feel value.", 24, Style.INK, Style.pen()))
+	_list.add_child(_opt("Stance", func() -> String: return "Goofy" if Game.data.goofy else "Regular", func(_d: int) -> void: Game.data.goofy = not Game.data.goofy))
+	_list.add_child(_opt("Music", func() -> String: return "%d" % roundi(Game.data.music * 10), func(d: int) -> void: Game.data.music = clampf(Game.data.music + d * 0.1, 0, 1); sound.apply_volumes()))
+	_list.add_child(_opt("Sounds", func() -> String: return "%d" % roundi(Game.data.sfx * 10), func(d: int) -> void: Game.data.sfx = clampf(Game.data.sfx + d * 0.1, 0, 1); sound.apply_volumes()))
+	_list.add_child(_opt("Rumble", func() -> String: return "On" if Game.data.rumble else "Off", func(_d: int) -> void: Game.data.rumble = not Game.data.rumble; Game.rumble(0.5, 0.5, 0.2)))
+	_list.add_child(_opt("Grain", func() -> String: return "%d" % roundi(Game.data.grain * 10), func(d: int) -> void: Game.data.grain = clampf(Game.data.grain + d * 0.1, 0, 1.5); atmo.set_grain(Game.data.grain)))
+	_list.add_child(_opt("Fullscreen", func() -> String: return "On" if Game.data.fullscreen else "Off", func(_d: int) -> void: Game.data.fullscreen = not Game.data.fullscreen; Game.apply_window()))
+	_list.add_child(_btn("Next song", sound.next_track))
+	_list.add_child(_btn("Done", open_pause.bind(4)))
+	(_list.get_child(0) as Control).grab_focus.call_deferred()
+
+
+func _opt(t: String, get_: Callable, change: Callable) -> Button:
+	var b := _btn("", func() -> void: pass, 40)
+	var up := func() -> void: b.text = "%s   <  %s  >" % [t, get_.call()]
+	up.call()
+	b.pressed.connect(func() -> void: change.call(1); up.call())
+	b.gui_input.connect(func(e: InputEvent) -> void:
+		for a: Array in [["ui_left", -1], ["ui_right", 1]]:
+			if e.is_action_pressed(a[0]):
+				change.call(a[1]); up.call(); sound.play("tick", 0.7)
+				b.accept_event())
+	return b
+
+
+# ------------------------------------------------------------------ resultat
+
+func _show_result(r: Dictionary) -> void:
+	await get_tree().create_timer(1.6).timeout
+	if not session.done:
+		return
+	open_pause()
+	var v := _page_new("Bottom of the hill")
+	var rows: Array = [["Score", Hud.num(r.score)], ["Time", "%d:%04.1f" % [int(r.time) / 60, fmod(r.time, 60.0)]], ["Bails", str(r.bails)],
+		["Best combo", Hud.num(r.best_combo)], ["Best trick", "%s  +%s" % [r.best_trick.name, Hud.num(r.best_trick.points)] if r.best_trick else "None, just cruising"]]
+	for a: Array in rows:
+		var h := HBoxContainer.new()
+		var l := Style.label(a[0], 34, Style.INK, Style.pen()); l.custom_minimum_size.x = 320
+		h.add_child(l); h.add_child(Style.label(a[1], 54, Style.RED))
+		v.add_child(h)
+	if not r.from_top:
+		v.add_child(Style.label("Started from the marker, so this one doesn't count as a full run.", 22, Style.INK, Style.pen()))
+	v.add_child(Style.label("Best run  %s" % Hud.num(int(Game.data.best_score)), 40, Style.PURPLE))
+	for c in _fresh:
+		var it: Dictionary = Looks.ITEMS[c.unlock[0]][c.unlock[1]]
+		v.add_child(Style.label("%s done. New %s: %s" % [c.name, Looks.TITLES[c.unlock[0]].to_lower(), it.name], 28, Style.TEAL, Style.pen()))
+	if r.record:
+		_result = Sticker.new(Style.GOLD, 80, 28)
+		_page.get_child(0).add_child(_result)
+		_result.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		_result.put("New best")
+		_result.slap.call_deferred(-4)
+		sound.play("slap")

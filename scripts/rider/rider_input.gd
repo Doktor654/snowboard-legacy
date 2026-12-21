@@ -22,6 +22,7 @@ var enabled := true
 var _cand: Grab = Grab.NONE
 var _cand_time := 0.0
 var _tw_armed := true
+var _ignore_jump := false
 
 
 static func raw_left() -> Vector2:
@@ -44,6 +45,9 @@ func poll(dt: float) -> void:
 	var rs := raw_right()
 	look = _dead(rs, t.stick_deadzone)
 	var down := Input.is_action_pressed("jump")
+	if _ignore_jump: # knappen som stängde menyn ska inte bli en ollie
+		_ignore_jump = down
+		down = false
 	jump_pressed = down and not jump
 	jump_released = jump and not down
 	jump = down
@@ -55,6 +59,11 @@ func poll(dt: float) -> void:
 	elif absf(tweak) < 0.25:
 		_tw_armed = true
 	_poll_grab(rs, dt)
+
+
+func swallow() -> void:
+	_ignore_jump = true
+	jump = false
 
 
 func _dead(v: Vector2, dz: float) -> Vector2:

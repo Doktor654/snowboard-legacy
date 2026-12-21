@@ -74,7 +74,7 @@ extends Resource
 @export_range(0.0, 2.0, 0.01) var balance_harder := 0.32 ## Ökning per sekund
 @export_range(0.0, 10.0, 0.01) var balance_control := 3.4
 @export_range(0.0, 3.0, 0.01) var balance_wobble := 0.55
-@export_range(0.5, 5.0, 0.05) var balance_bail_rate := 2.6 ## Tippar man fortare än så blir det bail
+@export_range(0.5, 5.0, 0.05) var balance_bail_rate := 2.05 ## Tippar man fortare än så blir det bail
 @export_range(1.0, 20.0, 0.1) var rail_turn_speed := 9.0
 
 @export_group("Kamera")

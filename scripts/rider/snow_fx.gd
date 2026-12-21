@@ -14,6 +14,10 @@ var _prev := Vector3.INF
 static var _soft: Texture2D
 
 
+static func free_shared() -> void:
+	_soft = null
+
+
 func setup(r: RiderBody, t: Terrain, v: RiderVisual) -> void:
 	rider = r; terrain = t; vis = v
 	if _soft == null:

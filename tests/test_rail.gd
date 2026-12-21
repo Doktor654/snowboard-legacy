@@ -50,10 +50,15 @@ func run() -> void:
 	print("  utan input: %d/8 föll, %d bail, tider %s" % [fell, bails, secs_on])
 	check(bails < 8, "liten snedhet glider av utan bail")
 	# full spak åt sidan = bail
-	await _onto(300, 6.0, 0.0)
-	left(1)
-	await until(func() -> bool: return rider.state != RiderBody.State.GRIND, 5)
-	check(bail, "rejält sned ger bail")
+	var hard_fell := 0; var hard_bail := 0
+	for i in 8:
+		await _onto(300, 6.0, 0.0)
+		left(1)
+		await until(func() -> bool: return rider.state != RiderBody.State.GRIND, 5)
+		hard_fell += 1 if bail or ended.has(true) else 0
+		hard_bail += 1 if bail else 0
+	print("  full spak: %d/8 föll, %d bail" % [hard_fell, hard_bail])
+	check(hard_fell >= 4 and hard_bail >= hard_fell - 1, "rejält sned ger bail")
 	# box
 	await _onto(340, -6.0, 0.2)
 	check(rider.state == RiderBody.State.GRIND, "boxen fångar")

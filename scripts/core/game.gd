@@ -21,6 +21,13 @@ func _enter_tree() -> void:
 	load_tuning()
 	if not testing:
 		_load()
+		apply_window()
+
+
+func apply_window() -> void:
+	if testing or DisplayServer.get_name() == "headless":
+		return
+	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if data.fullscreen else DisplayServer.WINDOW_MODE_WINDOWED)
 
 
 func load_tuning(force_default := false) -> void:

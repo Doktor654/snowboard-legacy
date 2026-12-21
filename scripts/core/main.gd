@@ -10,6 +10,9 @@ var rails: Array[GrindRail] = []
 var course: Course
 var test_slope := false
 var vis: RiderVisual
+var atmo: Atmosphere
+var menu: Menu
+var hud: Hud
 var session: Session
 
 
@@ -37,9 +40,34 @@ func _ready() -> void:
 	add_child(cam)
 	cam.setup(rider, Game.tuning)
 	cam.make_current()
+	if session:
+		var sound := Sound.new()
+		add_child(sound)
+		sound.setup(rider)
+		hud = Hud.new()
+		add_child(hud)
+		hud.setup(session, sound)
+		menu = Menu.new()
+		add_child(menu)
+		menu.hud = hud
+		menu.setup(session, sound, atmo)
+		menu.look_changed.connect(func() -> void: vis.apply_look(Game.data.look))
+		var flag := MarkerFlag.new()
+		add_child(flag)
+		session.marker_changed.connect(flag.place)
+		if not Game.testing:
+			Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
 	panel = DebugPanel.new()
 	panel.rider = rider
 	add_child(panel)
+
+
+## Släpp delade resurser så att spelet stänger rent
+func _exit_tree() -> void:
+	Scenery.free_shared()
+	Style.free_shared()
+	RiderVisual.free_shared()
+	SnowFx.free_shared()
 
 
 func _build_course() -> void:
@@ -75,7 +103,8 @@ func _ground_and_light() -> void:
 	terrain = Terrain.new()
 	add_child(terrain)
 	terrain.build(field, m)
-	add_child(Atmosphere.new())
+	atmo = Atmosphere.new()
+	add_child(atmo)
 
 
 ## Tre oberoende sömlösa brus i r, g och b

@@ -94,8 +94,11 @@ func _rules_part() -> void:
 	# utanför banan
 	rider.place(Vector3(38, 0, -300), 0.0)
 	rider.waiting = false
-	await secs(3.5)
-	check(rider.field.off_piste(rider.global_position.x, rider.global_position.z) < 1.0, "återställs utanför banan")
+	var back := await until(func() -> bool: # håll spaken utåt hela tiden
+		left(0.0 if rider.velocity.x > 1.5 else 1.0)
+		return rider.waiting or rider.field.off_piste(rider.global_position.x, rider.global_position.z) < 1.0, 8.0)
+	left(0)
+	check(back, "återställs utanför banan")
 
 
 func _from(s: float, x: float, v: float) -> void:

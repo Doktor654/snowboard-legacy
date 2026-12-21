@@ -5,3 +5,7 @@ shots/
 *.blend1
 __pycache__/
 *.tmp
+
+music/*
+!music/README.txt
+!music/.gdignore

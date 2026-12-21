@@ -36,6 +36,10 @@ static func material(n: String) -> Material:
 	return m
 
 
+static func free_shared() -> void:
+	_mats = {}
+
+
 static func dress(m: Mesh) -> void:
 	for i in m.get_surface_count():
 		m.surface_set_material(i, material(m.surface_get_material(i).resource_name))
@@ -51,6 +55,7 @@ func build(c: Course) -> void:
 		meshes[str(mi.name)] = mi.mesh
 	root.free()
 	_rails()
+	_lips()
 	_forest()
 	_lift()
 	_spots()
@@ -109,6 +114,36 @@ func solid(p: Vector3, size: Vector3, yaw := 0.0) -> void:
 	add_child(b)
 	b.global_position = p + Vector3.UP * size.y * 0.5
 	b.rotation.y = yaw
+
+
+## Blå färg på läppen och knölen så att hoppen går att läsa mot vit snö
+func _lips() -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for k in field.kickers:
+		if k.ride_on:
+			continue
+		for line: Array in [[k.lip - 0.34, 0.30, k.width - 0.1], [k.lip + k.deck - 0.2, 0.22, k.land_width - 0.3]]:
+			var n := int(line[2] * 4.0)
+			for i in n:
+				var x0 := lerpf(-line[2], line[2], float(i) / n); var x1 := lerpf(-line[2], line[2], float(i + 1) / n)
+				var q: Array[Vector3] = []
+				for c: Vector2 in [Vector2(x0, 0), Vector2(x1, 0), Vector2(x1, line[1]), Vector2(x0, line[1])]:
+					var z: float = -(line[0] + c.y)
+					q.append(Vector3(k.x + c.x, field.height(k.x + c.x, z) + 0.03, z))
+				for j: int in [0, 2, 1, 0, 3, 2]:
+					st.set_normal(Vector3.UP)
+					st.add_vertex(q[j])
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.10, 0.34, 0.78, 0.62)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.roughness = 1.0
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
 
 
 func _forest() -> void:

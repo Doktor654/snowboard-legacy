@@ -322,7 +322,7 @@ func _move(dt: float) -> void:
 		var along := n.cross(UP)
 		var vt := velocity.dot(along)
 		if absf(vt) < 2.5:
-			var away := (global_position - (col.get_collider() as Node3D).global_position).dot(along)
+			var away := (global_position - (col.get_collider_shape() as Node3D).global_position).dot(along)
 			vt = 2.5 * signf(away if absf(away) > 0.05 else 1.0)
 		velocity = along * vt + n * 0.6 + UP * velocity.y
 		bumped.emit(hit / t.hard_hit)

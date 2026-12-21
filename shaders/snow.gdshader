@@ -4,7 +4,7 @@ render_mode specular_disabled;
 uniform sampler2D track_map : filter_linear, repeat_disable, hint_default_black;
 uniform sampler2D noise_tex : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec4 track_rect;
-uniform vec3 snow_color : source_color = vec3(0.90, 0.915, 0.95);
+uniform vec3 snow_color : source_color = vec3(0.80, 0.82, 0.865);
 uniform vec3 deep_color : source_color = vec3(0.50, 0.60, 0.78);
 varying vec3 wp;
 varying float groom;
@@ -30,8 +30,8 @@ void fragment() {
 	}
 	// pistmaskinens räfflor
 	float fw = fwidth(wp.x);
-	float ridge = groom * (1.0 - smoothstep(0.012, 0.05, fw)) * (1.0 - smoothstep(0.02, 0.25, t));
-	g.x += cos(wp.x * 69.8) * 0.34 * ridge;
+	float ridge = groom * (1.0 - smoothstep(0.009, 0.036, fw)) * (1.0 - smoothstep(0.02, 0.25, t));
+	g.x += cos(wp.x * 96.0) * 0.32 * ridge;
 	float lane = smoothstep(0.0, 0.10, abs(fract(wp.x / 5.2) - 0.5) - 0.02);
 	// puder: mjuka drivor
 	vec3 n1 = texture(noise_tex, wp.xz * 0.045).rgb - 0.5;

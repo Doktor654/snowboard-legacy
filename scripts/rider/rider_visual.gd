@@ -48,6 +48,10 @@ var _rag_xf := Transform3D.IDENTITY
 var _t := 0.0
 
 
+static func free_shared() -> void:
+	_lib = {}; _meta = {}
+
+
 func _ready() -> void:
 	var root: Node3D = (load(MODEL) as PackedScene).instantiate()
 	add_child(root)
