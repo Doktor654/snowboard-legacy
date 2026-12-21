@@ -80,12 +80,14 @@ func _chunk_data(i: int) -> Array:
 	var w := xs.size(); var h := ss.size()
 	var v := PackedVector3Array(); v.resize(w * h)
 	var nr := PackedVector3Array(); nr.resize(w * h)
+	var col := PackedColorArray(); col.resize(w * h)
 	var idx := PackedInt32Array(); idx.resize((w - 1) * (h - 1) * 6)
 	var c := 0
 	for r in h:
 		for q in w:
 			v[c] = Vector3(xs[q], field.height(xs[q], -ss[r]), -ss[r])
 			nr[c] = field.normal(xs[q], -ss[r])
+			col[c] = Color(1.0 - smoothstep(-1.5, 3.0, absf(xs[q] - field.center(ss[r])) - field.half_width), 0, 0)
 			c += 1
 	c = 0
 	for r in h - 1:
@@ -98,6 +100,7 @@ func _chunk_data(i: int) -> Array:
 	arr.resize(Mesh.ARRAY_MAX)
 	arr[Mesh.ARRAY_VERTEX] = v
 	arr[Mesh.ARRAY_NORMAL] = nr
+	arr[Mesh.ARRAY_COLOR] = col
 	arr[Mesh.ARRAY_INDEX] = idx
 	# grövre kollision räcker: åkaren läser höjden direkt ur fältet
 	var cx := _axis_x(1.0); var cs := _axis_s(a, a + CHUNK, 1.0)

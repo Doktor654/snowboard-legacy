@@ -9,6 +9,7 @@ var panel: DebugPanel
 var rails: Array[GrindRail] = []
 var course: Course
 var test_slope := false
+var vis: RiderVisual
 var session: Session
 
 
@@ -26,9 +27,12 @@ func _ready() -> void:
 		add_child(session)
 		session.setup(rider, course)
 		session.restart_top()
-	var vis := GreyRider.new()
+	vis = RiderVisual.new()
 	vis.rider = rider
 	add_child(vis)
+	var fx := SnowFx.new()
+	add_child(fx)
+	fx.setup(rider, terrain, vis)
 	cam = FollowCamera.new()
 	add_child(cam)
 	cam.setup(rider, Game.tuning)
@@ -45,7 +49,9 @@ func _build_course() -> void:
 	course.build_rails()
 	rails = course.rails
 	_ground_and_light()
-	course.grey_rails()
+	var sc := Scenery.new()
+	add_child(sc)
+	sc.build(course)
 
 
 func _build_test_slope() -> void:
@@ -65,20 +71,26 @@ func _build_test_slope() -> void:
 func _ground_and_light() -> void:
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/snow.gdshader")
+	m.set_shader_parameter("noise_tex", _rgb_noise())
 	terrain = Terrain.new()
 	add_child(terrain)
 	terrain.build(field, m)
-	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-28, 55, 0)
-	sun.shadow_enabled = true
-	add_child(sun)
-	var we := WorldEnvironment.new()
-	we.environment = Environment.new()
-	we.environment.background_mode = Environment.BG_COLOR
-	we.environment.background_color = Color("c8b8a0")
-	we.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	we.environment.ambient_light_color = Color("8fa0b8")
-	add_child(we)
+	add_child(Atmosphere.new())
+
+
+## Tre oberoende sömlösa brus i r, g och b
+func _rgb_noise() -> ImageTexture:
+	var ch: Array[Image] = []
+	for i in 3:
+		var fn := FastNoiseLite.new()
+		fn.seed = i * 7 + 1; fn.frequency = 0.02; fn.fractal_octaves = 5
+		ch.append(fn.get_seamless_image(256, 256))
+	var img := Image.create_empty(256, 256, true, Image.FORMAT_RGB8)
+	for y in 256:
+		for x in 256:
+			img.set_pixel(x, y, Color(ch[0].get_pixel(x, y).r, ch[1].get_pixel(x, y).r, ch[2].get_pixel(x, y).r))
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
 
 
 func _box(p: Vector3) -> void:

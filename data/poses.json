@@ -1,0 +1,158 @@
+{
+ "fps": 30,
+ "poses": [
+  "idle",
+  "idle_sw",
+  "ride",
+  "ride_sw",
+  "tuck",
+  "tuck_sw",
+  "carve_heel",
+  "carve_heel_sw",
+  "carve_toe",
+  "carve_toe_sw",
+  "deep_heel",
+  "deep_heel_sw",
+  "deep_toe",
+  "deep_toe_sw",
+  "crouch",
+  "crouch_sw",
+  "pop",
+  "pop_sw",
+  "air",
+  "air_sw",
+  "spin_l",
+  "spin_l_sw",
+  "spin_r",
+  "spin_r_sw",
+  "flip",
+  "flip_sw",
+  "grind",
+  "grind_sw",
+  "slide",
+  "slide_sw",
+  "land",
+  "land_sw",
+  "wobble",
+  "wobble_sw",
+  "getup",
+  "getup_sw",
+  "stoked",
+  "stoked_sw",
+  "grab_nose",
+  "grab_nose_sw",
+  "grab_nose_a",
+  "grab_nose_a_sw",
+  "grab_nose_b",
+  "grab_nose_b_sw",
+  "grab_tail",
+  "grab_tail_sw",
+  "grab_tail_a",
+  "grab_tail_a_sw",
+  "grab_tail_b",
+  "grab_tail_b_sw",
+  "grab_melon",
+  "grab_melon_sw",
+  "grab_melon_a",
+  "grab_melon_a_sw",
+  "grab_melon_b",
+  "grab_melon_b_sw",
+  "grab_indy",
+  "grab_indy_sw",
+  "grab_indy_a",
+  "grab_indy_a_sw",
+  "grab_indy_b",
+  "grab_indy_b_sw",
+  "grab_method",
+  "grab_method_sw",
+  "grab_method_a",
+  "grab_method_a_sw",
+  "grab_method_b",
+  "grab_method_b_sw",
+  "grab_mute",
+  "grab_mute_sw",
+  "grab_mute_a",
+  "grab_mute_a_sw",
+  "grab_mute_b",
+  "grab_mute_b_sw",
+  "grab_stalefish",
+  "grab_stalefish_sw",
+  "grab_stalefish_a",
+  "grab_stalefish_a_sw",
+  "grab_stalefish_b",
+  "grab_stalefish_b_sw",
+  "grab_seatbelt",
+  "grab_seatbelt_sw",
+  "grab_seatbelt_a",
+  "grab_seatbelt_a_sw",
+  "grab_seatbelt_b",
+  "grab_seatbelt_b_sw"
+ ],
+ "grabs": {
+  "nose": {
+   "hand": "L",
+   "point": [
+    0,
+    0.085,
+    -0.735
+   ]
+  },
+  "tail": {
+   "hand": "R",
+   "point": [
+    0,
+    0.085,
+    0.735
+   ]
+  },
+  "melon": {
+   "hand": "L",
+   "point": [
+    -0.16,
+    0.055,
+    -0.06
+   ]
+  },
+  "indy": {
+   "hand": "R",
+   "point": [
+    0.16,
+    0.055,
+    0.05
+   ]
+  },
+  "method": {
+   "hand": "L",
+   "point": [
+    -0.16,
+    0.055,
+    -0.14
+   ]
+  },
+  "mute": {
+   "hand": "L",
+   "point": [
+    0.16,
+    0.055,
+    -0.05
+   ]
+  },
+  "stalefish": {
+   "hand": "R",
+   "point": [
+    -0.16,
+    0.055,
+    0.06
+   ]
+  },
+  "seatbelt": {
+   "hand": "L",
+   "point": [
+    0.04,
+    0.085,
+    0.7
+   ]
+  }
+ },
+ "hand": 0.04675000000000001
+}

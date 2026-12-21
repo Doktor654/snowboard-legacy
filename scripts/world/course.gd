@@ -56,17 +56,5 @@ func build_rails() -> void:
 		rail_by_id[r.id] = g
 
 
-func grey_rails() -> void:
-	for g in rails:
-		for i in g.points.size() - 1:
-			var a := g.points[i]; var b := g.points[i + 1]
-			var mi := MeshInstance3D.new()
-			var bm := BoxMesh.new()
-			bm.size = Vector3(g.half_width * 2.0, 0.1, a.distance_to(b))
-			mi.mesh = bm
-			add_child(mi)
-			mi.look_at_from_position((a + b) * 0.5 - Vector3.UP * 0.05, b)
-
-
 func start_pos() -> Vector3:
 	return Vector3(field.center(start_s), 0, -start_s)

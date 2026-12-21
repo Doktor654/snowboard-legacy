@@ -1,0 +1,504 @@
+class_name RiderVisual
+extends Node3D
+## Ritar åkaren: blandar Blender-poser, lägger på fjädring och släng, låser sedan fötter
+## och grepphand med IK. Läser bara av RiderBody.
+
+const MODEL := "res://assets/models/rider.glb"
+const THIGH := 0.43
+const SHIN := 0.40
+const UARM := 0.285
+const FARM := 0.265
+const GRABS: Array[String] = ["nose", "tail", "melon", "indy", "method", "mute", "stalefish", "seatbelt"]
+const SIDES: Array[String] = ["L", "R"]
+
+var rider: RiderBody
+var skel: Skeleton3D
+var body: MeshInstance3D
+var mats := {}
+var force_pose := "" ## För bildscenarier och garderoben
+var force_wind := 0.0
+
+static var _lib := {} ## namn -> [PackedVector4 rotationer, höftposition]
+static var _meta := {}
+
+var _b := {} ## bennamn -> index
+var _w := {} ## posnamn -> vikt
+var _rot: Array[Quaternion] = []
+var _hips := Vector3.ZERO
+var _foot := {} ## vristens målposition och rotation i brädans rum
+var _sink := 0.0 ## knäfjädring, negativt = ihoptryckt
+var _sink_v := 0.0
+var _last_vy := 0.0
+var _twist := 0.0
+var _twist_v := 0.0
+var _last_steer := 0.0
+var _pivot := 0.0
+var _edge := 0.0
+var _land := 0.0
+var _wobble := 0.0
+var _stoked := 0.0
+var _pop := 0.0
+var _grab_w := 0.0
+var _grab_hand := ""
+var _grab_pt := Vector3.ZERO
+var _rag := Ragdoll.new()
+var _rag_rot: Array[Quaternion] = []
+var _rag_hips := Vector3.ZERO
+var _rag_xf := Transform3D.IDENTITY
+var _t := 0.0
+
+
+func _ready() -> void:
+	var root: Node3D = (load(MODEL) as PackedScene).instantiate()
+	add_child(root)
+	skel = root.find_children("*", "Skeleton3D")[0]
+	for m: MeshInstance3D in root.find_children("*", "MeshInstance3D"):
+		if m.name.begins_with("Body"):
+			body = m
+	for i in skel.get_bone_count():
+		_b[skel.get_bone_name(i).replace(".", "_")] = i
+	if _lib.is_empty():
+		_read_poses(root)
+	var ap := root.find_children("*", "AnimationPlayer")
+	if ap.size():
+		ap[0].queue_free()
+	for i in skel.get_bone_count():
+		_rot.append(skel.get_bone_rest(i).basis.get_rotation_quaternion())
+	_rag_rot = _rot.duplicate()
+	for s in SIDES:
+		_foot[s] = skel.get_bone_global_rest(_b["foot_" + s])
+	body.custom_aabb = AABB(Vector3(-2, -1, -2), Vector3(4, 4, 4))
+	_setup_materials(root)
+	apply_look(Game.data.look)
+	if rider:
+		_connect()
+
+
+func _read_poses(root: Node3D) -> void:
+	_meta = JSON.parse_string(FileAccess.get_file_as_string("res://data/poses.json"))
+	var ap: AnimationPlayer = root.find_children("*", "AnimationPlayer")[0]
+	var anim := ap.get_animation(ap.get_animation_list()[0])
+	for k in _meta.poses.size():
+		var t: float = k / float(_meta.fps)
+		var rots: Array[Quaternion] = []
+		for i in skel.get_bone_count():
+			rots.append(skel.get_bone_rest(i).basis.get_rotation_quaternion())
+		var hp := skel.get_bone_rest(_b["hips"]).origin
+		for tr in anim.get_track_count():
+			var bone := skel.find_bone(anim.track_get_path(tr).get_concatenated_subnames())
+			if bone < 0:
+				continue
+			if anim.track_get_type(tr) == Animation.TYPE_ROTATION_3D:
+				rots[bone] = anim.rotation_track_interpolate(tr, t)
+			elif anim.track_get_type(tr) == Animation.TYPE_POSITION_3D and bone == _b["hips"]:
+				hp = anim.position_track_interpolate(tr, t)
+		_lib[_meta.poses[k]] = [rots, hp]
+
+
+func _setup_materials(root: Node3D) -> void:
+	var sh: Shader = load("res://shaders/cloth.gdshader")
+	var spec := { # färg, råhet, metall, fladder
+		"jacket": ["5f6636", 0.92, 0.0, 0.0035], "pants": ["3a3835", 0.95, 0.0, 0.004], "skin": ["d3a07c", 0.6, 0.0, 0.0],
+		"gaiter": ["b8442a", 0.95, 0.0, 0.002], "beanie": ["1d1d1f", 1.0, 0.0, 0.0], "lens": ["ef8420", 0.08, 0.75, 0.0],
+		"frame": ["17171a", 0.5, 0.0, 0.0], "glove": ["26231f", 0.8, 0.0, 0.0], "boot": ["4a4038", 0.8, 0.0, 0.0],
+		"sole": ["bdb29c", 0.9, 0.0, 0.0], "lace": ["d8ccb0", 0.9, 0.0, 0.0], "binding": ["1c1c1f", 0.45, 0.1, 0.0],
+		"board_edge": ["8d9096", 0.3, 0.8, 0.0], "board_top": ["ffffff", 0.35, 0.0, 0.0], "board_base": ["ffffff", 0.3, 0.0, 0.0]}
+	for m: MeshInstance3D in root.find_children("*", "MeshInstance3D"):
+		for i in m.mesh.get_surface_count():
+			var n := m.mesh.surface_get_material(i).resource_name
+			var s: Array = spec.get(n, ["ff00ff", 0.8, 0.0, 0.0])
+			var mt := ShaderMaterial.new()
+			mt.shader = sh
+			mt.set_shader_parameter("tint", Color(s[0]))
+			mt.set_shader_parameter("rough", s[1])
+			mt.set_shader_parameter("metal", s[2])
+			mt.set_shader_parameter("flutter", s[3])
+			if n in ["lens", "board_top", "board_base", "board_edge", "binding", "skin"]:
+				mt.set_shader_parameter("weave", 0.0)
+			var tp := "res://assets/textures/%s.png" % n
+			if ResourceLoader.exists(tp):
+				mt.set_shader_parameter("tex", load(tp))
+				mt.set_shader_parameter("use_tex", true)
+			m.set_surface_override_material(i, mt)
+			mats[n] = mt
+
+
+func apply_look(look: Dictionary) -> void:
+	for c: String in ["jacket", "pants", "beanie"]:
+		mats[c].set_shader_parameter("tint", Color(Looks.ITEMS[c][clampi(look[c], 0, Looks.ITEMS[c].size() - 1)].color))
+	mats["lens"].set_shader_parameter("tint", Color(Looks.ITEMS.goggles[look.goggles].color))
+	for side: String in ["top", "base"]:
+		var p := "res://assets/textures/board_%d_%s.png" % [look.board, side]
+		if ResourceLoader.exists(p):
+			mats["board_" + side].set_shader_parameter("tex", load(p))
+			mats["board_" + side].set_shader_parameter("use_tex", true)
+
+
+func _connect() -> void:
+	rider.landed.connect(func(q: RiderBody.Landing, impact: float) -> void:
+		_sink_v -= clampf(impact * 0.42, 0.0, 5.0)
+		_land = clampf(impact / 9.0, 0.25, 1.0)
+		if q == RiderBody.Landing.SLOPPY:
+			_wobble = 1.0
+		elif q == RiderBody.Landing.CLEAN and rider.air_time > 1.3:
+			_stoked = 1.0)
+	rider.popped.connect(func(p: float, _l: bool) -> void: _pop = clampf(p / 4.0, 0.4, 1.0))
+	rider.bailed.connect(func(_c: String) -> void: _start_ragdoll())
+	rider.recovered.connect(_end_ragdoll)
+	rider.teleported.connect(func() -> void:
+		_rag.active = false; _sink = 0.0; _sink_v = 0.0; _pivot = 0.0; _wobble = 0.0; _stoked = 0.0; _w.clear(); _last_vy = 0.0)
+
+
+# ------------------------------------------------------------------ val av pose
+
+func _targets() -> Dictionary:
+	var g := {}
+	if force_pose != "":
+		return {force_pose: 1.0}
+	var lead_l := rider.switch_stance == bool(Game.data.goofy) # vänster fot främst
+	var sx := "" if lead_l else "_sw"
+	match rider.state:
+		RiderBody.State.GROUND:
+			if rider.waiting:
+				g["idle" + sx] = 1.0
+				return g
+			var ln := clampf(rider.lean / deg_to_rad(rider.t.lean_max_deg), -1.2, 1.2)
+			var toe := (ln > 0.0) == lead_l
+			var a := absf(ln)
+			var deep := smoothstep(0.62, 1.05, a)
+			g["ride" + sx] = maxf(0.0, 1.0 - a * 1.6)
+			g[("carve_toe" if toe else "carve_heel") + sx] = clampf(a * 1.6, 0.0, 1.0) * (1.0 - deep)
+			g[("deep_toe" if toe else "deep_heel") + sx] = deep
+			_mix(g, "tuck" + sx, rider.tuck * 0.9)
+			if rider.brake > 0.05:
+				_mix(g, ("carve_heel" if (rider.brake_side > 0.0) == lead_l else "carve_toe") + sx, rider.brake)
+			_mix(g, "stoked" + sx, smoothstep(0.0, 0.3, _stoked) * smoothstep(1.0, 0.85, _stoked) * (1.0 - a) * 0.9)
+			_mix(g, "crouch" + sx, rider.crouch)
+			_mix(g, "land" + sx, _land * 0.8)
+			_mix(g, "wobble" + sx, _wobble * (0.6 + 0.4 * sin(_t * 9.0)))
+			_mix(g, "getup" + sx, smoothstep(0.25, 0.9, rider.recover))
+		RiderBody.State.AIR:
+			g["air" + sx] = 1.0
+			var sr := clampf(rider.spin_rate / 6.0, -1.0, 1.0)
+			_mix(g, ("spin_l" if (sr > 0.0) == lead_l else "spin_r") + sx, absf(sr) * 0.9)
+			_mix(g, "flip" + sx, clampf(absf(rider.flip_rate) / 5.0, 0.0, 1.0) * 0.85)
+			_mix(g, "pop" + sx, _pop)
+			if rider.grab != RiderInput.Grab.NONE:
+				g.clear()
+				var n: String = "grab_" + GRABS[rider.grab]
+				var tw := rider.tweak
+				g[n + sx] = 1.0 - absf(tw)
+				if absf(tw) > 0.01:
+					g[n + ("_a" if (tw < 0.0) == lead_l else "_b") + sx] = absf(tw)
+			elif rider.land_eta < 0.35: # sträck ut benen och möt snön
+				_mix(g, "ride" + sx, (0.35 - rider.land_eta) / 0.35 * 0.7)
+		RiderBody.State.GRIND:
+			var sl := absf(sin(rider.grind.turn))
+			g["grind" + sx] = 1.0 - sl
+			g["slide" + sx] = sl
+			_mix(g, "crouch" + sx, rider.crouch * 0.8)
+			_mix(g, "wobble" + sx, smoothstep(0.55, 1.0, absf(rider.grind.balance)) * 0.8)
+		RiderBody.State.BAIL:
+			g["getup" + sx] = 1.0
+	return g
+
+
+func _mix(g: Dictionary, n: String, w: float) -> void:
+	if w <= 0.001:
+		return
+	w = minf(w, 1.0)
+	for k: String in g:
+		g[k] *= 1.0 - w
+	g[n] = g.get(n, 0.0) + w
+
+
+func _process(dt: float) -> void:
+	_t += dt
+	_land = move_toward(_land, 0.0, dt * 2.6)
+	_wobble = move_toward(_wobble, 0.0, dt * 1.3)
+	_stoked = move_toward(_stoked, 0.0, dt * 0.75) if _land < 0.2 else _stoked
+	_pop = move_toward(_pop, 0.0, dt * 3.4)
+	var tg := _targets()
+	var rate := 13.0
+	if rider and rider.state == RiderBody.State.AIR:
+		rate = rider.t.grab_speed if rider.grab != RiderInput.Grab.NONE else 9.0
+	elif rider and rider.state == RiderBody.State.GROUND:
+		rate = 15.0
+	var k := 1.0 if _w.is_empty() or force_pose != "" else 1.0 - exp(-rate * dt)
+	var sum := 0.0
+	for n: String in tg:
+		if not _w.has(n):
+			_w[n] = 0.0
+	for n: String in _w.keys():
+		_w[n] = lerpf(_w[n], tg.get(n, 0.0), k)
+		if _w[n] < 0.002 and not tg.has(n):
+			_w.erase(n)
+		else:
+			sum += _w[n]
+	_blend(sum)
+	if rider and force_pose == "":
+		_place(dt)
+		_springs(dt)
+		_grab_target(dt)
+	_feet()
+	if _grab_w > 0.01:
+		_reach(_grab_hand, _grab_pt, smoothstep(0.0, 1.0, _grab_w))
+	if rider and (_rag.active or rider.recover > 0.0) and force_pose == "":
+		_ragdoll_layer(dt)
+	_commit()
+	var wind := force_wind if rider == null else clampf(rider.speed() / 16.0, 0.12, 1.6)
+	mats["jacket"].set_shader_parameter("wind", wind)
+	mats["pants"].set_shader_parameter("wind", wind)
+	mats["gaiter"].set_shader_parameter("wind", wind)
+
+
+func _blend(sum: float) -> void:
+	var first := true
+	var acc := 0.0
+	for n: String in _w:
+		var w: float = _w[n] / maxf(sum, 0.001)
+		if w <= 0.0:
+			continue
+		var src: Array = _lib[n]
+		if first:
+			for i in _rot.size():
+				_rot[i] = src[0][i]
+			_hips = src[1]
+			acc = w; first = false
+		else:
+			acc += w
+			var f := w / acc
+			for i in _rot.size():
+				_rot[i] = _rot[i].slerp(src[0][i], f)
+			_hips = _hips.lerp(src[1], f)
+
+
+# ------------------------------------------------------------------ placering
+
+func _place(dt: float) -> void:
+	var f := Engine.get_physics_interpolation_fraction()
+	var pos := rider.prev_pos.lerp(rider.global_position, f)
+	var q := rider.prev_q.slerp(rider.cur_q, f)
+	if Game.data.goofy:
+		q = q * Quaternion(Vector3.UP, PI)
+	var air := rider.state == RiderBody.State.AIR
+	var goal := minf(clampf(rider.air_time / 0.18, 0.0, 1.0), clampf(rider.land_eta / 0.22, 0.0, 1.0)) if air else 0.0
+	_pivot = lerpf(_pivot, goal, 1.0 - exp(-14.0 * dt))
+	var up := q * Vector3.UP
+	pos += (Vector3.UP - up) * RiderBody.COM * _pivot + up * maxf(0.0, 0.78 - _hips.y) * 0.75 * _pivot
+	# kantning: brädan reser sig på kanten men skär aldrig ner i snön
+	var e := rider.lean * 0.62 if rider.state == RiderBody.State.GROUND else (rider.grind.balance * 0.4 if rider.state == RiderBody.State.GRIND else 0.0)
+	if rider.state == RiderBody.State.GROUND:
+		e += rider.brake * rider.brake_side * -0.32 + rider.slip * 0.4
+	_edge = lerpf(_edge, e, 1.0 - exp(-16.0 * dt))
+	var travel := RiderBody.yaw_dir(rider.heading)
+	var axis := (travel - up * travel.dot(up)).normalized() if rider.state != RiderBody.State.AIR else -Basis(q).z
+	if absf(_edge) > 0.001:
+		q = Quaternion(axis, _edge) * q
+		pos += up * 0.135 * absf(sin(_edge))
+	global_transform = Transform3D(Basis(q), pos)
+
+
+func _springs(dt: float) -> void:
+	# knän: kroppen har egen tröghet i höjdled och brädan rör sig under den
+	var vy := rider.velocity.y
+	var gr := rider.state == RiderBody.State.GROUND
+	var acc := clampf((vy - _last_vy) / maxf(dt, 0.001), -60.0, 60.0) if gr and rider.time_in_state > 0.05 else 0.0
+	_last_vy = vy
+	var h := minf(dt, 0.033)
+	_sink_v += (-acc * 0.55 - 150.0 * _sink - 17.0 * _sink_v) * h
+	_sink = clampf(_sink + _sink_v * h, -0.30, 0.10)
+	var room := maxf(0.0, _hips.y - 0.40)
+	_hips.y += maxf(_sink, -room)
+	# överkroppen släpar efter i svängarna
+	var st := rider.steer_s
+	var ds := clampf((st - _last_steer) / maxf(dt, 0.001), -8.0, 8.0)
+	_last_steer = st
+	_twist_v += (ds * 1.6 - 60.0 * _twist - 9.0 * _twist_v) * h
+	_twist += _twist_v * h
+	var bob := sin(_t * 2.1) * 0.012 + sin(_t * 5.3) * 0.006 * clampf(rider.speed() / 15.0, 0.0, 1.0)
+	_hips.y += bob * (1.0 if gr else 0.0)
+	_add("chest", Vector3.UP, _twist * 0.9)
+	_add("spine", Vector3.UP, _twist * 0.5)
+	_add("head", Vector3.UP, -_twist * 0.9)
+	_add("chest", Vector3.RIGHT, -_sink * 0.9)
+	for s in SIDES: # armarna gungar lite för sig
+		var sg := 1.0 if s == "L" else -1.0
+		if s != _grab_hand or _grab_w < 0.1:
+			_add("uarm_" + s, Vector3.RIGHT, _sink_v * 0.10 + _twist * 0.4 * sg + sin(_t * 2.1 + sg) * 0.03)
+			_add("farm_" + s, Vector3.RIGHT, _sink_v * 0.08 + sin(_t * 2.7 + sg * 2.0) * 0.04)
+
+
+func _add(bone: String, axis: Vector3, a: float) -> void:
+	_rot[_b[bone]] = _rot[_b[bone]] * Quaternion(axis, a)
+
+
+# ------------------------------------------------------------------ IK i brädans rum
+
+func _global(i: int) -> Transform3D:
+	var p := skel.get_bone_parent(i)
+	var org := _hips if i == _b["hips"] else skel.get_bone_rest(i).origin
+	var x := Transform3D(Basis(_rot[i]), org)
+	return x if p < 0 else _global(p) * x
+
+
+func _set_global_rot(i: int, q: Quaternion) -> void:
+	_rot[i] = (_global(skel.get_bone_parent(i)).basis.get_rotation_quaternion().inverse() * q).normalized()
+
+
+## Vrider två ben så att kedjans ände hamnar i target, med leden kvar åt samma håll.
+func _two_bone(a: int, b: int, l1: float, l2: float, target: Vector3) -> void:
+	var ga := _global(a)
+	var gb := _global(b)
+	var d := target - ga.origin
+	var l := clampf(d.length(), absf(l1 - l2) + 0.01, (l1 + l2) * 0.9995)
+	var dn := d.normalized()
+	var pole := gb.origin - ga.origin
+	pole -= dn * pole.dot(dn)
+	if pole.length() < 0.001:
+		pole = ga.basis.z - dn * ga.basis.z.dot(dn)
+	pole = pole.normalized()
+	var c := clampf((l1 * l1 + l * l - l2 * l2) / (2.0 * l1 * l), -1.0, 1.0)
+	var mid := ga.origin + dn * l1 * c + pole * l1 * sqrt(1.0 - c * c)
+	var qa := ga.basis.get_rotation_quaternion()
+	_set_global_rot(a, _arc(ga.basis.y.normalized(), (mid - ga.origin).normalized()) * qa)
+	gb = _global(b)
+	_set_global_rot(b, _arc(gb.basis.y.normalized(), (ga.origin + dn * l - mid).normalized()) * gb.basis.get_rotation_quaternion())
+
+
+static func _arc(a: Vector3, b: Vector3) -> Quaternion:
+	return Quaternion(a, b) if a.dot(b) > -0.9999 and a.distance_squared_to(b) > 1e-10 else Quaternion.IDENTITY
+
+
+func _feet() -> void:
+	for s in SIDES:
+		var ft: Transform3D = _foot[s]
+		_two_bone(_b["thigh_" + s], _b["shin_" + s], THIGH, SHIN, ft.origin)
+		_set_global_rot(_b["foot_" + s], ft.basis.get_rotation_quaternion())
+
+
+func _grab_target(dt: float) -> void:
+	var on := rider.state == RiderBody.State.AIR and rider.grab != RiderInput.Grab.NONE
+	if on:
+		var m: Dictionary = _meta.grabs[GRABS[rider.grab]]
+		var lead_l := rider.switch_stance == bool(Game.data.goofy)
+		var hand: String = m.hand if lead_l else ("R" if m.hand == "L" else "L")
+		if hand != _grab_hand:
+			_grab_w = 0.0
+		_grab_hand = hand
+		_grab_pt = Vector3(m.point[0], m.point[1], m.point[2] if lead_l else -m.point[2])
+	_grab_w = lerpf(_grab_w, 1.0 if on else 0.0, 1.0 - exp(-rider.t.grab_speed * dt))
+
+
+func _reach(s: String, pt: Vector3, w: float) -> void:
+	var a: int = _b["uarm_" + s]; var b: int = _b["farm_" + s]; var h: int = _b["hand_" + s]
+	var sh := _global(a).origin
+	var hl: float = _meta.hand
+	var wrist := pt - (pt - sh).normalized() * hl
+	# når armen inte fram sänks kroppen, så att handen alltid är på brädan
+	var gap := (wrist - sh).length() - (UARM + FARM) * 0.995
+	if gap > 0.0:
+		_hips += (wrist - sh).normalized() * gap * w
+		_feet()
+		sh = _global(a).origin
+	var now := _global(h).origin
+	_two_bone(a, b, UARM, FARM, now.lerp(wrist, w))
+	var gh := _global(h)
+	var q := _arc(gh.basis.y.normalized(), (pt - gh.origin).normalized())
+	_set_global_rot(h, Quaternion.IDENTITY.slerp(q, w) * gh.basis.get_rotation_quaternion())
+
+
+## Avstånd mellan handflatan och greppunkten i meter (för tester)
+func grab_error() -> float:
+	var g := _global(_b["hand_" + _grab_hand])
+	return (g * Vector3(0, _meta.hand, 0)).distance_to(_grab_pt)
+
+
+func foot_error() -> float:
+	var e := 0.0
+	for s in SIDES:
+		e = maxf(e, _global(_b["foot_" + s]).origin.distance_to((_foot[s] as Transform3D).origin))
+	return e
+
+
+func _commit() -> void:
+	for i in _rot.size():
+		skel.set_bone_pose_rotation(i, _rot[i])
+	skel.set_bone_pose_position(_b["hips"], _hips)
+
+
+# ------------------------------------------------------------------ ragdoll
+
+func _start_ragdoll() -> void:
+	var g := global_transform
+	var pts := PackedVector3Array()
+	pts.resize(Ragdoll.COUNT)
+	var m := {Ragdoll.PELVIS: "hips", Ragdoll.CHEST: "neck", Ragdoll.SH_L: "uarm_L", Ragdoll.SH_R: "uarm_R",
+		Ragdoll.EL_L: "farm_L", Ragdoll.EL_R: "farm_R", Ragdoll.HA_L: "hand_L", Ragdoll.HA_R: "hand_R",
+		Ragdoll.KN_L: "shin_L", Ragdoll.KN_R: "shin_R", Ragdoll.FT_L: "foot_L", Ragdoll.FT_R: "foot_R"}
+	for k: int in m:
+		pts[k] = g * _global(_b[m[k]]).origin
+	pts[Ragdoll.HEAD] = g * (_global(_b["head"]) * Vector3(0, 0.12, 0))
+	pts[Ragdoll.B_NOSE] = g * Vector3(0, 0.02, -0.78); pts[Ragdoll.B_TAIL] = g * Vector3(0, 0.02, 0.78)
+	pts[Ragdoll.B_TOE] = g * Vector3(0.15, 0.02, 0); pts[Ragdoll.B_UP] = g * Vector3(0, 0.3, 0)
+	var sp := Vector3.UP * rider.spin_rate + rider.air_right * rider.flip_rate
+	var tumble := rider.velocity.cross(Vector3.UP) * -0.28 # framstupa
+	_rag.start(pts, rider.velocity * 0.95 + Vector3.UP * 1.2, (sp * 0.6 + tumble).limit_length(7.0))
+
+
+func _end_ragdoll() -> void:
+	_rag.active = false
+
+
+func _ragdoll_layer(dt: float) -> void:
+	if _rag.active:
+		_rag.update(dt, rider.field, rider.global_position)
+		var bx := _rag.board_xform()
+		var inv := bx.affine_inverse()
+		var L: Array[Vector3] = []
+		for i in Ragdoll.COUNT:
+			L.append(inv * _rag.p[i])
+		_hips = L[Ragdoll.PELVIS]
+		var up := (L[Ragdoll.CHEST] - _hips).normalized()
+		var side := (L[Ragdoll.SH_L] - L[Ragdoll.SH_R]).normalized() # åkarens vänster = -z i vila
+		var fwd := side.cross(up).normalized() * -1.0
+		if fwd.dot(up.cross(side)) < 0.0:
+			fwd = -fwd
+		var tq := _frame(up, fwd)
+		for n: String in ["hips", "spine", "chest"]:
+			_set_global_rot(_b[n], tq)
+		var hd := (L[Ragdoll.HEAD] - L[Ragdoll.CHEST]).normalized()
+		_set_global_rot(_b["neck"], _frame(hd, fwd)); _set_global_rot(_b["head"], _frame(hd, fwd))
+		for s in SIDES:
+			var o := 0 if s == "L" else 1
+			_aim("uarm_" + s, L[Ragdoll.EL_L + o] - L[Ragdoll.SH_L + o])
+			_aim("farm_" + s, L[Ragdoll.HA_L + o] - L[Ragdoll.EL_L + o])
+			_aim("thigh_" + s, L[Ragdoll.KN_L + o] - _hips)
+		_feet()
+		_rag_rot = _rot.duplicate(); _rag_hips = _hips; _rag_xf = bx
+		global_transform = bx
+		return
+	# res sig: blanda från sista ragdollposen till animationen
+	var w := smoothstep(0.45, 1.0, rider.recover)
+	if w > 0.0:
+		for i in _rot.size():
+			_rot[i] = _rot[i].slerp(_rag_rot[i], w)
+		_hips = _hips.lerp(_rag_hips, w)
+		var off := _rag_xf.origin - rider.global_position
+		var gt := global_transform
+		gt.origin += off.limit_length(1.0) * w
+		gt.basis = Basis(gt.basis.get_rotation_quaternion().slerp(_rag_xf.basis.get_rotation_quaternion(), w))
+		global_transform = gt
+		_feet()
+
+
+static func _frame(y: Vector3, hint: Vector3) -> Quaternion:
+	y = y.normalized()
+	var z := hint - y * hint.dot(y)
+	z = z.normalized() if z.length() > 0.001 else y.cross(Vector3.RIGHT).normalized()
+	return Basis(y.cross(z), y, z).get_rotation_quaternion()
+
+
+func _aim(bone: String, dir: Vector3) -> void:
+	var g := _global(_b[bone]).basis
+	_set_global_rot(_b[bone], _arc(g.y.normalized(), dir.normalized()) * g.get_rotation_quaternion())

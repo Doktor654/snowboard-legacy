@@ -1,0 +1,271 @@
+class_name Scenery
+extends Node3D
+## Klär banan: modeller från Blender, skog, lift, graffiti och hinder.
+
+const TEX := "res://assets/textures/"
+static var _mats := {}
+var course: Course
+var field: SnowField
+var meshes := {}
+var rng := RandomNumberGenerator.new()
+
+
+static func material(n: String) -> Material:
+	if _mats.has(n):
+		return _mats[n]
+	var s: Dictionary = { # textur, färg, råhet, metall, frost, variation
+		"needle": ["", "33452f", 1.0, 0.0, 0.0, 0.5], "snowcap": ["", "e2e7f2", 0.95, 0.0, 0.0, 0.06], "bark": ["bark", "ffffff", 1.0, 0.0, 0.2, 0.0],
+		"rust": ["rust", "ffffff", 0.7, 0.35, 0.05, 0.0], "steel": ["steel", "b9bcc4", 0.45, 0.6, 0.2, 0.0], "paint": ["paint", "6f8a86", 0.7, 0.1, 0.2, 0.0],
+		"plywood": ["plywood", "e6dccb", 0.95, 0.0, 0.12, 0.0], "hdpe": ["", "d9b23a", 0.35, 0.0, 0.0, 0.0], "rock": ["rock", "ffffff", 1.0, 0.0, 0.8, 0.2],
+		"container": ["paint", "a8442c", 0.7, 0.1, 0.1, 0.0], "container_frame": ["paint", "8a3423", 0.7, 0.1, 0.1, 0.0], "speaker": ["", "1c1b1d", 0.9, 0.0, 0.3, 0.0],
+		"window": ["", "ffb95e", 0.4, 0.0, 0.0, 0.0], "bamboo": ["", "c9a45c", 0.8, 0.0, 0.0, 0.0], "gate": ["", "e2541f", 0.7, 0.0, 0.0, 0.0],
+		"banner": ["banner", "ffffff", 0.9, 0.0, 0.0, 0.0]}
+	var d: Array = s.get(n, ["", "ff00ff", 1.0, 0.0, 0.0, 0.0])
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/prop.gdshader")
+	if d[0] != "":
+		m.set_shader_parameter("tex", load(TEX + d[0] + ".png"))
+	m.set_shader_parameter("tint", Color(d[1]))
+	m.set_shader_parameter("rough", d[2]); m.set_shader_parameter("metal", d[3])
+	m.set_shader_parameter("frost", d[4]); m.set_shader_parameter("variation", d[5])
+	if n == "window":
+		m.set_shader_parameter("glow", 1.6)
+	if n in ["needle", "snowcap", "bark"]:
+		m.set_shader_parameter("sway", 1.0)
+	_mats[n] = m
+	return m
+
+
+static func dress(m: Mesh) -> void:
+	for i in m.get_surface_count():
+		m.surface_set_material(i, material(m.surface_get_material(i).resource_name))
+
+
+func build(c: Course) -> void:
+	course = c; field = c.field
+	rng.seed = 42
+	var root: Node3D = (load("res://assets/models/props.glb") as PackedScene).instantiate()
+	for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D"):
+		if mi.name != "sign_face":
+			dress(mi.mesh)
+		meshes[str(mi.name)] = mi.mesh
+	root.free()
+	_rails()
+	_forest()
+	_lift()
+	_spots()
+	_signs()
+
+
+func _rails() -> void:
+	var root: Node3D = (load("res://assets/models/rails.glb") as PackedScene).instantiate()
+	var i := 0
+	for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D"):
+		dress(mi.mesh)
+		var r: GrindRail = course.rail_by_id[str(mi.name).trim_prefix("rail_")]
+		var n := MeshInstance3D.new()
+		n.mesh = mi.mesh
+		r.add_child(n)
+		n.global_position = r.points[0]
+		if r.kind == GrindRail.Kind.BOX: # klistermärken och tags på sidorna
+			for side: float in [-1.0, 1.0]:
+				var a := r.at(r.length * rng.randf_range(0.25, 0.4)); var b := r.at(r.length * rng.randf_range(0.62, 0.8))
+				_decal("graf_%d" % (i % 7), a + Vector3(side * 0.3, -0.22, 0), Vector3(side, 0, 0), 1.3, 0.42)
+				_decal("sticker_%d" % ((i + 2) % 6), b + Vector3(side * 0.3, -0.2, 0), Vector3(side, 0, 0), 0.6, 0.3)
+				i += 1
+	root.free()
+
+
+## Decal som projiceras in mot en yta med utåtriktad normal n
+func _decal(tex: String, p: Vector3, n: Vector3, w: float, h: float) -> void:
+	var d := Decal.new()
+	d.texture_albedo = load(TEX + tex + ".png")
+	d.size = Vector3(w, 0.35, h)
+	add_child(d)
+	var right := Vector3.UP.cross(n).normalized()
+	d.global_transform = Transform3D(Basis(right, n, right.cross(n)), p)
+	d.normal_fade = 0.4
+	d.distance_fade_enabled = true
+	d.distance_fade_begin = 70.0
+
+
+func put(n: String, x: float, s: float, yaw := 0.0, scl := 1.0, sink := 0.0) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = meshes[n]
+	add_child(mi)
+	mi.global_position = Vector3(x, field.height(x, -s) - sink, -s)
+	mi.rotation.y = yaw
+	mi.scale = Vector3.ONE * scl
+	return mi
+
+
+func solid(p: Vector3, size: Vector3, yaw := 0.0) -> void:
+	var b := StaticBody3D.new()
+	b.collision_layer = 2; b.collision_mask = 0
+	var c := CollisionShape3D.new()
+	var sh := BoxShape3D.new(); sh.size = size
+	c.shape = sh
+	b.add_child(c)
+	add_child(b)
+	b.global_position = p + Vector3.UP * size.y * 0.5
+	b.rotation.y = yaw
+
+
+func _forest() -> void:
+	var inst := {}
+	var body := StaticBody3D.new()
+	body.collision_layer = 2; body.collision_mask = 0
+	add_child(body)
+	var cyl := CylinderShape3D.new()
+	cyl.radius = 0.32; cyl.height = 6.0
+	for i in 2600:
+		var s := rng.randf_range(-45.0, field.length + 60.0)
+		var side := -1.0 if rng.randf() < 0.5 else 1.0
+		var u := field.half_width + 5.5 + pow(rng.randf(), 1.25) * 68.0
+		if side > 0.0 and absf(u - 31.0) < 4.5: # liftgata
+			continue
+		var x := field.center(s) + side * u
+		if absf(x) > 97.0:
+			continue
+		if sin(s * 0.045 + side * 2.0) + sin(s * 0.017) > 1.25 and u < 38.0: # gläntor
+			continue
+		var kind: String = "tree_a" if rng.randf() < 0.5 else ("tree_b" if rng.randf() < 0.6 else "tree_c")
+		var key := "%s|%d" % [kind, int(floor((s + 60.0) / 90.0))]
+		if not inst.has(key):
+			inst[key] = []
+		var sc := rng.randf_range(0.72, 1.25)
+		var p := Vector3(x, field.height(x, -s) - 0.1, -s)
+		inst[key].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(sc, sc * rng.randf_range(0.9, 1.15), sc)), p))
+		if u < field.half_width + 34.0:
+			var cs := CollisionShape3D.new()
+			cs.shape = cyl
+			body.add_child(cs)
+			cs.position = p + Vector3.UP * 2.5
+	for key: String in inst:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = meshes[key.get_slice("|", 0)]
+		mm.instance_count = inst[key].size()
+		for i in inst[key].size():
+			mm.set_instance_transform(i, inst[key][i])
+		var mi := MultiMeshInstance3D.new()
+		mi.multimesh = mm
+		add_child(mi)
+	for i in 26:
+		var s := rng.randf_range(20.0, 700.0)
+		var side := -1.0 if rng.randf() < 0.5 else 1.0
+		var u := field.half_width + rng.randf_range(3.5, 13.0)
+		var r := put("rock_%d" % (i % 2), field.center(s) + side * u, s, rng.randf() * TAU, rng.randf_range(0.6, 1.5), 0.2)
+		solid(r.position - Vector3.UP * 0.3, Vector3(1.6, 1.0, 1.5) * r.scale.x, r.rotation.y)
+	var gm := MultiMesh.new() # pistkäppar längs kanterna
+	gm.transform_format = MultiMesh.TRANSFORM_3D
+	gm.mesh = meshes["gate_pole"]
+	var list: Array[Transform3D] = []
+	var gs := 24.0
+	while gs < 700.0:
+		for side: float in [-1.0, 1.0]:
+			var x := field.center(gs) + side * (field.half_width + 0.6)
+			list.append(Transform3D(Basis(Vector3.RIGHT, rng.randf_range(-0.1, 0.1)), Vector3(x, field.height(x, -gs), -gs)))
+		gs += 16.0
+	gm.instance_count = list.size()
+	for i in list.size():
+		gm.set_instance_transform(i, list[i])
+	var gmi := MultiMeshInstance3D.new()
+	gmi.multimesh = gm
+	add_child(gmi)
+
+
+func _lift() -> void:
+	var tops: Array[Vector3] = []
+	for i in 12:
+		var s := -30.0 + i * 74.0
+		var p := put("lift_pole", 31.0, s)
+		solid(p.position, Vector3(0.7, 9, 0.7))
+		tops.append(p.position + Vector3.UP * 10.55)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for side: float in [-2.4, 2.4]:
+		for i in tops.size() - 1:
+			var prev := Vector3.ZERO
+			for k in 13:
+				var t := k / 12.0
+				var q := tops[i].lerp(tops[i + 1], t) + Vector3(side, -1.7 * 4.0 * t * (1.0 - t), 0)
+				if k > 0:
+					for off: Vector3 in [Vector3(0.03, 0, 0), Vector3(0, 0.03, 0)]:
+						for v: Vector3 in [prev - off, prev + off, q + off, prev - off, q + off, q - off]:
+							st.set_color(Color.WHITE)
+							st.set_normal(Vector3.UP)
+							st.add_vertex(v)
+				if k % 4 == 2 and i > 0:
+					var ch := MeshInstance3D.new()
+					ch.mesh = meshes["lift_chair"]
+					add_child(ch)
+					ch.global_position = q
+					ch.rotation.y = 0.0 if side > 0.0 else PI
+				prev = q
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color("26262a"); m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mi.material_override = m
+	add_child(mi)
+
+
+func _tinted(mi: MeshInstance3D, col: String) -> void:
+	for i in mi.mesh.get_surface_count():
+		var m := mi.mesh.surface_get_material(i)
+		if m == material("container") or m == material("container_frame"):
+			var d := m.duplicate() as ShaderMaterial
+			d.set_shader_parameter("tint", Color(col).darkened(0.2 if m == material("container_frame") else 0.0))
+			mi.set_surface_override_material(i, d)
+
+
+func _container(x: float, s: float, yaw: float, col: String, tags: Array) -> void:
+	var c := put("container", x, s, yaw, 1.0, 0.25)
+	_tinted(c, col)
+	solid(c.position, Vector3(2.5, 2.7, 6.1), yaw)
+	var b := Basis(Vector3.UP, yaw)
+	for i in tags.size():
+		var side := -1.0 if tags[i][1] < 0 else 1.0
+		var along: float = tags[i][2]
+		_decal(tags[i][0], c.position + b * Vector3(side * 1.2, 1.3 + rng.randf_range(-0.15, 0.2), along), b * Vector3(side, 0, 0), tags[i][3], tags[i][3] * 0.5)
+
+
+func _spots() -> void:
+	for a: Array in [[course.start_s + 9.0, 0.0], [course.finish_s, 0.0]]:
+		var x := field.center(a[0])
+		put("arch", x, a[0]); put("banner", x, a[0])
+		for side: float in [-5.2, 5.2]:
+			solid(Vector3(x + side, field.height(x + side, -a[0]), -a[0]), Vector3(0.4, 5, 0.7))
+	var hut := put("hut", -15.0, 3.0, 0.5, 1.0, 0.2)
+	solid(hut.position, Vector3(4.3, 4, 3.3), 0.5)
+	_decal("graf_2", hut.position + Basis(Vector3.UP, 0.5) * Vector3(2.12, 1.5, 0), Basis(Vector3.UP, 0.5) * Vector3.RIGHT, 2.4, 1.2)
+	# containrar vid spotsen: x, s, vinkel, färg, [tag, sida, längs, bredd]
+	_container(-18.5, 236, 0.12, "2f6f73", [["graf_1", 1, 0.6, 3.6], ["sticker_3", 1, -2.1, 0.9]])
+	_container(17.5, 282, -0.08, "a8442c", [["graf_0", -1, -0.4, 4.0], ["graf_6", -1, 2.2, 1.1]])
+	_container(17.8, 330, 0.2, "c99a35", [["graf_5", -1, 0.0, 3.8]])
+	_container(-18.6, 452, -0.1, "5b5f66", [["graf_3", 1, 0.3, 4.2]])
+	_container(18.0, 512, 0.05, "2f6f73", [["graf_4", -1, 0.4, 4.2], ["sticker_0", -1, -2.2, 1.0]])
+	_container(-17.5, 548, 0.1, "a8442c", [["graf_5", 1, -0.5, 3.6], ["graf_6", 1, 2.1, 1.3]])
+	_container(-17.9, 556.5, -0.12, "3b4a6b", [["graf_0", 1, 0.2, 4.0]])
+	_container(16.8, 600, -0.15, "8b2f45", [["graf_1", -1, 0.0, 4.0]])
+	for a: Array in [["speaker", 15.6, 505, 1.3], ["speaker", 15.9, 506.6, 1.7], ["speaker", -14.6, 541, -1.5], ["pallets", 14.6, 288, 0.3], ["pallets", -15.2, 243, 0.9],
+			["pallets", -15.4, 461, 0.2], ["barrel", -15.6, 245.5, 0.0], ["barrel", -14.9, 246.3, 0.0], ["barrel", 15.0, 338, 0.0], ["barrel", 14.4, 516, 0.0], ["barrel", 15.2, 516.6, 0.0],
+			["tires", 14.7, 327, 0.0], ["tires", -14.4, 549, 0.0], ["tires", -11.5, 8.0, 0.0], ["barrel", -10.6, 6.0, 0.0], ["pallets", 11.0, 4.0, 0.4]]:
+		var m := put(a[0], a[1], a[2], a[3])
+		var ab := m.mesh.get_aabb().size
+		solid(m.position, Vector3(ab.x, ab.y, ab.z) * 0.9, a[3])
+
+
+func _signs() -> void:
+	for c in Challenges.LIST:
+		var x: float = c.x + field.center(c.s)
+		var yaw := clampf(-c.x * 0.03, -0.4, 0.4)
+		var s := put("sign", x, c.s, yaw)
+		var f := MeshInstance3D.new()
+		f.mesh = meshes["sign_face"]
+		var m := (material("banner") as ShaderMaterial).duplicate() as ShaderMaterial
+		m.set_shader_parameter("tex", load(TEX + "sign_%s.png" % c.id))
+		f.material_override = m
+		s.add_child(f)
+		solid(s.position, Vector3(1.4, 2.0, 0.25), yaw)
