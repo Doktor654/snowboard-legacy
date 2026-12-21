@@ -208,6 +208,8 @@ func _ground(dt: float) -> void:
 	if brake < 0.05 and absf(steer_s) > 0.1:
 		brake_side = -signf(steer_s)
 	brake = lerpf(brake, want_brake, 1.0 - exp(-9.0 * dt))
+	if not inp.enabled: # i mål: glid ut och stanna med en slängig sladd
+		brake = lerpf(brake, 0.85 if spd > 0.8 else 0.0, 1.0 - exp(-4.0 * dt))
 	var hs := clampf(spd / t.turn_high_speed, 0.0, 1.0)
 	var rate := lerpf(t.turn_low, t.turn_high, sqrt(hs)) * steer_s
 	rate *= lerpf(1.0, t.charge_steer, charge) * (1.0 - 0.35 * tuck) * smoothstep(-0.5, 2.5, spd)

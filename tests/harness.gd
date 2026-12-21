@@ -6,6 +6,7 @@ var main: Node3D
 var rider: RiderBody
 var fails: Array[String] = []
 var passed := 0
+var part := "" ## Delsvit, tom = allt
 var log_lines: Array[String] = []
 
 
@@ -80,3 +81,7 @@ func until(cond: Callable, max_s: float) -> bool:
 func shot(file: String) -> void:
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png("res://shots/%s.png" % file)
+
+
+func runs(p: String) -> bool:
+	return part == "" or part == p

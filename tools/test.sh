@@ -1,11 +1,14 @@
 #!/bin/sh
-# sh tools/test.sh ride air grab ...   Importerar en gång och kör sviterna parallellt.
+# sh tools/test.sh svit[:del] ...   Utan argument körs allt. Importerar en gång, stannar vid kodfel,
+# kör sedan delarna parallellt (högst 6 åt gången).
 cd "$(dirname "$0")/.." || exit 1
-timeout 100 sh tools/godot.sh --headless --import 2>&1 | grep -E 'SCRIPT ERROR|Parse Error|WARNING.*gd|res://.*\.gd:' | head -30
+[ $# -eq 0 ] && set -- ride air:a air:b grab rail course:left course:right challenges:run challenges:jumps challenges:chain challenges:rules
+err=$(timeout 100 sh tools/godot.sh --headless --import 2>&1 | grep -E -A1 'SCRIPT ERROR|Parse Error|^ERROR.*res://|WARNING.*GDScript' | head -30)
+if [ -n "$err" ]; then echo "KODFEL:"; echo "$err"; exit 1; fi
+printf '%s\n' "$@" | xargs -P 6 -I{} sh -c '
+  f=shots/test_$(echo {} | tr : _).log; a=$(date +%s)
+  timeout 100 sh tools/godot.sh --headless --fixed-fps 120 res://tests/run.tscn -- --test {} > $f 2>&1
+  echo "exit $? ($(( $(date +%s) - a )) s)" >> $f'
 for s in "$@"; do
-  ( timeout 110 sh tools/godot.sh --headless --fixed-fps 120 res://tests/run.tscn -- --test "$s" > "shots/test_$s.log" 2>&1; echo "exit $?" >> "shots/test_$s.log" ) &
-done
-wait
-for s in "$@"; do
-  echo "== $s"; grep -vE '^$|Godot Engine|leaked|Unreferenced|string_name|PagedAlloc|paged_alloc|completion|wait_to_finish|thread.cpp' "shots/test_$s.log" | head -"${LINES_MAX:-70}"
+  echo "== $s"; grep -vE '^$|Godot Engine|leaked|Unreferenced|string_name|PagedAlloc|paged_alloc|completion|wait_to_finish|thread.cpp|backtrace' "shots/test_$(echo "$s" | tr : _).log" | head -"${LINES_MAX:-60}"
 done

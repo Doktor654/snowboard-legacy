@@ -4,7 +4,8 @@ const LEFT: Array[Vector2] = [Vector2(0, 0), Vector2(42, 0), Vector2(88, 11), Ve
 const RIGHT: Array[Vector2] = [Vector2(0, 0), Vector2(42, 0), Vector2(88, 11), Vector2(142, -3), Vector2(186, 6), Vector2(206, 8), Vector2(226, 8), Vector2(250, 7), Vector2(274, 7), Vector2(293, 8.5), Vector2(318, 8.5), Vector2(338, 6), Vector2(360, 6), Vector2(388, 9), Vector2(445, 9), Vector2(486, 8), Vector2(508, 8), Vector2(529, 9), Vector2(546, 9), Vector2(561, 0.0), Vector2(600, 0), Vector2(624, 9), Vector2(706, 4), Vector2(800, 0)]
 
 func run() -> void:
-	for line: Array in [["vänster", LEFT], ["höger", RIGHT]]:
+	for line: Array in [["vänster", LEFT, "left"], ["höger", RIGHT, "right"]]:
+		if not runs(line[2]): continue
 		var bails: Array = []; var grinds: Array = []; var airs: Array = []
 		var c1 := func(c: String) -> void: bails.append("%s s=%.0f" % [c, -rider.global_position.z])
 		var c2 := func(r: GrindRail) -> void: grinds.append(r.id)

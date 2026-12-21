@@ -5,6 +5,12 @@ var last_imp := 0.0
 
 func run() -> void:
 	rider.landed.connect(func(q: int, i: float) -> void: last_q = q; last_imp = i)
+	if runs("a"): await _jumps()
+	if runs("b"): await _rotations()
+	neutral()
+
+
+func _jumps() -> void:
 	# ollie: längre håll = högre
 	var hs: Array[float] = []
 	for hold: float in [0.05, 0.6]:
@@ -43,22 +49,6 @@ func run() -> void:
 		await ticks(1)
 	print("  stort hopp: in %.1f m/s, luft %.2f s, högst %.1f m, landar s=%.1f, impact %.1f" % [v, rider.air_time, top, -rider.global_position.z, last_imp])
 	check(rider.air_time > 1.8, "mycket airtime")
-	# spins och flips med spaken hållen olika länge
-	for c: Array in [["360", 1, 0, 0.55], ["720", 1, 0, 0.95], ["-900", -1, 0, 1.4], ["backflip", 0, 1, 0.85], ["frontflip", 0, -1, 0.85], ["cork", 0.75, 0.75, 0.8]]:
-		await _big(c[1], c[2], c[3])
-		print("  %s: spin %.0f, flip %.0f, kvalitet %d, luft %.2f" % [c[0], rad_to_deg(rider.spin), rad_to_deg(rider.flip), last_q, rider.air_time])
-		check(last_q == 0 or last_q == 1, c[0] + " går att landa")
-	check(absf(rad_to_deg(rider.flip)) > 180, "diagonal ger off-axis")
-	# landning i 180 blir switch
-	await _big(0.5, 0, 0.12)
-	check(rider.switch_stance and last_q == 0, "180 landar i switch (spin %.0f, q %d)" % [rad_to_deg(rider.spin), last_q])
-	# håller man spinnet in i marken på 90 grader blir det bail
-	var bails := 0
-	for mag: float in [1.0, 0.9, 0.8, 0.7]:
-		await _big(mag, 0, 99)
-		bails += 1 if last_q == 2 else 0
-	print("  bails av fyra som aldrig släpper: ", bails)
-	check(bails >= 1, "sned landning ger bail")
 	# buffer: släpp A strax före landning
 	await at(300, -15, 8.0)
 	button(JOY_BUTTON_A, true); await secs(0.5); button(JOY_BUTTON_A, false)
@@ -84,7 +74,25 @@ func run() -> void:
 		await ticks(1)
 	print("  bail till full kontroll: %.2f s" % (t0 / 120.0))
 	check(t0 < 240, "igång inom 2 sekunder")
-	neutral()
+
+
+func _rotations() -> void:
+	# spins och flips med spaken hållen olika länge
+	for c: Array in [["360", 1, 0, 0.55], ["720", 1, 0, 0.95], ["-900", -1, 0, 1.4], ["backflip", 0, 1, 0.85], ["frontflip", 0, -1, 0.85], ["cork", 0.75, 0.75, 0.8]]:
+		await _big(c[1], c[2], c[3])
+		print("  %s: spin %.0f, flip %.0f, kvalitet %d, luft %.2f" % [c[0], rad_to_deg(rider.spin), rad_to_deg(rider.flip), last_q, rider.air_time])
+		check(last_q == 0 or last_q == 1, c[0] + " går att landa")
+	check(absf(rad_to_deg(rider.flip)) > 180, "diagonal ger off-axis")
+	# landning i 180 blir switch
+	await _big(0.5, 0, 0.12)
+	check(rider.switch_stance and last_q == 0, "180 landar i switch (spin %.0f, q %d)" % [rad_to_deg(rider.spin), last_q])
+	# håller man spinnet in i marken på 90 grader blir det bail
+	var bails := 0
+	for mag: float in [1.0, 0.9, 0.8, 0.7]:
+		await _big(mag, 0, 99)
+		bails += 1 if last_q == 2 else 0
+	print("  bails av fyra som aldrig släpper: ", bails)
+	check(bails >= 1, "sned landning ger bail")
 
 
 func _big(x: float, y: float, hold: float) -> void:

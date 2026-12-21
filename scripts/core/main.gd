@@ -9,6 +9,7 @@ var panel: DebugPanel
 var rails: Array[GrindRail] = []
 var course: Course
 var test_slope := false
+var session: Session
 
 
 func _ready() -> void:
@@ -20,6 +21,11 @@ func _ready() -> void:
 	add_child(rider)
 	rider.setup(field, rails, Game.tuning)
 	rider.place(course.start_pos() if course else Vector3(0, 0, -5), 0.0)
+	if course:
+		session = Session.new()
+		add_child(session)
+		session.setup(rider, course)
+		session.restart_top()
 	var vis := GreyRider.new()
 	vis.rider = rider
 	add_child(vis)
