@@ -48,6 +48,21 @@ var _rag_xf := Transform3D.IDENTITY
 var _t := 0.0
 
 
+var _base: Array[Quaternion] = []
+var _base_hips := Vector3.ZERO
+var _vy_s := 0.0
+var _arm_go := 0.0
+var _dip := 0.0
+var _dip_go := 0.0
+var _arm_v := 0.0
+var _up_f := Vector3.UP
+var _grab_go := 0.0
+var _q_t := 1.0
+var _wind := 0.0
+var _wind_v := 0.0
+var _q_off := Quaternion.IDENTITY ## Skillnad som får glida ut vid lägesbyte
+var _q_last := Quaternion.IDENTITY
+var _q_state := -1
 var _rag_off := Vector3.ZERO ## Ragdollens avstånd till åkaren när den släppte
 
 
@@ -100,6 +115,7 @@ func _read_poses(root: Node3D) -> void:
 			elif anim.track_get_type(tr) == Animation.TYPE_POSITION_3D and bone == _b["hips"]:
 				hp = anim.position_track_interpolate(tr, t)
 		_lib[_meta.poses[k]] = [rots, hp]
+	_align()
 
 
 func _setup_materials(root: Node3D) -> void:
@@ -242,7 +258,7 @@ func _process(dt: float) -> void:
 			_w.erase(n)
 		else:
 			sum += _w[n]
-	_blend(sum)
+	_blend(sum, dt)
 	if rider and force_pose == "":
 		_place(dt)
 		_springs(dt)
@@ -259,25 +275,36 @@ func _process(dt: float) -> void:
 	mats["gaiter"].set_shader_parameter("wind", wind)
 
 
-func _blend(sum: float) -> void:
-	var first := true
-	var acc := 0.0
+## Vägd summa av alla poser. Poserna ligger på samma halvklot (_align), så summan är alltid
+## kontinuerlig och oberoende av ordning: ingen led kan slå runt när vikterna ändras.
+func _blend(sum: float, dt: float) -> void:
+	var out: Array[Quaternion] = []
+	out.resize(_rot.size()); out.fill(Quaternion(0, 0, 0, 0))
+	var hp := Vector3.ZERO
 	for n: String in _w:
 		var w: float = _w[n] / maxf(sum, 0.001)
-		if w <= 0.0:
-			continue
 		var src: Array = _lib[n]
-		if first:
-			for i in _rot.size():
-				_rot[i] = src[0][i]
-			_hips = src[1]
-			acc = w; first = false
-		else:
-			acc += w
-			var f := w / acc
-			for i in _rot.size():
-				_rot[i] = _rot[i].slerp(src[0][i], f)
-			_hips = _hips.lerp(src[1], f)
+		for i in out.size():
+			out[i] += (src[0][i] as Quaternion) * w
+		hp += (src[1] as Vector3) * w
+	var k := 1.0 if force_pose != "" or _base.is_empty() else 1.0 - exp(-26.0 * dt)
+	if _base.is_empty():
+		_base = out.duplicate(); _base_hips = hp
+	_base_hips = _base_hips.lerp(hp, k)
+	for i in out.size(): # ett andra led ger mjuk start och mjukt stopp
+		_base[i] = _base[i].normalized().slerp(out[i].normalized(), k).normalized()
+		_rot[i] = _base[i]
+	_hips = _base_hips
+
+
+## Samma halvklot som viloläget "ride" för varje ben
+static func _align() -> void:
+	var ref: Array = _lib["ride"][0]
+	for n: String in _lib:
+		var r: Array = _lib[n][0]
+		for i in r.size():
+			if (r[i] as Quaternion).dot(ref[i]) < 0.0:
+				r[i] = -(r[i] as Quaternion)
 
 
 # ------------------------------------------------------------------ placering
@@ -288,6 +315,30 @@ func _place(dt: float) -> void:
 	var q := rider.prev_q.slerp(rider.cur_q, f)
 	if Game.data.goofy:
 		q = q * Quaternion(Vector3.UP, PI)
+	# landning, rail och avstamp byter räknesätt: låt vinkeln glida över i stället för att hoppa
+	if _q_state != rider.state:
+		_q_off = q.inverse() * _q_last if _q_state >= 0 and _q_state != RiderBody.State.BAIL and rider.state != RiderBody.State.BAIL else Quaternion.IDENTITY
+		if _q_off.get_angle() > 1.2:
+			_q_off = Quaternion.IDENTITY
+		_q_state = rider.state; _q_t = 0.0
+	_q_t += dt
+	var left := (1.0 + 20.0 * _q_t) * exp(-20.0 * _q_t) # startar och slutar utan ryck
+	q = q * Quaternion.IDENTITY.slerp(_q_off, left)
+	var up0 := q * Vector3.UP
+	_up_f = _up_f.lerp(up0, 1.0 - exp(-(30.0 if rider.state == RiderBody.State.GROUND else 90.0) * dt)).normalized()
+	if up0.dot(_up_f) > 0.7:
+		q = Quaternion(up0, _up_f) * q if up0.distance_squared_to(_up_f) > 1e-9 else q
+	else:
+		_up_f = up0
+	_q_last = q
+	var dip := 0.0
+	if rider.state == RiderBody.State.GROUND: # nos eller svans tar i först
+		for e_: float in [-0.7, 0.7]:
+			var end := pos + q * Vector3(0, 0, e_)
+			dip = maxf(dip, rider.field.height(end.x, end.z) - end.y)
+	_dip_go = lerpf(_dip_go, minf(dip, 0.3), 1.0 - exp(-40.0 * dt))
+	_dip = lerpf(_dip, _dip_go, 1.0 - exp(-40.0 * dt))
+	pos.y += _dip
 	var air := rider.state == RiderBody.State.AIR
 	var goal := minf(clampf(rider.air_time / 0.18, 0.0, 1.0), clampf(rider.land_eta / 0.22, 0.0, 1.0)) if air else 0.0
 	_pivot = lerpf(_pivot, goal, 1.0 - exp(-14.0 * dt))
@@ -308,13 +359,16 @@ func _place(dt: float) -> void:
 
 func _springs(dt: float) -> void:
 	# knän: kroppen har egen tröghet i höjdled och brädan rör sig under den
-	var vy := rider.velocity.y
+	_vy_s = lerpf(_vy_s, rider.velocity.y, 1.0 - exp(-32.0 * dt)) # fysiken går i egna steg: jämna ut
+	var vy := _vy_s
 	var gr := rider.state == RiderBody.State.GROUND
 	var acc := clampf((vy - _last_vy) / maxf(dt, 0.001), -60.0, 60.0) if gr and rider.time_in_state > 0.05 else 0.0
 	_last_vy = vy
 	var h := minf(dt, 0.033)
 	_sink_v += (-acc * 0.55 - 150.0 * _sink - 17.0 * _sink_v) * h
 	_sink = clampf(_sink + _sink_v * h, -0.30, 0.10)
+	_arm_go = lerpf(_arm_go, _sink_v, 1.0 - exp(-22.0 * dt)) # armarna känner stöten lite efter benen
+	_arm_v = lerpf(_arm_v, _arm_go, 1.0 - exp(-22.0 * dt))
 	var room := maxf(0.0, _hips.y - 0.40)
 	_hips.y += maxf(_sink, -room)
 	# överkroppen släpar efter i svängarna
@@ -325,6 +379,12 @@ func _springs(dt: float) -> void:
 	_twist += _twist_v * h
 	var bob := sin(_t * 2.1) * 0.012 + sin(_t * 5.3) * 0.006 * clampf(rider.speed() / 15.0, 0.0, 1.0)
 	_hips.y += bob * (1.0 if gr else 0.0)
+	# uppvridning: axlarna vrids emot och släpps lös i avstampet
+	_wind_v += (120.0 * ((rider.wind if rider.state != RiderBody.State.BAIL else 0.0) - _wind) - 21.0 * _wind_v) * h
+	_wind += _wind_v * h
+	_add("spine", Vector3.UP, _wind * 0.30)
+	_add("chest", Vector3.UP, _wind * 0.50)
+	_add("head", Vector3.UP, -_wind * 0.45)
 	_add("chest", Vector3.UP, _twist * 0.9)
 	_add("spine", Vector3.UP, _twist * 0.5)
 	_add("head", Vector3.UP, -_twist * 0.9)
@@ -332,8 +392,8 @@ func _springs(dt: float) -> void:
 	for s in SIDES: # armarna gungar lite för sig
 		var sg := 1.0 if s == "L" else -1.0
 		if s != _grab_hand or _grab_w < 0.1:
-			_add("uarm_" + s, Vector3.RIGHT, _sink_v * 0.10 + _twist * 0.4 * sg + sin(_t * 2.1 + sg) * 0.03)
-			_add("farm_" + s, Vector3.RIGHT, _sink_v * 0.08 + sin(_t * 2.7 + sg * 2.0) * 0.04)
+			_add("uarm_" + s, Vector3.RIGHT, _arm_v * 0.10 + _twist * 0.4 * sg + sin(_t * 2.1 + sg) * 0.03)
+			_add("farm_" + s, Vector3.RIGHT, _arm_v * 0.08 + sin(_t * 2.7 + sg * 2.0) * 0.04)
 
 
 func _add(bone: String, axis: Vector3, a: float) -> void:
@@ -361,9 +421,8 @@ func _two_bone(a: int, b: int, l1: float, l2: float, target: Vector3) -> void:
 	var l := clampf(d.length(), absf(l1 - l2) + 0.01, (l1 + l2) * 0.9995)
 	var dn := d.normalized()
 	var pole := gb.origin - ga.origin
+	pole += ga.basis.z.normalized() * 0.12 # benets z pekar dit leden böjs: stadigt även när benet är nästan rakt
 	pole -= dn * pole.dot(dn)
-	if pole.length() < 0.001:
-		pole = ga.basis.z - dn * ga.basis.z.dot(dn)
 	pole = pole.normalized()
 	var c := clampf((l1 * l1 + l * l - l2 * l2) / (2.0 * l1 * l), -1.0, 1.0)
 	var mid := ga.origin + dn * l1 * c + pole * l1 * sqrt(1.0 - c * c)
@@ -391,10 +450,11 @@ func _grab_target(dt: float) -> void:
 		var lead_l := rider.switch_stance == bool(Game.data.goofy)
 		var hand: String = m.hand if lead_l else ("R" if m.hand == "L" else "L")
 		if hand != _grab_hand:
-			_grab_w = 0.0
+			_grab_w = 0.0; _grab_go = 0.0
 		_grab_hand = hand
 		_grab_pt = Vector3(m.point[0], m.point[1], m.point[2] if lead_l else -m.point[2])
-	_grab_w = lerpf(_grab_w, 1.0 if on else 0.0, 1.0 - exp(-rider.t.grab_speed * dt))
+	_grab_go = lerpf(_grab_go, 1.0 if on else 0.0, 1.0 - exp(-rider.t.grab_speed * 1.9 * dt))
+	_grab_w = lerpf(_grab_w, _grab_go, 1.0 - exp(-rider.t.grab_speed * 1.9 * dt))
 
 
 func _reach(s: String, pt: Vector3, w: float) -> void:
@@ -404,15 +464,17 @@ func _reach(s: String, pt: Vector3, w: float) -> void:
 	var wrist := pt - (pt - sh).normalized() * hl
 	# når armen inte fram sänks kroppen, så att handen alltid är på brädan
 	var gap := (wrist - sh).length() - (UARM + FARM) * 0.995
-	if gap > 0.0:
-		_hips += (wrist - sh).normalized() * gap * w
-		_feet()
-		sh = _global(a).origin
-	var now := _global(h).origin
-	_two_bone(a, b, UARM, FARM, now.lerp(wrist, w))
+	gap = (gap + sqrt(gap * gap + 0.0009)) * 0.5 # mjuk övergång i stället för en skarp gräns
+	_hips += (wrist - sh).normalized() * gap * w
+	_feet()
+	sh = _global(a).origin
+	var ra := _rot[a]; var rb := _rot[b]; var rh := _rot[h]
+	_two_bone(a, b, UARM, FARM, wrist)
 	var gh := _global(h)
 	var q := _arc(gh.basis.y.normalized(), (pt - gh.origin).normalized())
-	_set_global_rot(h, Quaternion.IDENTITY.slerp(q, w) * gh.basis.get_rotation_quaternion())
+	_set_global_rot(h, q * gh.basis.get_rotation_quaternion())
+	# glid från animationen till greppet led för led: armbågen kan aldrig slå runt
+	_rot[a] = ra.slerp(_rot[a], w); _rot[b] = rb.slerp(_rot[b], w); _rot[h] = rh.slerp(_rot[h], w)
 
 
 ## Avstånd mellan handflatan och greppunkten i meter (för tester)

@@ -42,7 +42,11 @@ extends Resource
 @export_range(1.0, 40.0, 0.1) var flip_accel := 12.0
 @export_range(0.0, 5.0, 0.01) var spin_drag := 1.7
 @export_range(1.0, 4.0, 0.01) var spin_brake := 1.9 ## Starkare när man bromsar rotationen
-@export_range(0.0, 8.0, 0.1) var prewind := 3.4 ## Spinn ur avstampet
+@export_range(0.0, 8.0, 0.1) var prewind := 2.4 ## Spinn direkt ur avstampet
+@export_range(0.0, 8.0, 0.05) var windup_power := 3.2 ## Extra spinn när man vridit upp före hoppet
+@export_range(0.05, 1.5, 0.01) var windup_time := 0.4 ## Så länge håller man för full uppvridning
+@export_range(0.0, 1.5, 0.01) var carry_spin := 1.0 ## Hur mycket av svängen som följer med ut i luften
+@export_range(0.0, 1.0, 0.01) var speed_spin := 0.3 ## Snabbare spinn i toppfart (0.3 = 30 %)
 @export_range(0.0, 1.0, 0.01) var flip_help := 0.85 ## Hjälper en släppt flip att hinna hela varv
 @export_range(0.0, 1.0, 0.01) var spin_help := 0.3 ## Samma för spins, mot närmaste halva varv
 @export_range(0.0, 0.9, 0.01) var flip_deadzone := 0.3

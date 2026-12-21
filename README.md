@@ -35,6 +35,9 @@ Tryck **F1** i spelet, dra i värdet och spara. Panelen sparar för dig. Standar
 | Glider för mycket i svängen | `grip_hard` upp |
 | Hoppen för låga / för höga | `pop_max`, `lip_pop` |
 | Svävar för länge / faller för fort | `air_gravity` upp / ner |
+| Uppvridningen ger för lite / för mycket | `windup_power` upp / ner, `windup_time` = hur länge man håller |
+| Carven följer med för lite / för mycket ut i luften | `carry_spin` upp / ner |
+| Farten ska påverka spinnet mer / mindre | `speed_spin` upp / ner |
 | Snurrar för trögt / för mycket | `spin_max`, `spin_accel` / `spin_drag` upp |
 | Vill landa själv, mindre hjälp | `assist_strength`, `spin_help`, `flip_help` ner |
 | Kraschar för lätt | `bail_deg` upp |

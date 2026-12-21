@@ -85,6 +85,16 @@ var recover := 0.0 ## 1 -> 0 medan man reser sig
 var prev_pos := Vector3.ZERO
 var prev_q := Quaternion.IDENTITY
 var prev_recover := 0.0
+var yaw_rate := 0.0 ## Brädans verkliga vridning på snön, rad/s
+var wind := 0.0 ## Uppvridning före hopp, -1..1 med spakens tecken
+var spin_gain := 1.0 ## Fartens tillskott till spinnet, låses vid avstampet
+var spin_cap := 7.4
+var _last_yaw := 0.0
+var _lean_v := 0.0
+var _brake_v := 0.0
+var _ease := 0.0 ## Tid kvar av mjuk fartändring efter landning
+var _ease_rate := 0.0
+var _ease_push := 0.0
 var cur_q := Quaternion.IDENTITY
 
 
@@ -119,6 +129,8 @@ func place(pos: Vector3, yaw: float, sw := false) -> void:
 	_go(State.GROUND)
 	cur_q = _ground_q()
 	prev_q = cur_q; prev_pos = global_position; prev_recover = recover
+	yaw_rate = 0.0; wind = 0.0; _lean_v = 0.0; _brake_v = 0.0; _ease = 0.0
+	_last_yaw = _board_yaw()
 	teleported.emit()
 
 
@@ -148,6 +160,13 @@ func step(dt: float) -> void:
 		State.AIR: _air(dt)
 		State.GRIND: _grind(dt)
 		State.BAIL: _bail(dt)
+	if state == State.GROUND:
+		var by := _board_yaw()
+		if time_in_state > 0.0:
+			yaw_rate = lerpf(yaw_rate, angle_difference(_last_yaw, by) / dt, 1.0 - exp(-110.0 * dt))
+		else:
+			yaw_rate = 0.0
+		_last_yaw = by
 
 
 # ---------------------------------------------------------------- hjälpare
@@ -181,9 +200,13 @@ func _tilt(n: Vector3) -> Quaternion:
 	return Quaternion(UP, n) if n.distance_squared_to(UP) > 1e-8 else Quaternion.IDENTITY
 
 
+## Dit nosen faktiskt pekar, med sladd och pågående revert
+func _board_yaw() -> float:
+	return nose_yaw() + brake * brake_side * deg_to_rad(72.0) + smoothstep(0.0, 1.0, revert_t) * PI * revert_dir
+
+
 func _ground_q() -> Quaternion:
-	var side := brake * brake_side * deg_to_rad(72.0)
-	return _tilt(ground_n) * Quaternion(UP, nose_yaw() + side + revert_t * revert_t * PI * revert_dir)
+	return _tilt(ground_n) * Quaternion(UP, _board_yaw())
 
 
 # ---------------------------------------------------------------- mark
@@ -209,7 +232,8 @@ func _ground(dt: float) -> void:
 	tuck = lerpf(tuck, want_tuck, 1.0 - exp(-7.0 * dt))
 	if brake < 0.05 and absf(steer_s) > 0.1:
 		brake_side = -signf(steer_s)
-	brake = lerpf(brake, want_brake, 1.0 - exp(-9.0 * dt))
+	_brake_v += (196.0 * (want_brake - brake) - 28.0 * _brake_v) * dt
+	brake = clampf(brake + _brake_v * dt, 0.0, 1.0)
 	if not inp.enabled: # i mål: glid ut och stanna med en slängig sladd
 		brake = lerpf(brake, 0.85 if spd > 0.8 else 0.0, 1.0 - exp(-4.0 * dt))
 	var hs := clampf(spd / t.turn_high_speed, 0.0, 1.0)
@@ -242,7 +266,9 @@ func _ground(dt: float) -> void:
 		slip = 0.0
 		velocity = fwd * spd
 	var target_lean := atan(spd * rate / 9.8) if spd > 0.5 else 0.0
-	lean = lerpf(lean, clampf(target_lean, -1.0, 1.0) * deg_to_rad(t.lean_max_deg) / 0.8, 1.0 - exp(-10.0 * dt))
+	# fjäder utan översläng: kanten rullar över mjukt i stället för att rycka igång
+	_lean_v += (256.0 * (clampf(target_lean, -1.0, 1.0) * deg_to_rad(t.lean_max_deg) / 0.8 - lean) - 32.0 * _lean_v) * dt
+	lean += _lean_v * dt
 
 	# krafter längs brädan. Kanten håller emot i sidled.
 	var pull := Vector3(0, -9.8 * t.slope_pull, 0)
@@ -256,6 +282,9 @@ func _ground(dt: float) -> void:
 	if spd < 4.0 and inp.steer.y < -0.3:
 		a += t.push_accel
 	var ns := spd + a * dt
+	if _ease > 0.0: # landningens fartändring sprids ut
+		_ease -= dt
+		ns += (_ease_push - _ease_rate * ns) * dt
 	ns = maxf(0.0, ns - loss * dt) if ns > 0.0 else 0.0
 	velocity = (velocity / spd if spd > 0.05 else fwd) * ns
 	_ground_move(dt)
@@ -346,6 +375,7 @@ func _charge_step(dt: float) -> void:
 	if not inp.jump:
 		charge = move_toward(charge, 0.0, dt * 6.0)
 	crouch = lerpf(crouch, charge, 1.0 - exp(-14.0 * dt))
+	wind = move_toward(wind, inp.steer.x, dt / t.windup_time) if inp.jump and absf(inp.steer.x) > 0.05 else move_toward(wind, 0.0, dt / 0.08)
 	if absf(inp.steer.y) < 0.35:
 		_flip_armed = true
 	if _release_buf <= t.input_buffer and state == State.GROUND:
@@ -361,7 +391,10 @@ func _pop() -> void:
 	var was_air := state == State.AIR
 	if not was_air:
 		_take_off(velocity)
-	spin_rate += -inp.steer.x * t.prewind
+	# uppvridningen släpps lös och farten hjälper till
+	spin_cap = t.spin_max * spin_gain * (1.0 + 0.2 * absf(wind))
+	spin_rate = clampf(spin_rate - (inp.steer.x * t.prewind + wind * t.windup_power) * spin_gain, -maxf(spin_cap, absf(spin_rate)), maxf(spin_cap, absf(spin_rate)))
+	wind = 0.0
 	if _flip_armed:
 		flip_rate += inp.steer.y * t.prewind * 0.6 * _flip_amount()
 	popped.emit(p, lip)
@@ -371,9 +404,13 @@ func _pop() -> void:
 
 func _take_off(v: Vector3) -> void:
 	velocity = v
-	spin = 0.0; flip = 0.0; spin_rate = 0.0; flip_rate = 0.0
+	# vinkel och rotation följer med precis som de var på snön
+	spin = 0.0; flip = 0.0; flip_rate = 0.0
+	spin_gain = 1.0 + t.speed_spin * smoothstep(4.0, 20.0, v.length())
+	spin_cap = t.spin_max * spin_gain
+	spin_rate = clampf(yaw_rate * t.carry_spin, -14.0, 14.0)
 	air_up = ground_n
-	air_yaw = nose_yaw()
+	air_yaw = _board_yaw()
 	var hd := Vector3(v.x, 0, v.z)
 	var travel := hd.normalized() if hd.length() > 0.5 else yaw_dir(heading)
 	air_right = travel.cross(UP).normalized()
@@ -409,6 +446,7 @@ func _air(dt: float) -> void:
 	crouch = lerpf(crouch, 0.0, 1.0 - exp(-6.0 * dt))
 	steer_s = lerpf(steer_s, 0.0, 1.0 - exp(-6.0 * dt))
 	lean = lerpf(lean, 0.0, 1.0 - exp(-5.0 * dt))
+	_lean_v = 0.0; _brake_v = 0.0
 	tuck = lerpf(tuck, 0.0, 1.0 - exp(-6.0 * dt))
 
 	velocity.y -= t.air_gravity * dt
@@ -439,7 +477,7 @@ func _rotate_air(dt: float) -> void:
 	if absf(inp.steer.y) < 0.35:
 		_flip_armed = true
 	var fi := signf(inp.steer.y) * _flip_amount() if _flip_armed else 0.0
-	spin_rate = _rot_step(spin_rate, -inp.steer.x * t.spin_max, absf(inp.steer.x), t.spin_accel, dt)
+	spin_rate = _rot_step(spin_rate, -inp.steer.x * spin_cap, absf(inp.steer.x), t.spin_accel * spin_gain, dt)
 	flip_rate = _rot_step(flip_rate, fi * t.flip_max, absf(fi), t.flip_accel, dt)
 	# landningshjälp: hitta närmaste rena vinkel om spelaren inte själv vrider
 	var free := 1.0 - clampf(absf(inp.steer.x) * 1.3, 0.0, 1.0)
@@ -455,10 +493,9 @@ func _rotate_air(dt: float) -> void:
 	if free_f > 0.5:
 		flip_rate = _aim(flip, flip_rate, 0.0, TAU, t.flip_max, t.flip_help, dt)
 	if free > 0.5 and not from_rail:
-		spin_rate = _aim(spin, spin_rate, se - spin, PI, t.spin_max, t.spin_help, dt)
-	var calm := 1.0 if absf(spin_rate) < 0.6 and absf(se) < 0.5 else 0.0
+		spin_rate = _aim(spin, spin_rate, se - spin, PI, spin_cap, t.spin_help, dt)
 	var calm_f := 1.0 if absf(flip_rate) < 0.6 and absf(fe) < 0.5 else 0.0
-	_assist_axis(true, se, win, maxf(near, calm * 0.4) * free, dt)
+	_assist_axis(true, se, win, near * free, dt)
 	_assist_axis(false, fe, win, maxf(near, calm_f * 0.4) * free_f, dt)
 	spin += spin_rate * dt
 	flip += flip_rate * dt
@@ -554,9 +591,9 @@ func _land(y: float, n: Vector3) -> void:
 	var q := Landing.CLEAN
 	if err > t.clean_deg and not hop:
 		q = Landing.SLOPPY
-		velocity *= t.sloppy_keep
+		_ease = 0.35; _ease_rate = -log(t.sloppy_keep) / _ease; _ease_push = 0.0
 	elif air_time > 0.5:
-		velocity += vp.normalized() * t.clean_boost
+		_ease = 0.35; _ease_rate = 0.0; _ease_push = t.clean_boost / _ease
 	_go(State.GROUND)
 	_coyote = 0.0
 	cur_q = _ground_q()
@@ -590,9 +627,9 @@ func _rail_magnet(dt: float) -> void:
 	if velocity.y > 1.0 or air_time < 0.08:
 		return
 	for r in rails:
-		var lat := r.magnet(global_position, velocity)
+		var lat := r.magnet(global_position, velocity, t.air_gravity, t.snap_side, t.magnet_accel)
 		if lat != Vector3.ZERO:
-			velocity += lat * t.magnet_accel * dt
+			velocity += lat * dt
 			return
 
 
@@ -642,6 +679,7 @@ func _leave_rail(fell: bool) -> void:
 	_take_off(velocity)
 	charge = keep_charge
 	air_yaw = yaw
+	spin_rate = clampf(grind.turn_v, -spin_cap, spin_cap)
 	from_rail = true
 	grind.rail = null
 	grind_ended.emit(r, fell)

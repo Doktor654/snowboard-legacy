@@ -2,12 +2,12 @@
 # sh tools/test.sh svit[:del] ...   Utan argument körs allt. Importerar en gång, stannar vid kodfel,
 # kör sedan delarna parallellt (högst 6 åt gången).
 cd "$(dirname "$0")/.." || exit 1
-[ $# -eq 0 ] && set -- ride air:a air:b grab rail course:left course:right challenges:run challenges:jumps challenges:chain challenges:rules stuck menu smooth:ride smooth:bail
+[ $# -eq 0 ] && set -- ride air:a air:b grab rail course:left course:right challenges:run challenges:jumps challenges:chain challenges:rules stuck menu smooth:ride smooth:bail carry:flat carry:kick carry:rail carry:spin flow:ride flow:edges
 err=$(timeout 100 sh tools/godot.sh --headless --import 2>&1 | grep -E -A1 'SCRIPT ERROR|Parse Error|^ERROR.*res://|WARNING.*GDScript' | head -30)
 if [ -n "$err" ]; then echo "KODFEL:"; echo "$err"; exit 1; fi
 printf '%s\n' "$@" | xargs -P 6 -I{} sh -c '
   f=shots/test_$(echo {} | tr : _).log; a=$(date +%s)
-  timeout 100 sh tools/godot.sh --headless --fixed-fps $(case {} in smooth*) echo 144;; *) echo 120;; esac) res://tests/run.tscn -- --test {} > $f 2>&1
+  timeout 100 sh tools/godot.sh --headless --fixed-fps $(case {} in smooth*|flow*) echo 144;; *) echo 120;; esac) res://tests/run.tscn -- --test {} > $f 2>&1
   echo "exit $? ($(( $(date +%s) - a )) s)" >> $f'
 for s in "$@"; do
   echo "== $s"; grep -vE '^$|Godot Engine|leaked|Unreferenced|string_name|PagedAlloc|paged_alloc|completion|wait_to_finish|thread.cpp|backtrace' "shots/test_$(echo "$s" | tr : _).log" | head -"${LINES_MAX:-60}"

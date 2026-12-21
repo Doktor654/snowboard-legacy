@@ -13,6 +13,7 @@ var balance_v := 0.0
 var time := 0.0
 var turn := 0.0 ## Brädans vinkel mot färdriktningen
 var turn_to := 0.0
+var turn_v := 0.0 ## Hur fort brädan vrids just nu
 var _seed := 0.0
 
 
@@ -30,6 +31,7 @@ func start(b: RiderBody, r: GrindRail) -> void:
 	turn_to = roundf(turn / (PI * 0.5)) * PI * 0.5
 	balance = clampf(lat * 0.5 + randf_range(-0.12, 0.12), -0.35, 0.35)
 	balance_v = 0.0
+	turn_v = 0.0
 	_seed = randf() * 100.0
 
 
@@ -57,7 +59,9 @@ func step(b: RiderBody, dt: float) -> Result:
 	lat = lerpf(lat, 0.0, 1.0 - exp(-12.0 * dt))
 	if b.inp.tweak_edge != 0:
 		turn_to -= b.inp.tweak_edge * PI * 0.5
+	var was := turn
 	turn = lerpf(turn, turn_to, 1.0 - exp(-t.rail_turn_speed * dt))
+	turn_v = (turn - was) / dt
 	var travel := _travel()
 	b.velocity = travel * absf(spd)
 	b.heading = RiderBody.dir_yaw(travel)

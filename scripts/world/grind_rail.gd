@@ -70,23 +70,32 @@ func can_snap(p: Vector3, v: Vector3, side: float, up: float) -> bool:
 	return hv.length() > 1.5 and absf(hv.normalized().dot(Vector2(tg.x, tg.z).normalized())) > 0.6
 
 
-## Svag dragning i sidled mot railen när man är på väg att landa på den
-func magnet(p: Vector3, v: Vector3) -> Vector3:
+## Hjälp i sidled, bara om man redan är på väg att landa nära railen. Räknar ut var man
+## hamnar i railens höjd och rättar det felet. Den som korsar ett rail på snedden lämnas i fred.
+func magnet(p: Vector3, v: Vector3, g: float, reach: float, max_acc: float) -> Vector3:
 	if absf(p.z - points[0].z) > length + 12.0:
 		return Vector3.ZERO
 	var d := closest(p)
 	var tg := tangent(d)
 	var q := at(d)
-	var off := q - p
 	if p.y < q.y - 0.3 or p.y > q.y + 2.5:
 		return Vector3.ZERO
 	var along := Vector3(tg.x, 0, tg.z).normalized()
+	var flat := Vector3(v.x, 0, v.z)
+	if flat.length() < 1.5 or absf(flat.normalized().dot(along)) < 0.8:
+		return Vector3.ZERO
+	var off := q - p
 	off.y = 0
 	var ahead := off.dot(along) * signf(v.dot(along))
-	if ahead < -0.5 or ahead > 6.0 or absf(Vector3(v.x, 0, v.z).normalized().dot(along)) < 0.8:
+	var va := absf(flat.dot(along))
+	var climb := v.y - va * tg.y * signf(v.dot(along)) # fall mätt mot railens lutning
+	var h := maxf(p.y - q.y, 0.0)
+	var time := maxf((climb + sqrt(climb * climb + 2.0 * g * h)) / g, 0.08)
+	if ahead > va * time + 0.3 or ahead < -0.5:
 		return Vector3.ZERO
-	var lat := off - along * off.dot(along)
-	if lat.length() > 1.3 or lat.length() < 0.02:
+	var side := along.cross(Vector3.UP)
+	var miss := off.dot(side) - flat.dot(side) * time
+	if absf(miss) > reach or absf(miss) < 0.02:
 		return Vector3.ZERO
-	var side := lat.normalized()
-	return side * clampf(lat.length() * 3.0 - v.dot(side) * 0.8, -1.0, 1.0)
+	var aim := smoothstep(0.87, 0.97, absf(flat.normalized().dot(along))) # snett in: ingen hjälp alls
+	return side * clampf(2.0 * miss / (time * time), -max_acc, max_acc) * aim
