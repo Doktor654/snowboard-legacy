@@ -1,0 +1,7 @@
+.godot/
+.export_templates/
+build/
+shots/
+*.blend1
+__pycache__/
+*.tmp
