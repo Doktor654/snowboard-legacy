@@ -121,8 +121,7 @@ func open_pause(focus := 0) -> void:
 
 
 func _quit() -> void:
-	Game.save()
-	get_tree().quit()
+	Game.quit()
 
 
 func _page_new(t: String) -> VBoxContainer:

@@ -18,4 +18,4 @@ func _ready() -> void:
 	await get_tree().physics_frame
 	h.rider = h.main.rider
 	await h.call("run")
-	get_tree().quit()
+	Game.quit()

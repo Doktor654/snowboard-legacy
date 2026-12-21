@@ -19,9 +19,17 @@ func _enter_tree() -> void:
 		if a.begins_with("--test") or a.begins_with("--shot"):
 			testing = true
 	load_tuning()
+	get_tree().auto_accept_quit = false
 	if not testing:
 		_load()
 		apply_window()
+
+
+## Testerna kan köras även från den färdiga exe-filen: SnowboardLegacy.exe -- --test ride
+func _ready() -> void:
+	var a := OS.get_cmdline_user_args()
+	if testing and OS.has_feature("template") and a.size():
+		get_tree().change_scene_to_file.call_deferred("res://tests/%s.tscn" % ("run" if a[0] == "--test" else "shot"))
 
 
 func apply_window() -> void:
@@ -74,3 +82,18 @@ func rumble(weak: float, strong: float, time: float) -> void:
 		return
 	for pad in Input.get_connected_joypads():
 		Input.start_joy_vibration(pad, weak * tuning.rumble, strong * tuning.rumble, time)
+
+
+## Avsluta: tysta ljudet först så att inget ligger kvar
+func quit(code := 0) -> void:
+	save()
+	get_tree().call_group("sound", "silence")
+	for i in 4: # ljudtråden behöver riktig tid för att släppa ljuden
+		OS.delay_msec(30)
+		await get_tree().process_frame
+	get_tree().quit(code)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		quit()

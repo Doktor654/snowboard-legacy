@@ -1,0 +1,51 @@
+# Snowboard Legacy
+
+Arkadsnowboard i guldtimme, byggt i Godot 4.8 (GDScript). Allt är gjort från grunden: modeller och
+animationer med Python i Blender, texturer, ljud och musik med Python.
+
+## Starta
+
+- **Spelet:** dubbelklicka på `build/SnowboardLegacy.exe` (byggs med `sh tools/export.sh`).
+- **I Godot:** öppna `project.godot` och tryck F5.
+- **Egna låtar:** lägg mp3, ogg eller wav i mappen `music` bredvid exe-filen (eller i projektets `music`).
+
+## Kontroller (Xbox 360)
+
+| Knapp | På snön | I luften | På rail |
+|---|---|---|---|
+| Vänster spak | sväng, fram = tuck, bak = broms | spin och flip | balans |
+| A | håll och släpp = ollie | | hoppa av |
+| Höger spak | titta runt | grab, släpp före landning | |
+| LT / RT | | tweaka graben | vrid brädan (boardslide) |
+| B | revert till switch | | |
+| Back / Y | sätt marker / tillbaka till marker | | |
+| Start | paus, utmaningar, garderob, inställningar | | |
+
+Tangentbord: WASD, IJKL (höger spak), Q/E, Space, F, T, R, Esc.
+
+## Om känslan är fel
+
+Tryck **F1** i spelet, dra i värdet och spara. Panelen sparar för dig. Standardvärdena finns i
+`scripts/core/ride_tuning.gd` (kör `tools/make_tuning.gd` efter ändring).
+
+| Känns | Ändra |
+|---|---|
+| För långsamt / för snabbt | `slope_pull` upp / ner, `drag` ner / upp |
+| Svänger för trögt | `turn_low`, `turn_high` upp, `steer_response` upp |
+| Glider för mycket i svängen | `grip_hard` upp |
+| Hoppen för låga / för höga | `pop_max`, `lip_pop` |
+| Svävar för länge / faller för fort | `air_gravity` upp / ner |
+| Snurrar för trögt / för mycket | `spin_max`, `spin_accel` / `spin_drag` upp |
+| Vill landa själv, mindre hjälp | `assist_strength`, `spin_help`, `flip_help` ner |
+| Kraschar för lätt | `bail_deg` upp |
+| Rails för svåra | `balance_fall`, `balance_wobble` ner |
+| Missar rails | `snap_side`, `snap_height` upp |
+| Kameran för nära / för stel | `cam_distance` upp / `cam_follow` ner |
+
+## Verktyg
+
+- `sh tools/test.sh [svit]` kör testerna med simulerad handkontroll (ingen svit = alla)
+- `sh tools/shot.sh tour|ui|detail|poses` tar skärmbilder till `shots/`
+- `python tools/make_textures.py`, `python tools/make_audio.py sfx|slask|ratta|hagel`
+- `tools/blender/rider.py`, `props.py` bygger modellerna
+- `sh tools/export.sh` bygger exe-filen (kräver exportmallar i `.export_templates/`)

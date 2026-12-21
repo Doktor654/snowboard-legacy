@@ -116,6 +116,20 @@ func solid(p: Vector3, size: Vector3, yaw := 0.0) -> void:
 	b.rotation.y = yaw
 
 
+## Målar en ruta på snön, lagd tätt mot ytan
+func _paint(st: SurfaceTool, x0: float, x1: float, s0: float, s1: float) -> void:
+	var nx := maxi(1, int((x1 - x0) * 3.0)); var ns := maxi(1, int((s1 - s0) * 5.0))
+	for i in nx:
+		for j in ns:
+			var q: Array[Vector3] = []
+			for c: Vector2 in [Vector2(i, j), Vector2(i + 1, j), Vector2(i + 1, j + 1), Vector2(i, j + 1)]:
+				var x := lerpf(x0, x1, c.x / nx); var z := -lerpf(s0, s1, c.y / ns)
+				q.append(Vector3(x, field.height(x, z) + 0.05, z))
+			for v: int in [0, 2, 1, 0, 3, 2]:
+				st.set_normal(Vector3.UP)
+				st.add_vertex(q[v])
+
+
 ## Blå färg på läppen och knölen så att hoppen går att läsa mot vit snö
 func _lips() -> void:
 	var st := SurfaceTool.new()
@@ -123,21 +137,19 @@ func _lips() -> void:
 	for k in field.kickers:
 		if k.ride_on:
 			continue
-		for line: Array in [[k.lip - 0.34, 0.30, k.width - 0.1], [k.lip + k.deck - 0.2, 0.22, k.land_width - 0.3]]:
-			var n := int(line[2] * 4.0)
-			for i in n:
-				var x0 := lerpf(-line[2], line[2], float(i) / n); var x1 := lerpf(-line[2], line[2], float(i + 1) / n)
-				var q: Array[Vector3] = []
-				for c: Vector2 in [Vector2(x0, 0), Vector2(x1, 0), Vector2(x1, line[1]), Vector2(x0, line[1])]:
-					var z: float = -(line[0] + c.y)
-					q.append(Vector3(k.x + c.x, field.height(k.x + c.x, z) + 0.03, z))
-				for j: int in [0, 2, 1, 0, 3, 2]:
-					st.set_normal(Vector3.UP)
-					st.add_vertex(q[j])
+		var kx := k.x
+		_paint(st, kx - k.width, kx + k.width, k.lip - 0.75, k.lip - 0.04)
+		_paint(st, kx - k.land_width + 0.3, kx + k.land_width - 0.3, k.lip + k.deck - 0.4, k.lip + k.deck + 0.1)
+		for side: float in [-1.0, 1.0]: # streckade kanter uppför rampen
+			var d := k.ramp * 0.25
+			while d < k.ramp - 1.2:
+				var e := kx + side * (k.width - 0.12)
+				_paint(st, e - 0.12, e + 0.12, k.s0 + d, k.s0 + d + 0.9)
+				d += 1.8
 	var mi := MeshInstance3D.new()
 	mi.mesh = st.commit()
 	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(0.10, 0.34, 0.78, 0.62)
+	m.albedo_color = Color(0.0, 0.24, 0.80, 0.92)
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	m.roughness = 1.0

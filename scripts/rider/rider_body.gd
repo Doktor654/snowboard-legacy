@@ -84,6 +84,7 @@ var recover := 0.0 ## 1 -> 0 medan man reser sig
 # interpolation
 var prev_pos := Vector3.ZERO
 var prev_q := Quaternion.IDENTITY
+var prev_recover := 0.0
 var cur_q := Quaternion.IDENTITY
 
 
@@ -117,7 +118,7 @@ func place(pos: Vector3, yaw: float, sw := false) -> void:
 	grind.rail = null
 	_go(State.GROUND)
 	cur_q = _ground_q()
-	prev_q = cur_q; prev_pos = global_position
+	prev_q = cur_q; prev_pos = global_position; prev_recover = recover
 	teleported.emit()
 
 
@@ -135,6 +136,7 @@ func _physics_process(dt: float) -> void:
 func step(dt: float) -> void:
 	prev_pos = global_position
 	prev_q = cur_q
+	prev_recover = recover
 	inp.poll(dt)
 	time_in_state += dt
 	_press_buf += dt; _release_buf += dt; _coyote += dt

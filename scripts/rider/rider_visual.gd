@@ -48,6 +48,9 @@ var _rag_xf := Transform3D.IDENTITY
 var _t := 0.0
 
 
+var _rag_off := Vector3.ZERO ## Ragdollens avstånd till åkaren när den släppte
+
+
 static func free_shared() -> void:
 	_lib = {}; _meta = {}
 
@@ -461,7 +464,7 @@ func _ragdoll_layer(dt: float) -> void:
 		var inv := bx.affine_inverse()
 		var L: Array[Vector3] = []
 		for i in Ragdoll.COUNT:
-			L.append(inv * _rag.p[i])
+			L.append(inv * _rag.view[i])
 		_hips = L[Ragdoll.PELVIS]
 		var up := (L[Ragdoll.CHEST] - _hips).normalized()
 		var side := (L[Ragdoll.SH_L] - L[Ragdoll.SH_R]).normalized() # åkarens vänster = -z i vila
@@ -480,17 +483,17 @@ func _ragdoll_layer(dt: float) -> void:
 			_aim("thigh_" + s, L[Ragdoll.KN_L + o] - _hips)
 		_feet()
 		_rag_rot = _rot.duplicate(); _rag_hips = _hips; _rag_xf = bx
+		_rag_off = bx.origin - rider.prev_pos.lerp(rider.global_position, Engine.get_physics_interpolation_fraction())
 		global_transform = bx
 		return
 	# res sig: blanda från sista ragdollposen till animationen
-	var w := smoothstep(0.45, 1.0, rider.recover)
+	var w := smoothstep(0.45, 1.0, lerpf(maxf(rider.prev_recover, rider.recover), rider.recover, Engine.get_physics_interpolation_fraction()))
 	if w > 0.0:
 		for i in _rot.size():
 			_rot[i] = _rot[i].slerp(_rag_rot[i], w)
 		_hips = _hips.lerp(_rag_hips, w)
-		var off := _rag_xf.origin - rider.global_position
 		var gt := global_transform
-		gt.origin += off.limit_length(1.0) * w
+		gt.origin += _rag_off.limit_length(2.5) * w
 		gt.basis = Basis(gt.basis.get_rotation_quaternion().slerp(_rag_xf.basis.get_rotation_quaternion(), w))
 		global_transform = gt
 		_feet()

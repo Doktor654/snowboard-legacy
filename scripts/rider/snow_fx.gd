@@ -7,6 +7,7 @@ var terrain: Terrain
 var vis: RiderVisual
 var _spray: GPUParticles3D
 var _cloud: GPUParticles3D
+var _clump: GPUParticles3D
 var _burst: GPUParticles3D
 var _spark: GPUParticles3D
 var _flakes: GPUParticles3D
@@ -29,9 +30,10 @@ func setup(r: RiderBody, t: Terrain, v: RiderVisual) -> void:
 		gt.fill_from = Vector2(0.5, 0.5); gt.fill_to = Vector2(1.0, 0.5)
 		gt.width = 64; gt.height = 64
 		_soft = gt
-	_spray = _emitter(1100, 0.85, 0.035, 0.11, Color(1.0, 0.97, 0.93, 0.85), 9.5, 24.0)
-	_cloud = _emitter(420, 1.5, 0.30, 0.95, Color(0.97, 0.95, 0.95, 0.17), 1.6, 38.0)
-	_burst = _emitter(260, 1.3, 0.12, 0.75, Color(1.0, 0.97, 0.94, 0.33), 5.0, 75.0)
+	_spray = _emitter(2600, 0.8, 0.016, 0.030, Color(0.97, 0.98, 1.0, 1.0), 9.8, 26.0)
+	_clump = _emitter(260, 0.75, 0.04, 0.075, Color(0.93, 0.95, 1.0, 0.95), 11.0, 22.0)
+	_cloud = _emitter(170, 0.95, 0.16, 0.60, Color(0.86, 0.90, 0.99, 0.15), 2.2, 34.0)
+	_burst = _emitter(420, 0.9, 0.03, 0.13, Color(0.90, 0.93, 1.0, 0.55), 7.0, 80.0)
 	_burst.one_shot = true; _burst.explosiveness = 0.95; _burst.emitting = false
 	_spark = _emitter(120, 0.35, 0.012, 0.03, Color(1.0, 0.62, 0.22, 1.0), 9.8, 30.0)
 	((_spark.draw_pass_1 as QuadMesh).material as StandardMaterial3D).emission_enabled = true
@@ -79,6 +81,9 @@ func _emitter(n: int, life: float, s0: float, s1: float, col: Color, grav: float
 	mat.vertex_color_use_as_albedo = true
 	mat.albedo_texture = _soft
 	mat.proximity_fade_enabled = s1 > 0.2; mat.proximity_fade_distance = 0.4
+	if s1 > 0.05: # inga stora suddiga prickar mot linsen
+		mat.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+		mat.distance_fade_min_distance = 1.2; mat.distance_fade_max_distance = 3.6
 	q.material = mat
 	p.draw_pass_1 = q
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -138,12 +143,15 @@ func _process(_dt: float) -> void:
 		var dir := out * (0.5 + e) + Vector3.UP * (0.55 + 0.4 * rider.brake) + v.normalized() * (0.7 + rider.brake)
 		var sd := v.normalized().cross(Vector3.UP) * signf(rider.lean) * 0.10
 		_aim(_spray, p + sd + Vector3.UP * 0.04, dir, axis, spd * 0.18, spd * 0.52 + 0.8)
+		_aim(_clump, p + sd + Vector3.UP * 0.04, dir, axis, spd * 0.15, spd * 0.42 + 0.6)
 		_aim(_cloud, p + Vector3.UP * 0.1, dir + Vector3.UP * 0.3, axis, spd * 0.08, spd * 0.32)
 	elif rider.state == RiderBody.State.BAIL:
-		amt = clampf(spd / 10.0, 0.0, 0.8); cloud = amt
+		amt = clampf(spd / 14.0, 0.0, 0.6); cloud = amt * 0.45
+		_aim(_clump, p, v.normalized() + Vector3.UP, Vector3(1, 0, 1), 1.0, spd * 0.4 + 1.0)
 		_aim(_spray, p, v.normalized() + Vector3.UP, Vector3(1, 0, 1), 1.0, spd * 0.5 + 1.0)
 		_aim(_cloud, p, v.normalized() + Vector3.UP, Vector3(1, 0, 1), 0.5, spd * 0.3 + 0.5)
 	_spray.amount_ratio = maxf(amt, 0.001); _spray.emitting = amt > 0.02
+	_clump.amount_ratio = maxf(amt * amt, 0.001); _clump.emitting = amt > 0.25
 	_cloud.amount_ratio = maxf(cloud, 0.001); _cloud.emitting = cloud > 0.04
 	var gr := rider.state == RiderBody.State.GRIND and rider.grind.rail != null and rider.grind.rail.kind == GrindRail.Kind.RAIL
 	_spark.emitting = gr

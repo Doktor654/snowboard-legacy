@@ -16,6 +16,7 @@ var duck := 0.0 ## 1 = pausad: dämpa världen
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	add_to_group("sound")
 	for n: String in ["Sfx", "Music"]:
 		if AudioServer.get_bus_index(n) < 0:
 			AudioServer.add_bus()
@@ -39,7 +40,10 @@ func _ready() -> void:
 	next_track()
 
 
-func _exit_tree() -> void:
+func silence() -> void:
+	set_process(false)
+	if _music.finished.is_connected(next_track):
+		_music.finished.disconnect(next_track)
 	for p in get_children():
 		if p is AudioStreamPlayer:
 			(p as AudioStreamPlayer).stop()

@@ -8,6 +8,7 @@ var t: RideTuning
 var yaw := 0.0
 var _y := 0.0
 var _air := 0.0
+var _air_goal := 0.0
 var _side := 0.0
 var _fov := 66.0
 var _look := Vector2.ZERO
@@ -34,7 +35,7 @@ func shake(a: float) -> void:
 func snap() -> void:
 	yaw = rider.heading
 	_y = rider.global_position.y
-	_air = 0.0; _shake = 0.0; _look = Vector2.ZERO; _roll = 0.0
+	_air = 0.0; _air_goal = 0.0; _shake = 0.0; _look = Vector2.ZERO; _roll = 0.0
 	_side = t.cam_side
 	_fov = t.cam_fov
 	_pitch = _ground_pitch(rider.global_position)
@@ -60,7 +61,8 @@ func _process(dt: float) -> void:
 	elif rider.state == RiderBody.State.GROUND:
 		yaw = lerp_angle(yaw, rider.heading, 1.0 - exp(-1.5 * dt))
 	var in_air := rider.state == RiderBody.State.AIR and rider.air_time > 0.15
-	_air = lerpf(_air, 1.0 if in_air else 0.0, 1.0 - exp(-3.0 * dt))
+	_air_goal = lerpf(_air_goal, 1.0 if in_air else 0.0, 1.0 - exp(-7.0 * dt)) # två led: mjuk start
+	_air = lerpf(_air, _air_goal, 1.0 - exp(-4.5 * dt))
 	_pitch = lerpf(_pitch, _ground_pitch(p), 1.0 - exp(-3.0 * dt))
 	_side = lerpf(_side, t.cam_side, 1.0 - exp(-3.0 * dt))
 	_fov = lerpf(_fov, t.cam_fov + t.cam_fov_speed * smoothstep(8.0, 26.0, flat), 1.0 - exp(-3.0 * dt))

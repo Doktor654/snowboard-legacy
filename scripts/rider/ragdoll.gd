@@ -9,6 +9,8 @@ const TORSO: Array[int] = [PELVIS, CHEST, SH_L, SH_R]
 
 var p := PackedVector3Array()
 var o := PackedVector3Array()
+var view := PackedVector3Array() ## Mellan två steg: det som ritas
+var _last := PackedVector3Array()
 var _links: Array = [] ## [a, b, längd, bara minsta avstånd]
 var _acc := 0.0
 var active := false
@@ -17,6 +19,8 @@ var active := false
 func start(points: PackedVector3Array, vel: Vector3, spin: Vector3) -> void:
 	p = points.duplicate()
 	o = points.duplicate()
+	_last = points.duplicate()
+	view = points.duplicate()
 	var c := p[PELVIS]
 	for i in COUNT:
 		o[i] = p[i] - (vel + spin.cross(p[i] - c)) / 120.0
@@ -43,7 +47,11 @@ func update(dt: float, field: SnowField, anchor: Vector3) -> void:
 	_acc = minf(_acc + dt, 0.1)
 	while _acc >= 1.0 / 120.0:
 		_acc -= 1.0 / 120.0
+		_last = p.duplicate()
 		_tick(field, anchor)
+	var f := _acc * 120.0
+	for i in COUNT:
+		view[i] = _last[i].lerp(p[i], f)
 
 
 func _tick(field: SnowField, anchor: Vector3) -> void:
@@ -75,8 +83,8 @@ func _tick(field: SnowField, anchor: Vector3) -> void:
 
 
 func board_xform() -> Transform3D:
-	var f := (p[B_NOSE] - p[B_TAIL]).normalized()
-	var right := (p[B_TOE] - (p[B_NOSE] + p[B_TAIL]) * 0.5).normalized()
+	var f := (view[B_NOSE] - view[B_TAIL]).normalized()
+	var right := (view[B_TOE] - (view[B_NOSE] + view[B_TAIL]) * 0.5).normalized()
 	var up := right.cross(f).normalized()
 	right = f.cross(up).normalized()
-	return Transform3D(Basis(right, up, -f), (p[B_NOSE] + p[B_TAIL]) * 0.5)
+	return Transform3D(Basis(right, up, -f), (view[B_NOSE] + view[B_TAIL]) * 0.5)

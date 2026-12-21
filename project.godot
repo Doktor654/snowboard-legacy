@@ -13,6 +13,9 @@ config_version=5
 config/name="Snowboard Legacy"
 config/version="1.0.0"
 run/main_scene="res://scenes/main.tscn"
+boot_splash/bg_color=Color(0.114, 0.106, 0.11, 1)
+boot_splash/show_image=false
+config/icon="res://assets/icon.png"
 config/features=PackedStringArray("4.8", "Forward Plus")
 
 [autoload]

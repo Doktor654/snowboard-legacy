@@ -25,4 +25,4 @@ func _ready() -> void:
 	print("SVIT %s: %d ok, %d fel" % [suite + (":" + part if part else ""), h.passed, h.fails.size()])
 	for f in h.fails:
 		print("  -> ", f)
-	get_tree().quit(1 if h.fails.size() else 0)
+	Game.quit(1 if h.fails.size() else 0)

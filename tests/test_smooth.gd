@@ -1,0 +1,37 @@
+extends TestHarness
+## Jämnhet i 144 bilder/s mot 120 fysiksteg/s: åkaren får aldrig rycka i bild.
+const C := preload("res://tests/test_course.gd")
+var _p: Array[Vector3] = []
+var _worst := {}
+var _where := {}
+var _st := -1
+var _since := 0
+
+func _process(_d: float) -> void:
+	if main == null or rider == null: return
+	if rider.state != _st:
+		_st = rider.state; _since = 0
+	_since += 1
+	var c: Camera3D = main.cam
+	_p.append(c.global_transform.affine_inverse() * main.vis.global_position)
+	if _p.size() > 3: _p.pop_front()
+	if _p.size() == 3 and _since > 8: # själva nedslaget räknas inte, det ska kännas
+		var j := (_p[2] - _p[1] * 2.0 + _p[0]).length() * 100.0
+		var k: String = RiderBody.State.keys()[_st]
+		if j > _worst.get(k, 0.0):
+			_worst[k] = j; _where[k] = "s%.0f" % -rider.global_position.z
+
+func run() -> void:
+	var bails: Array[String] = []
+	rider.bailed.connect(func(c: String) -> void: bails.append("%s s%.0f x%.1f" % [c, -rider.global_position.z, rider.global_position.x]))
+	rider.teleported.connect(func() -> void: _p.clear(); _since = -4)
+	if runs("ride"):
+		var bot := RideBot.new(self); bot.way.assign(C.LEFT)
+		while -rider.global_position.z < 640.0: await bot.drive()
+	if runs("bail"):
+		for i in 5:
+			await at(330 + i * 20, 3, 9.0 + i * 3.0); await secs(0.3)
+			rider.do_bail("test"); await secs(3.0)
+	print("  ryck i cm per bild: ", _worst, " ", _where, " bails ", bails)
+	for k: String in _worst:
+		check(_worst[k] < 2.2, "jämnt: %s (%.2f cm)" % [k, _worst[k]])

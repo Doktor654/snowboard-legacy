@@ -80,7 +80,7 @@ func until(cond: Callable, max_s: float) -> bool:
 
 func shot(file: String) -> void:
 	await RenderingServer.frame_post_draw
-	get_viewport().get_texture().get_image().save_png("res://shots/%s.png" % file)
+	get_viewport().get_texture().get_image().save_png(("res://shots/%s.png" if OS.has_feature("editor") else "user://%s.png") % file)
 
 
 func runs(p: String) -> bool:
