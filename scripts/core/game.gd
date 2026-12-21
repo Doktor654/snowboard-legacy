@@ -18,6 +18,7 @@ func _enter_tree() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--test") or a.begins_with("--shot"):
 			testing = true
+			AudioServer.set_bus_mute(0, true) # tester och bildkörningar är alltid tysta
 	load_tuning()
 	get_tree().auto_accept_quit = false
 	if not testing:
