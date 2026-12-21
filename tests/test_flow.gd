@@ -39,8 +39,8 @@ func _process(dt: float) -> void:
 func _physics_process(dt: float) -> void:
 	if rider == null: return
 	var s := rider.speed()
-	if _v >= 0.0 and rider.state == RiderBody.State.GROUND and rider.time_in_state > 0.02 and _skip <= 0:
-		_note(_speeds, absf(s - _v) / dt, "s%.0f" % -rider.global_position.z)
+	if _v >= 0.0 and rider.state == RiderBody.State.GROUND and rider.time_in_state > 0.02 and rider.recover <= 0.0 and _skip <= 0:
+		_note(_speeds, absf(s - _v) / dt, "s%.0f+%.2fs %.1f->%.1f" % [-rider.global_position.z, rider.time_in_state, _v, s])
 	_v = s if rider.state == RiderBody.State.GROUND else -1.0
 
 func _note(l: Array, v: float, t: String) -> void:
@@ -59,6 +59,7 @@ func top(l: Array, n: int) -> String:
 	return ", ".join(o)
 
 func run() -> void:
+	rider.bailed.connect(func(c: String) -> void: print("  bail: %s s%.0f fart %.1f kvalitet %.2f" % [c, -rider.global_position.z, rider.bail_from.length(), rider.air_time]))
 	rider.teleported.connect(func() -> void: _skip = 6; _v = -1.0)
 	if runs("ride"):
 		var bot := RideBot.new(self); bot.way.assign(C.LEFT)

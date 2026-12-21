@@ -79,6 +79,12 @@ var tweak := 0.0
 
 # bail
 var bail_left := 0.0
+var ragdoll: Ragdoll ## Styr var åkaren är under en bail
+var bail_from := Vector3.ZERO ## Farten före smällen: den följer med ut i ragdollen
+var bail_spin := Vector2.ZERO ## spin och flip i rad/s
+var bail_ground := true
+var _bail_off := Vector3.ZERO
+var _hit_v := Vector3.INF
 var recover := 0.0 ## 1 -> 0 medan man reser sig
 
 # interpolation
@@ -91,6 +97,7 @@ var spin_gain := 1.0 ## Fartens tillskott till spinnet, låses vid avstampet
 var spin_cap := 7.4
 var _last_yaw := 0.0
 var _lean_v := 0.0
+var _up_left := 0.0 ## tid kvar efter en bail då åkaren vänds nedför
 var _brake_v := 0.0
 var _ease := 0.0 ## Tid kvar av mjuk fartändring efter landning
 var _ease_rate := 0.0
@@ -129,7 +136,7 @@ func place(pos: Vector3, yaw: float, sw := false) -> void:
 	_go(State.GROUND)
 	cur_q = _ground_q()
 	prev_q = cur_q; prev_pos = global_position; prev_recover = recover
-	yaw_rate = 0.0; wind = 0.0; _lean_v = 0.0; _brake_v = 0.0; _ease = 0.0
+	yaw_rate = 0.0; wind = 0.0; _lean_v = 0.0; _brake_v = 0.0; _ease = 0.0; _up_left = 0.0
 	_last_yaw = _board_yaw()
 	teleported.emit()
 
@@ -152,6 +159,9 @@ func step(dt: float) -> void:
 	inp.poll(dt)
 	time_in_state += dt
 	_press_buf += dt; _release_buf += dt; _coyote += dt
+	if recover > 0.0 and state == State.GROUND and velocity.length() > 0.1: # skjut ifrån mjukt, eller bromsa ner efter smällen
+		var sp := velocity.length()
+		velocity *= move_toward(sp, clampf(sp, 4.5, 9.0), 8.0 * dt) / sp
 	recover = move_toward(recover, 0.0, dt / 0.7)
 	if inp.jump_pressed:
 		_press_buf = 0.0
@@ -240,7 +250,8 @@ func _ground(dt: float) -> void:
 	var rate := lerpf(t.turn_low, t.turn_high, sqrt(hs)) * steer_s
 	rate *= lerpf(1.0, t.charge_steer, charge) * (1.0 - 0.35 * tuck) * smoothstep(-0.5, 2.5, spd)
 	heading -= rate * dt
-	if spd < 3.5 and absf(x) < 0.2: # nästan stilla: vänd lugnt nedför
+	_up_left = maxf(0.0, _up_left - dt)
+	if (spd < 3.5 or _up_left > 0.0) and absf(x) < 0.2: # nästan stilla eller nyss uppe: vänd lugnt nedför
 		var fall := Vector3(n.x, 0, n.z)
 		var ad := angle_difference(heading, dir_yaw(fall))
 		if fall.length() > 0.02 and absf(ad) > 0.6:
@@ -344,6 +355,7 @@ func _move(dt: float) -> void:
 	n = n.normalized()
 	var hit := -velocity.dot(n)
 	if state != State.BAIL and hit > t.hard_hit:
+		_hit_v = velocity
 		velocity = velocity.bounce(n) * 0.35
 		do_bail("Hit something solid")
 		return
@@ -576,6 +588,7 @@ func _land(y: float, n: Vector3) -> void:
 	var vp := velocity - n * velocity.dot(n)
 	var hop := air_time < 0.25 and not held # små gupp ska aldrig straffas
 	if (err > t.bail_deg or held) and not hop:
+		_hit_v = velocity
 		velocity = vp
 		do_bail("Let go of the grab" if held and err <= t.bail_deg else "Came in crooked")
 		landed.emit(Landing.BAIL, impact)
@@ -689,15 +702,33 @@ func _leave_rail(fell: bool) -> void:
 
 func do_bail(cause: String) -> void:
 	_end_grab()
+	bail_from = _hit_v if _hit_v != Vector3.INF else velocity
+	_hit_v = Vector3.INF
+	bail_ground = state == State.GROUND or state == State.AIR and land_eta < 0.05
+	bail_spin = Vector2(spin_rate, flip_rate) if state == State.AIR else Vector2(yaw_rate if state == State.GROUND else 0.0, 0.0)
 	grind.rail = null
 	bail_left = t.bail_time
 	charge = 0.0; crouch = 0.0; tuck = 0.0; brake = 0.0; _was_charging = false
 	_go(State.BAIL)
 	bailed.emit(cause)
+	if ragdoll and ragdoll.active:
+		_bail_off = global_position - ragdoll.center()
 
 
 func _bail(dt: float) -> void:
 	bail_left -= dt
+	if ragdoll and ragdoll.active: # åkaren är där kroppen är
+		_bail_off = _bail_off.lerp(Vector3(0, -0.25, 0), 1.0 - exp(-4.0 * dt))
+		var p := ragdoll.center() + _bail_off
+		var gy := field.height(p.x, p.z)
+		velocity = ragdoll.velocity()
+		global_position = Vector3(p.x, maxf(p.y, gy), p.z)
+		if bail_left <= 0.0 and ragdoll.center().y - field.height(ragdoll.center().x, ragdoll.center().z) < 0.7:
+			var gn := field.normal(p.x, p.z)
+			global_position.y = gy
+			ground_n = gn
+			_get_up(gn)
+		return
 	velocity.y -= 14.0 * dt
 	_move(dt)
 	var y := field.height(global_position.x, global_position.z)
@@ -716,8 +747,8 @@ func _get_up(n: Vector3) -> void:
 	heading = dir_yaw(velocity) if velocity.length() > 2.0 else (dir_yaw(fall) if fall.length() > 0.01 else heading)
 	var fwd := yaw_dir(heading)
 	fwd = (fwd - n * fwd.dot(n)).normalized()
-	velocity = fwd * clampf(velocity.length(), 4.5, 9.0)
-	recover = 1.0
+	velocity = fwd * maxf(velocity.length(), 0.6)
+	recover = 1.0; _up_left = 2.0
 	steer_s = 0.0; lean = 0.0; slip = 0.0; revert_t = 0.0
 	_release_buf = 9.0
 	_go(State.GROUND)

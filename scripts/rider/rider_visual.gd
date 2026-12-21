@@ -28,6 +28,8 @@ var _hips := Vector3.ZERO
 var _foot := {} ## vristens målposition och rotation i brädans rum
 var _sink := 0.0 ## knäfjädring, negativt = ihoptryckt
 var _sink_v := 0.0
+var _hit := 0.0 ## landningsstöt som väntar på att gå in i knäna
+var _push := 0.0
 var _last_vy := 0.0
 var _twist := 0.0
 var _twist_v := 0.0
@@ -41,7 +43,9 @@ var _pop := 0.0
 var _grab_w := 0.0
 var _grab_hand := ""
 var _grab_pt := Vector3.ZERO
-var _rag := Ragdoll.new()
+var _rag: Ragdoll
+var _anim_rot: Array[Quaternion] = []
+var _anim_hips := Vector3.ZERO
 var _rag_rot: Array[Quaternion] = []
 var _rag_hips := Vector3.ZERO
 var _rag_xf := Transform3D.IDENTITY
@@ -114,8 +118,12 @@ func _read_poses(root: Node3D) -> void:
 				rots[bone] = anim.rotation_track_interpolate(tr, t)
 			elif anim.track_get_type(tr) == Animation.TYPE_POSITION_3D and bone == _b["hips"]:
 				hp = anim.position_track_interpolate(tr, t)
-		_lib[_meta.poses[k]] = [rots, hp]
+		_lib[_meta.poses[k]] = [rots, skel.get_bone_rest(_b["root"]) * hp] # höften i brädans rum: y är uppåt
 	_align()
+	var rest := {"board": Quaternion.IDENTITY}
+	for n: String in Ragdoll.BONES:
+		rest[n] = skel.get_bone_global_rest(_b[n]).basis.get_rotation_quaternion()
+	JointLimits.setup(rest)
 
 
 func _setup_materials(root: Node3D) -> void:
@@ -158,8 +166,9 @@ func apply_look(look: Dictionary) -> void:
 
 
 func _connect() -> void:
+	_build_ragdoll()
 	rider.landed.connect(func(q: RiderBody.Landing, impact: float) -> void:
-		_sink_v -= clampf(impact * 0.42, 0.0, 5.0)
+		_hit += clampf(impact * 0.42, 0.0, 5.0)
 		_land = clampf(impact / 9.0, 0.25, 1.0)
 		if q == RiderBody.Landing.SLOPPY:
 			_wobble = 1.0
@@ -169,7 +178,7 @@ func _connect() -> void:
 	rider.bailed.connect(func(_c: String) -> void: _start_ragdoll())
 	rider.recovered.connect(_end_ragdoll)
 	rider.teleported.connect(func() -> void:
-		_rag.active = false; _sink = 0.0; _sink_v = 0.0; _pivot = 0.0; _wobble = 0.0; _stoked = 0.0; _w.clear(); _last_vy = 0.0)
+		_rag.stop(); _sink = 0.0; _sink_v = 0.0; _hit = 0.0; _push = 0.0; _pivot = 0.0; _wobble = 0.0; _stoked = 0.0; _w.clear(); _last_vy = 0.0)
 
 
 # ------------------------------------------------------------------ val av pose
@@ -266,7 +275,7 @@ func _process(dt: float) -> void:
 	_feet()
 	if _grab_w > 0.01:
 		_reach(_grab_hand, _grab_pt, smoothstep(0.0, 1.0, _grab_w))
-	if rider and (_rag.active or rider.recover > 0.0) and force_pose == "":
+	if rider and ((_rag and _rag.active) or rider.recover > 0.0) and force_pose == "":
 		_ragdoll_layer(dt)
 	_commit()
 	var wind := force_wind if rider == null else clampf(rider.speed() / 16.0, 0.12, 1.6)
@@ -365,6 +374,10 @@ func _springs(dt: float) -> void:
 	var acc := clampf((vy - _last_vy) / maxf(dt, 0.001), -60.0, 60.0) if gr and rider.time_in_state > 0.05 else 0.0
 	_last_vy = vy
 	var h := minf(dt, 0.033)
+	var push := _hit * (1.0 - exp(-38.0 * dt)) # stöten går in i knäna över några bilder
+	_hit -= push
+	_push = lerpf(_push, push / maxf(dt, 0.001), 1.0 - exp(-60.0 * dt))
+	_sink_v -= _push * h
 	_sink_v += (-acc * 0.55 - 150.0 * _sink - 17.0 * _sink_v) * h
 	_sink = clampf(_sink + _sink_v * h, -0.30, 0.10)
 	_arm_go = lerpf(_arm_go, _sink_v, 1.0 - exp(-22.0 * dt)) # armarna känner stöten lite efter benen
@@ -404,7 +417,7 @@ func _add(bone: String, axis: Vector3, a: float) -> void:
 
 func _global(i: int) -> Transform3D:
 	var p := skel.get_bone_parent(i)
-	var org := _hips if i == _b["hips"] else skel.get_bone_rest(i).origin
+	var org := skel.get_bone_rest(_b["root"]).affine_inverse() * _hips if i == _b["hips"] else skel.get_bone_rest(i).origin
 	var x := Transform3D(Basis(_rot[i]), org)
 	return x if p < 0 else _global(p) * x
 
@@ -477,6 +490,14 @@ func _reach(s: String, pt: Vector3, w: float) -> void:
 	_rot[a] = ra.slerp(_rot[a], w); _rot[b] = rb.slerp(_rot[b], w); _rot[h] = rh.slerp(_rot[h], w)
 
 
+## Kroppsdelarnas vinklar i brädans rum, för ledgränserna
+func body_rotations() -> Dictionary:
+	var o := {"board": Quaternion.IDENTITY}
+	for n: String in Ragdoll.BONES:
+		o[n] = _global(_b[n]).basis.get_rotation_quaternion()
+	return o
+
+
 ## Avstånd mellan handflatan och greppunkten i meter (för tester)
 func grab_error() -> float:
 	var g := _global(_b["hand_" + _grab_hand])
@@ -493,59 +514,86 @@ func foot_error() -> float:
 func _commit() -> void:
 	for i in _rot.size():
 		skel.set_bone_pose_rotation(i, _rot[i])
-	skel.set_bone_pose_position(_b["hips"], _hips)
+	skel.set_bone_pose_position(_b["hips"], skel.get_bone_rest(_b["root"]).affine_inverse() * _hips)
 
 
 # ------------------------------------------------------------------ ragdoll
 
+func _build_ragdoll() -> void:
+	var rest := {}
+	for n: String in Ragdoll.BONES:
+		rest[n] = skel.get_bone_global_rest(_b[n])
+	_rag = Ragdoll.new()
+	_rag.name = "Ragdoll"
+	add_child(_rag)
+	_rag.build(rest, skel.get_bone_global_rest(_b["spine"]).origin, skel.get_bone_global_rest(_b["neck"]).origin,
+		{"L": (_foot["L"] as Transform3D).origin, "R": (_foot["R"] as Transform3D).origin}, rider.field)
+	rider.ragdoll = _rag
+
+
 func _start_ragdoll() -> void:
+	# exakt den pose som syntes på senaste bilden, flyttad till fysikens läge just nu
 	var g := global_transform
-	var pts := PackedVector3Array()
-	pts.resize(Ragdoll.COUNT)
-	var m := {Ragdoll.PELVIS: "hips", Ragdoll.CHEST: "neck", Ragdoll.SH_L: "uarm_L", Ragdoll.SH_R: "uarm_R",
-		Ragdoll.EL_L: "farm_L", Ragdoll.EL_R: "farm_R", Ragdoll.HA_L: "hand_L", Ragdoll.HA_R: "hand_R",
-		Ragdoll.KN_L: "shin_L", Ragdoll.KN_R: "shin_R", Ragdoll.FT_L: "foot_L", Ragdoll.FT_R: "foot_R"}
-	for k: int in m:
-		pts[k] = g * _global(_b[m[k]]).origin
-	pts[Ragdoll.HEAD] = g * (_global(_b["head"]) * Vector3(0, 0.12, 0))
-	pts[Ragdoll.B_NOSE] = g * Vector3(0, 0.02, -0.78); pts[Ragdoll.B_TAIL] = g * Vector3(0, 0.02, 0.78)
-	pts[Ragdoll.B_TOE] = g * Vector3(0.15, 0.02, 0); pts[Ragdoll.B_UP] = g * Vector3(0, 0.3, 0)
-	var sp := Vector3.UP * rider.spin_rate + rider.air_right * rider.flip_rate
-	var tumble := rider.velocity.cross(Vector3.UP) * -0.28 # framstupa
-	_rag.start(pts, rider.velocity * 0.95 + Vector3.UP * 1.2, (sp * 0.6 + tumble).limit_length(7.0))
+	g.origin += rider.global_position - rider.prev_pos.lerp(rider.global_position, Engine.get_physics_interpolation_fraction())
+	var pose := {"board": g}
+	for n: String in Ragdoll.BONES:
+		pose[n] = g * _global(_b[n])
+	var spin := Vector3.UP * (rider.bail_spin.x) + rider.air_right * rider.bail_spin.y
+	var v := rider.bail_from
+	var flat := Vector3(v.x, 0, v.z)
+	var tumble := Vector3.UP.cross(flat).limit_length(20.0) * 4.0 if rider.bail_ground else Vector3.ZERO
+	_rag.start(pose, v, spin.limit_length(14.0), tumble)
+	_anim_rot = _rot.duplicate(); _anim_hips = _hips
 
 
 func _end_ragdoll() -> void:
-	_rag.active = false
+	_rag.stop()
 
 
-func _ragdoll_layer(dt: float) -> void:
+func _ragdoll_layer(_dt: float) -> void:
 	if _rag.active:
-		_rag.update(dt, rider.field, rider.global_position)
-		var bx := _rag.board_xform()
-		var inv := bx.affine_inverse()
-		var L: Array[Vector3] = []
-		for i in Ragdoll.COUNT:
-			L.append(inv * _rag.view[i])
-		_hips = L[Ragdoll.PELVIS]
-		var up := (L[Ragdoll.CHEST] - _hips).normalized()
-		var side := (L[Ragdoll.SH_L] - L[Ragdoll.SH_R]).normalized() # åkarens vänster = -z i vila
-		var fwd := side.cross(up).normalized() * -1.0
-		if fwd.dot(up.cross(side)) < 0.0:
-			fwd = -fwd
-		var tq := _frame(up, fwd)
-		for n: String in ["hips", "spine", "chest"]:
-			_set_global_rot(_b[n], tq)
-		var hd := (L[Ragdoll.HEAD] - L[Ragdoll.CHEST]).normalized()
-		_set_global_rot(_b["neck"], _frame(hd, fwd)); _set_global_rot(_b["head"], _frame(hd, fwd))
+		var f := Engine.get_physics_interpolation_fraction()
+		var bx := _rag.bone("board", f)
+		var q := {}
+		for n: String in Ragdoll.BONES:
+			q[n] = _rag.rel(n, f).basis.get_rotation_quaternion()
+		for j: String in ["spine", "neck", "shoulder_L", "shoulder_R", "elbow_L", "elbow_R", "hip_L", "hip_R"]:
+			var d: Array = JointLimits.JOINTS[j]
+			q[d[1]] = JointLimits.clamped(j, q[d[0]], q[d[1]]) # fysiken kan ge efter någon grad, bilden aldrig
+		_hips = _rag.rel("hips", f).origin - _rag.slack(f)
+		var rest := func(n: String) -> Quaternion: return skel.get_bone_rest(_b[n]).basis.get_rotation_quaternion()
+		var spine_rel: Quaternion = ((q.hips as Quaternion).inverse() * (q.chest as Quaternion) * (rest.call("chest") as Quaternion).inverse() * (rest.call("spine") as Quaternion).inverse()).normalized()
+		_set_global_rot(_b["hips"], q.hips)
+		_rot[_b["spine"]] = Quaternion.IDENTITY.slerp(spine_rel, 0.5) * rest.call("spine")
+		_set_global_rot(_b["chest"], q.chest)
+		_rot[_b["neck"]] = rest.call("neck")
+		var hn := _global(_b["neck"]).basis.get_rotation_quaternion()
+		var hd: Quaternion = (q.head as Quaternion) * (rest.call("head") as Quaternion).inverse()
+		_set_global_rot(_b["neck"], hn.slerp(hd, 0.5))
+		_set_global_rot(_b["head"], q.head)
 		for s in SIDES:
-			var o := 0 if s == "L" else 1
-			_aim("uarm_" + s, L[Ragdoll.EL_L + o] - L[Ragdoll.SH_L + o])
-			_aim("farm_" + s, L[Ragdoll.HA_L + o] - L[Ragdoll.EL_L + o])
-			_aim("thigh_" + s, L[Ragdoll.KN_L + o] - _hips)
-		_feet()
+			_rot[_b["shoulder_" + s]] = rest.call("shoulder_" + s)
+			_set_global_rot(_b["uarm_" + s], q["uarm_" + s])
+			_set_global_rot(_b["farm_" + s], q["farm_" + s])
+			_rot[_b["hand_" + s]] = (rest.call("hand_" + s) as Quaternion) * Quaternion(Vector3.RIGHT, 0.15 * sin(_rag.time * 5.0 + _b["hand_" + s]))
+			var lg := Ragdoll.leg(_global(_b["thigh_" + s]).origin, _rag.ankle(s, f) - _rag.slack(f), Basis(q["thigh_" + s] as Quaternion), THIGH, SHIN)
+			var sh := JointLimits.clamped("ankle_" + s, Quaternion.IDENTITY, lg[1])
+			if sh.angle_to(lg[1]) > 0.001: # vristen tar emot: knäet flyttas, inte foten
+				var hip := _global(_b["thigh_" + s]).origin
+				var y := (_rag.ankle(s, f) - _rag.slack(f) - sh * Vector3(0, SHIN, 0) - hip).normalized()
+				var x := (sh * Vector3.RIGHT - y * y.dot(sh * Vector3.RIGHT)).normalized()
+				lg = [Basis(x, y, x.cross(y)).get_rotation_quaternion(), sh]
+			_set_global_rot(_b["thigh_" + s], lg[0])
+			_set_global_rot(_b["shin_" + s], lg[1])
+			_set_global_rot(_b["foot_" + s], (_foot[s] as Transform3D).basis.get_rotation_quaternion())
+		var w := smoothstep(0.30, 0.0, _rag.time + (f - 1.0) / 120.0) # animationen glider över i fysiken
+		if w > 0.0:
+			for i in _rot.size():
+				_rot[i] = _rot[i].slerp(_anim_rot[i], w)
+			_hips = _hips.lerp(_anim_hips, w)
+			_feet()
 		_rag_rot = _rot.duplicate(); _rag_hips = _hips; _rag_xf = bx
-		_rag_off = bx.origin - rider.prev_pos.lerp(rider.global_position, Engine.get_physics_interpolation_fraction())
+		_rag_off = bx.origin - rider.prev_pos.lerp(rider.global_position, f)
 		global_transform = bx
 		return
 	# res sig: blanda från sista ragdollposen till animationen
@@ -559,15 +607,3 @@ func _ragdoll_layer(dt: float) -> void:
 		gt.basis = Basis(gt.basis.get_rotation_quaternion().slerp(_rag_xf.basis.get_rotation_quaternion(), w))
 		global_transform = gt
 		_feet()
-
-
-static func _frame(y: Vector3, hint: Vector3) -> Quaternion:
-	y = y.normalized()
-	var z := hint - y * hint.dot(y)
-	z = z.normalized() if z.length() > 0.001 else y.cross(Vector3.RIGHT).normalized()
-	return Basis(y.cross(z), y, z).get_rotation_quaternion()
-
-
-func _aim(bone: String, dir: Vector3) -> void:
-	var g := _global(_b[bone]).basis
-	_set_global_rot(_b[bone], _arc(g.y.normalized(), dir.normalized()) * g.get_rotation_quaternion())

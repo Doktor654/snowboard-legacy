@@ -3,6 +3,7 @@ extends TestHarness
 
 func run() -> void:
 	main.queue_free()
+	await get_tree().process_frame; await get_tree().process_frame # main städar poserna när den försvinner
 	var root := Node3D.new(); add_child(root)
 	var env := WorldEnvironment.new(); env.environment = Environment.new()
 	env.environment.background_mode = Environment.BG_COLOR; env.environment.background_color = Color("9aa7b3")
