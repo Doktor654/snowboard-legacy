@@ -3,10 +3,10 @@ extends Resource
 ## Alla känslovärden. Ändras live i debugpanelen (F1) och sparas till user://ride_tuning.tres.
 
 @export_group("Fart")
-@export_range(0.5, 2.0, 0.01) var slope_pull := 1.12 ## Hur hårt lutningen drar
+@export_range(0.5, 2.0, 0.01) var slope_pull := 1.05 ## Hur hårt lutningen drar
 @export_range(0.0, 2.0, 0.01) var friction := 0.22
-@export_range(0.0, 0.03, 0.0001) var drag := 0.0088
-@export_range(0.0, 0.03, 0.0001) var drag_tuck := 0.0056
+@export_range(0.0, 0.03, 0.0001) var drag := 0.0112
+@export_range(0.0, 0.03, 0.0001) var drag_tuck := 0.0076
 @export_range(0.0, 20.0, 0.1) var brake_decel := 9.0
 @export_range(0.0, 10.0, 0.1) var push_accel := 4.0 ## Hjälp att komma igång under 4 m/s
 @export_range(0.0, 0.2, 0.001) var powder_drag := 0.03 ## Extra motstånd i djup snö

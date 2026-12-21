@@ -7,14 +7,19 @@ var rider: RiderBody
 var cam: FollowCamera
 var panel: DebugPanel
 var rails: Array[GrindRail] = []
+var course: Course
+var test_slope := false
 
 
 func _ready() -> void:
-	_build_test_slope()
+	if test_slope:
+		_build_test_slope()
+	else:
+		_build_course()
 	rider = RiderBody.new()
 	add_child(rider)
 	rider.setup(field, rails, Game.tuning)
-	rider.place(Vector3(0, 0, -5), 0.0)
+	rider.place(course.start_pos() if course else Vector3(0, 0, -5), 0.0)
 	var vis := GreyRider.new()
 	vis.rider = rider
 	add_child(vis)
@@ -27,11 +32,31 @@ func _ready() -> void:
 	add_child(panel)
 
 
+func _build_course() -> void:
+	course = Course.new()
+	add_child(course)
+	field = course.load_field()
+	course.build_rails()
+	rails = course.rails
+	_ground_and_light()
+	course.grey_rails()
+
+
 func _build_test_slope() -> void:
 	field = SnowField.new()
 	field.setup(PackedVector2Array([Vector2(-60, 4), Vector2(0, 8), Vector2(40, 17), Vector2(420, 17), Vector2(480, 3), Vector2(700, 3)]), 500.0)
 	field.add_kicker(130, -8, 9, 1.7, 7, 14, 5)
 	field.add_kicker(230, 0, 14, 3.6, 16, 28, 7)
+	_ground_and_light()
+	for i in 24: # grå lådor som riktmärken
+		var side := -1.0 if i % 2 == 0 else 1.0
+		var s := 30.0 + i * 16.0
+		_box(Vector3(side * 12.0, field.height(side * 12.0, -s) + 0.6, -s))
+	_rail(300, 6, 14, 0.55, GrindRail.Kind.RAIL)
+	_rail(340, -6, 9, 0.45, GrindRail.Kind.BOX)
+
+
+func _ground_and_light() -> void:
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/snow.gdshader")
 	terrain = Terrain.new()
@@ -48,12 +73,6 @@ func _build_test_slope() -> void:
 	we.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	we.environment.ambient_light_color = Color("8fa0b8")
 	add_child(we)
-	for i in 24: # grå lådor som riktmärken
-		var side := -1.0 if i % 2 == 0 else 1.0
-		var s := 30.0 + i * 16.0
-		_box(Vector3(side * 12.0, field.height(side * 12.0, -s) + 0.6, -s))
-	_rail(300, 6, 14, 0.55, GrindRail.Kind.RAIL)
-	_rail(340, -6, 9, 0.45, GrindRail.Kind.BOX)
 
 
 func _box(p: Vector3) -> void:

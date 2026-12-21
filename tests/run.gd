@@ -10,6 +10,7 @@ func _ready() -> void:
 	var h: TestHarness = load("res://tests/test_%s.gd" % suite).new()
 	add_child(h)
 	h.main = load("res://scenes/main.tscn").instantiate()
+	h.main.set("test_slope", suite in ["ride", "air", "grab", "rail"])
 	if h.has_method("before"):
 		h.call("before")
 	add_child(h.main)

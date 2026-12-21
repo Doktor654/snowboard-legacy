@@ -8,11 +8,12 @@ class Kicker:
 	var deck: float; var deck_h: float; var land: float
 	var width: float; var land_width: float; var side: float
 	var lip: float; var end: float; var reach: float
+	var ride_on := false ## Planar ut före läppen: man glider upp på railet
 
 var length := 800.0
 var half_width := 22.0
 var kickers: Array[Kicker] = []
-var curve_amp := 0.0 ## Hur mycket banan svänger i sidled
+var path := PackedVector2Array() ## Vector2(s, x): banans mittlinje
 var bumps := 1.0
 var _h := PackedFloat32Array()
 var _g := PackedFloat32Array()
@@ -54,10 +55,10 @@ func add_kicker(s0: float, x: float, ramp: float, height: float, deck: float, la
 
 
 func center(s: float) -> float:
-	if curve_amp == 0.0:
-		return 0.0
-	var e := smoothstep(10.0, 90.0, s) * (1.0 - smoothstep(length - 130.0, length - 40.0, s))
-	return curve_amp * e * sin(s * TAU / 260.0)
+	for i in range(1, path.size()):
+		if s < path[i].x:
+			return lerpf(path[i - 1].y, path[i].y, smoothstep(path[i - 1].x, path[i].x, s))
+	return path[-1].y if path.size() else 0.0
 
 
 func base(s: float) -> float:
@@ -91,6 +92,8 @@ func height(x: float, z: float) -> float:
 func _kick(k: Kicker, s: float, du: float) -> float:
 	if s <= k.lip:
 		var t := (s - k.s0) / k.ramp
+		if k.ride_on:
+			t = sqrt(smoothstep(0.0, 1.0 - 0.6 / k.ramp, t))
 		return k.height * t * t * (1.0 - smoothstep(k.width, k.width + k.side, du))
 	var d := s - k.lip
 	var w := lerpf(k.width, k.land_width, smoothstep(0.0, k.deck + 2.0, d))
