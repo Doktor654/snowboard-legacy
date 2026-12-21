@@ -1,0 +1,94 @@
+class_name RideTuning
+extends Resource
+## Alla känslovärden. Ändras live i debugpanelen (F1) och sparas till user://ride_tuning.tres.
+
+@export_group("Fart")
+@export_range(0.5, 2.0, 0.01) var slope_pull := 1.12 ## Hur hårt lutningen drar
+@export_range(0.0, 2.0, 0.01) var friction := 0.22
+@export_range(0.0, 0.03, 0.0001) var drag := 0.0088
+@export_range(0.0, 0.03, 0.0001) var drag_tuck := 0.0056
+@export_range(0.0, 20.0, 0.1) var brake_decel := 9.0
+@export_range(0.0, 10.0, 0.1) var push_accel := 4.0 ## Hjälp att komma igång under 4 m/s
+@export_range(0.0, 0.2, 0.001) var powder_drag := 0.03 ## Extra motstånd i djup snö
+
+@export_group("Carve")
+@export_range(0.5, 5.0, 0.01) var turn_low := 2.5 ## rad/s i låg fart
+@export_range(0.2, 4.0, 0.01) var turn_high := 1.3 ## rad/s i hög fart
+@export_range(5.0, 40.0, 0.5) var turn_high_speed := 24.0
+@export_range(1.0, 30.0, 0.1) var steer_response := 8.5 ## Hur snabbt kanten läggs på
+@export_range(1.0, 3.0, 0.01) var steer_curve := 1.35
+@export_range(1.0, 25.0, 0.1) var grip := 10.0 ## Kantgrepp i lugn carve
+@export_range(0.5, 25.0, 0.1) var grip_hard := 3.6 ## Grepp i hård sväng i hög fart
+@export_range(0.0, 5.0, 0.01) var scrub := 0.9 ## Fart som sladd kostar
+@export_range(0.0, 1.0, 0.01) var charge_steer := 0.6 ## Sväng när A hålls
+@export_range(0.0, 70.0, 0.5) var lean_max_deg := 46.0
+@export_range(0.1, 1.0, 0.01) var revert_time := 0.32
+
+@export_group("Hopp")
+@export_range(0.0, 10.0, 0.1) var pop_min := 2.4
+@export_range(0.0, 12.0, 0.1) var pop_max := 4.7
+@export_range(0.1, 2.0, 0.01) var charge_time := 0.55
+@export_range(1.0, 2.0, 0.01) var lip_pop := 1.2 ## Extra pop nära kanten
+@export_range(0.0, 0.5, 0.01) var lip_window := 0.16
+@export_range(0.0, 0.3, 0.01) var input_buffer := 0.1
+@export_range(0.0, 0.3, 0.01) var coyote_time := 0.1
+@export_range(5.0, 80.0, 0.5) var stick_accel := 24.0 ## Hur hårt brädan följer guppig mark
+
+@export_group("Luft")
+@export_range(4.0, 25.0, 0.1) var air_gravity := 11.2
+@export_range(1.0, 15.0, 0.1) var spin_max := 7.4
+@export_range(1.0, 40.0, 0.1) var spin_accel := 15.0
+@export_range(1.0, 15.0, 0.1) var flip_max := 5.6
+@export_range(1.0, 40.0, 0.1) var flip_accel := 12.0
+@export_range(0.0, 5.0, 0.01) var spin_drag := 1.7
+@export_range(1.0, 4.0, 0.01) var spin_brake := 1.9 ## Starkare när man bromsar rotationen
+@export_range(0.0, 8.0, 0.1) var prewind := 3.4 ## Spinn ur avstampet
+@export_range(0.0, 1.0, 0.01) var flip_help := 0.85 ## Hjälper en släppt flip att hinna hela varv
+@export_range(0.0, 1.0, 0.01) var spin_help := 0.3 ## Samma för spins, mot närmaste halva varv
+@export_range(0.0, 0.9, 0.01) var flip_deadzone := 0.3
+
+@export_group("Landning")
+@export_range(0.0, 1.5, 0.01) var assist_time := 0.5
+@export_range(0.0, 1.0, 0.01) var assist_strength := 0.8
+@export_range(0.0, 90.0, 1.0) var assist_window_deg := 70.0
+@export_range(1.0, 45.0, 1.0) var clean_deg := 20.0
+@export_range(20.0, 90.0, 1.0) var bail_deg := 55.0
+@export_range(0.0, 3.0, 0.05) var clean_boost := 0.6
+@export_range(0.0, 1.0, 0.01) var sloppy_keep := 0.72
+@export_range(0.5, 3.0, 0.05) var bail_time := 1.1
+@export_range(1.0, 25.0, 0.5) var hard_hit := 7.5 ## m/s rakt in i hinder som ger bail
+
+@export_group("Grabs")
+@export_range(0.1, 0.95, 0.01) var grab_deadzone := 0.55
+@export_range(0.1, 0.95, 0.01) var grab_release := 0.38
+@export_range(0.0, 20.0, 0.5) var grab_zone_margin_deg := 7.0
+@export_range(0.0, 0.2, 0.005) var grab_settle := 0.035 ## Tid i zonen innan graben låses
+@export_range(1.0, 30.0, 0.5) var grab_speed := 11.0
+
+@export_group("Rails")
+@export_range(0.1, 2.0, 0.01) var snap_side := 0.75
+@export_range(0.1, 2.0, 0.01) var snap_height := 0.5
+@export_range(0.0, 20.0, 0.1) var magnet_accel := 9.0
+@export_range(0.0, 3.0, 0.01) var grind_friction := 0.25
+@export_range(0.0, 6.0, 0.01) var balance_fall := 1.1 ## Hur snabbt balansen tippar
+@export_range(0.0, 2.0, 0.01) var balance_harder := 0.32 ## Ökning per sekund
+@export_range(0.0, 10.0, 0.01) var balance_control := 3.4
+@export_range(0.0, 3.0, 0.01) var balance_wobble := 0.55
+@export_range(0.5, 5.0, 0.05) var balance_bail_rate := 2.6 ## Tippar man fortare än så blir det bail
+@export_range(1.0, 20.0, 0.1) var rail_turn_speed := 9.0
+
+@export_group("Kamera")
+@export_range(2.0, 12.0, 0.1) var cam_distance := 4.7
+@export_range(0.3, 5.0, 0.05) var cam_height := 1.55
+@export_range(-3.0, 3.0, 0.05) var cam_side := 0.7 ## Positivt = åkaren till höger i bild
+@export_range(0.5, 20.0, 0.1) var cam_follow := 5.0
+@export_range(0.5, 20.0, 0.1) var cam_vertical := 9.0
+@export_range(40.0, 100.0, 0.5) var cam_fov := 66.0
+@export_range(0.0, 40.0, 0.5) var cam_fov_speed := 15.0
+@export_range(0.0, 6.0, 0.1) var cam_air_back := 1.3
+@export_range(0.0, 1.0, 0.01) var cam_shake := 0.35
+@export_range(0.0, 1.0, 0.01) var cam_roll := 0.1
+
+@export_group("Kontroll")
+@export_range(0.0, 0.5, 0.01) var stick_deadzone := 0.14
+@export_range(0.0, 1.0, 0.01) var rumble := 0.8

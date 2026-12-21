@@ -1,0 +1,69 @@
+extends Node
+## Autoload: tuning, inställningar, sparfil. Ingen spellogik.
+
+const SAVE_PATH := "user://save.json"
+const TUNING_USER := "user://ride_tuning.tres"
+const TUNING_DEFAULT := "res://data/ride_tuning.tres"
+
+var tuning: RideTuning
+var testing := false ## Tester läser och skriver aldrig spelarens filer
+var data := {
+	"challenges": {}, "best_score": 0, "best_combo": 0,
+	"goofy": false, "music": 0.6, "sfx": 0.9, "rumble": true, "fullscreen": true, "grain": 1.0,
+	"look": {"jacket": 0, "pants": 0, "beanie": 0, "goggles": 0, "board": 0},
+}
+
+
+func _enter_tree() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--test") or a.begins_with("--shot"):
+			testing = true
+	load_tuning()
+	if not testing:
+		_load()
+
+
+func load_tuning(force_default := false) -> void:
+	var path := TUNING_DEFAULT
+	if not force_default and not testing and FileAccess.file_exists(TUNING_USER):
+		path = TUNING_USER
+	var res := ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE) as RideTuning
+	var fresh := res if res else RideTuning.new()
+	if tuning == null:
+		tuning = fresh
+		return
+	for p in tuning.get_property_list(): # samma objekt behålls så att alla referenser lever
+		if p.usage & PROPERTY_USAGE_SCRIPT_VARIABLE:
+			tuning.set(p.name, fresh.get(p.name))
+
+
+func save_tuning() -> Error:
+	var err := ResourceSaver.save(tuning, TUNING_USER)
+	if OS.has_feature("editor"):
+		err = ResourceSaver.save(tuning, TUNING_DEFAULT)
+	return err
+
+
+func _load() -> void:
+	if not FileAccess.file_exists(SAVE_PATH):
+		return
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(SAVE_PATH))
+	if parsed is Dictionary:
+		data.merge(parsed, true)
+		for k: String in data.look:
+			data.look[k] = int(data.look[k])
+
+
+func save() -> void:
+	if testing:
+		return
+	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify(data, "\t"))
+
+
+func rumble(weak: float, strong: float, time: float) -> void:
+	if not data.rumble or testing:
+		return
+	for pad in Input.get_connected_joypads():
+		Input.start_joy_vibration(pad, weak * tuning.rumble, strong * tuning.rumble, time)

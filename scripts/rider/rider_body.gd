@@ -1,0 +1,683 @@
+class_name RiderBody
+extends CharacterBody3D
+## Egen arkadfysik i 120 Hz. Äger rörelse och tillstånd; ritar ingenting.
+## Åkarens färdriktning är `heading` (yaw). Brädans nos är heading, plus ett halvt varv i switch.
+
+enum State {GROUND, AIR, GRIND, BAIL}
+enum Landing {CLEAN, SLOPPY, BAIL}
+
+signal popped(power: float, from_lip: bool)
+signal took_off
+signal landed(quality: Landing, impact: float)
+signal bailed(cause: String)
+signal recovered
+signal reverted
+signal bumped(strength: float)
+signal grind_started(rail: GrindRail)
+signal grind_ended(rail: GrindRail, fell: bool)
+signal grab_started(grab: RiderInput.Grab)
+signal grab_ended(grab: RiderInput.Grab)
+signal teleported
+
+const COM := 0.9
+const UP := Vector3.UP
+
+var field: SnowField
+var rails: Array[GrindRail] = []
+var inp := RiderInput.new()
+var t: RideTuning
+
+var state := State.GROUND
+var heading := 0.0
+var switch_stance := false
+var ground_n := UP
+var waiting := true ## Står still tills spelaren gör något
+var time_in_state := 0.0
+var fall_limit := 30.0 ## Meter utanför pisten innan man återställs
+
+# mark
+var steer_s := 0.0
+var lean := 0.0 ## Kantvinkel i radianer, positivt = höger
+var slip := 0.0 ## Vinkel mellan brädan och farten
+var brake := 0.0
+var brake_side := 1.0
+var tuck := 0.0
+var charge := 0.0
+var crouch := 0.0
+var in_powder := 0.0
+var revert_t := 0.0 ## 1 -> 0 medan brädan svingas runt
+var revert_dir := 1.0
+var _press_buf := 9.0
+var _release_buf := 9.0
+var _release_charge := 0.0
+var _coyote := 9.0
+var _was_charging := false
+
+# luft
+var spin := 0.0 ## Radianer sedan avstamp, positivt = moturs sett uppifrån
+var flip := 0.0 ## Positivt = bakåt
+var spin_rate := 0.0
+var flip_rate := 0.0
+var air_up := UP
+var air_right := Vector3.RIGHT
+var air_yaw := 0.0
+var air_time := 0.0
+var land_eta := 9.0
+var land_n := UP
+var from_rail := false
+var _flip_armed := false
+var _air_tick := 0
+var _air_peak := 0.0
+
+# grind
+var grind := GrindState.new()
+
+# grab
+var grab: RiderInput.Grab = RiderInput.Grab.NONE
+var grab_time := 0.0
+var tweak := 0.0
+
+# bail
+var bail_left := 0.0
+var recover := 0.0 ## 1 -> 0 medan man reser sig
+
+# interpolation
+var prev_pos := Vector3.ZERO
+var prev_q := Quaternion.IDENTITY
+var cur_q := Quaternion.IDENTITY
+
+
+func _init() -> void:
+	collision_layer = 0
+	collision_mask = 2
+	motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
+
+
+func setup(f: SnowField, r: Array[GrindRail], tuning: RideTuning) -> void:
+	field = f; rails = r; t = tuning; inp.t = tuning
+	var cs := CollisionShape3D.new()
+	var cap := CapsuleShape3D.new()
+	cap.radius = 0.32; cap.height = 1.4
+	cs.shape = cap
+	cs.position = Vector3(0, 1.0, 0)
+	add_child(cs)
+
+
+func place(pos: Vector3, yaw: float, sw := false) -> void:
+	global_position = Vector3(pos.x, field.height(pos.x, pos.z), pos.z)
+	heading = yaw
+	switch_stance = sw
+	velocity = Vector3.ZERO
+	ground_n = field.normal(pos.x, pos.z)
+	waiting = true
+	steer_s = 0; lean = 0; slip = 0; brake = 0; tuck = 0; charge = 0; crouch = 0
+	spin = 0; flip = 0; spin_rate = 0; flip_rate = 0; revert_t = 0; recover = 0; from_rail = false
+	_press_buf = 9.0; _release_buf = 9.0; _coyote = 9.0; _was_charging = inp.jump
+	_end_grab()
+	grind.rail = null
+	_go(State.GROUND)
+	cur_q = _ground_q()
+	prev_q = cur_q; prev_pos = global_position
+	teleported.emit()
+
+
+func _go(s: State) -> void:
+	state = s
+	time_in_state = 0.0
+
+
+func _physics_process(dt: float) -> void:
+	if field == null:
+		return
+	step(dt)
+
+
+func step(dt: float) -> void:
+	prev_pos = global_position
+	prev_q = cur_q
+	inp.poll(dt)
+	time_in_state += dt
+	_press_buf += dt; _release_buf += dt; _coyote += dt
+	recover = move_toward(recover, 0.0, dt / 0.7)
+	if inp.jump_pressed:
+		_press_buf = 0.0
+	match state:
+		State.GROUND: _ground(dt)
+		State.AIR: _air(dt)
+		State.GRIND: _grind(dt)
+		State.BAIL: _bail(dt)
+
+
+# ---------------------------------------------------------------- hjälpare
+
+static func yaw_dir(yaw: float) -> Vector3:
+	return Vector3(-sin(yaw), 0, -cos(yaw))
+
+
+static func dir_yaw(d: Vector3) -> float:
+	return atan2(-d.x, -d.z)
+
+
+func nose_yaw() -> float:
+	return heading + (PI if switch_stance else 0.0)
+
+
+func speed() -> float:
+	return velocity.length()
+
+
+## Yta under en punkt: strålar mot kollisionen, med höjden förfinad ur fältet när det är snö.
+func _probe(p: Vector3) -> Array:
+	var q := PhysicsRayQueryParameters3D.create(p + UP * 0.8, p - UP * 1.2, 1)
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	if hit.is_empty() or (hit.collider as Node).is_in_group("snow"):
+		return [field.height(p.x, p.z), field.normal(p.x, p.z)]
+	return [hit.position.y, hit.normal]
+
+
+func _tilt(n: Vector3) -> Quaternion:
+	return Quaternion(UP, n) if n.distance_squared_to(UP) > 1e-8 else Quaternion.IDENTITY
+
+
+func _ground_q() -> Quaternion:
+	var side := brake * brake_side * deg_to_rad(72.0)
+	return _tilt(ground_n) * Quaternion(UP, nose_yaw() + side + revert_t * revert_t * PI * revert_dir)
+
+
+# ---------------------------------------------------------------- mark
+
+func _ground(dt: float) -> void:
+	if waiting:
+		if inp.steer.length() > 0.3 or inp.jump_pressed:
+			waiting = false
+		else:
+			cur_q = _ground_q()
+			return
+	var n := ground_n
+	var spd := velocity.length()
+	_charge_step(dt)
+
+	# kantvinkel och svängning
+	var x := signf(inp.steer.x) * pow(absf(inp.steer.x), t.steer_curve)
+	if state != State.GROUND:
+		return
+	steer_s = lerpf(steer_s, x, 1.0 - exp(-t.steer_response * dt))
+	var want_tuck := clampf((-inp.steer.y - 0.35) / 0.5, 0.0, 1.0) * (1.0 - absf(x) * 0.5)
+	var want_brake := clampf((inp.steer.y - 0.35) / 0.5, 0.0, 1.0) if spd > 0.8 else 0.0
+	tuck = lerpf(tuck, want_tuck, 1.0 - exp(-7.0 * dt))
+	if brake < 0.05 and absf(steer_s) > 0.1:
+		brake_side = -signf(steer_s)
+	brake = lerpf(brake, want_brake, 1.0 - exp(-9.0 * dt))
+	var hs := clampf(spd / t.turn_high_speed, 0.0, 1.0)
+	var rate := lerpf(t.turn_low, t.turn_high, sqrt(hs)) * steer_s
+	rate *= lerpf(1.0, t.charge_steer, charge) * (1.0 - 0.35 * tuck) * smoothstep(-0.5, 2.5, spd)
+	heading -= rate * dt
+	if spd < 3.5 and absf(x) < 0.2: # nästan stilla: vänd lugnt nedför
+		var fall := Vector3(n.x, 0, n.z)
+		var ad := angle_difference(heading, dir_yaw(fall))
+		if fall.length() > 0.02 and absf(ad) > 0.6:
+			heading += ad * (1.0 - exp(-1.6 * dt))
+	heading = wrapf(heading, -PI, PI)
+	revert_t = move_toward(revert_t, 0.0, dt / t.revert_time)
+	if inp.revert_pressed and revert_t <= 0.0:
+		switch_stance = not switch_stance
+		revert_t = 1.0
+		revert_dir = signf(steer_s) if absf(steer_s) > 0.1 else 1.0
+		reverted.emit()
+
+	# kantgrepp: farten vrids mot brädan, överskottet blir sladd
+	var fwd := yaw_dir(heading)
+	fwd = (fwd - n * fwd.dot(n)).normalized()
+	if spd > 0.05:
+		slip = velocity.signed_angle_to(fwd, n)
+		var hard := steer_s * steer_s * smoothstep(9.0, t.turn_high_speed, spd)
+		var g := lerpf(t.grip, t.grip_hard, hard) * lerpf(1.0, 0.55, in_powder)
+		velocity = velocity.rotated(n, slip * (1.0 - exp(-g * dt)))
+		slip *= exp(-g * dt)
+	else:
+		slip = 0.0
+		velocity = fwd * spd
+	var target_lean := atan(spd * rate / 9.8) if spd > 0.5 else 0.0
+	lean = lerpf(lean, clampf(target_lean, -1.0, 1.0) * deg_to_rad(t.lean_max_deg) / 0.8, 1.0 - exp(-10.0 * dt))
+
+	# krafter längs brädan. Kanten håller emot i sidled.
+	var pull := Vector3(0, -9.8 * t.slope_pull, 0)
+	pull -= n * pull.dot(n)
+	var a := pull.dot(fwd) * (1.0 - 0.75 * brake)
+	var off := field.off_piste(global_position.x, global_position.z)
+	in_powder = smoothstep(0.0, 7.0, off)
+	var d := lerpf(t.drag, t.drag_tuck, maxf(tuck, charge * 0.7)) + t.powder_drag * in_powder
+	var ss := sin(slip)
+	var loss := t.friction + d * spd * spd + t.scrub * ss * ss * spd * 2.0 + t.brake_decel * brake
+	if spd < 4.0 and inp.steer.y < -0.3:
+		a += t.push_accel
+	var ns := spd + a * dt
+	ns = maxf(0.0, ns - loss * dt) if ns > 0.0 else 0.0
+	velocity = (velocity / spd if spd > 0.05 else fwd) * ns
+	_ground_move(dt)
+
+
+func _ground_move(dt: float) -> void:
+	var from := global_position
+	var v0 := velocity
+	_move(dt)
+	if state != State.GROUND:
+		return
+	var p := global_position
+	var mid := _probe(p)
+	var y: float = mid[0]
+	if y - p.y > 0.45: # brant vägg: glid av i stället för att klättra
+		var wn := (mid[1] as Vector3)
+		global_position = from
+		wn.y = 0
+		velocity = velocity.slide(wn.normalized()) * 0.8 if wn.length() > 0.01 else velocity * 0.5
+		if velocity.length() > 0.2:
+			heading = dir_yaw(velocity)
+		cur_q = _ground_q()
+		return
+	var n2: Vector3 = mid[1]
+	var fwd := yaw_dir(heading)
+	var gap := p.y - y
+	var leaving := velocity.dot(n2) # fart bort från den nya ytan
+	if gap > 0.22 or (leaving > 0.0 and leaving / dt > t.stick_accel and velocity.length() > 5.0):
+		_take_off(v0)
+		return
+	global_position.y = y
+	# nos och svans jämnar ut lutningen så att korta gupp inte märks
+	var nose: Vector3 = _probe(p + fwd * 0.6)[1]
+	var tail: Vector3 = _probe(p - fwd * 0.6)[1]
+	ground_n = (n2 * 2.0 + nose + tail).normalized()
+	var sp := velocity.length()
+	if sp > 0.01:
+		var pv := velocity - n2 * velocity.dot(n2)
+		if pv.length() > 0.001:
+			velocity = pv.normalized() * sp
+	_coyote = 0.0
+	cur_q = _ground_q()
+
+
+## Flytt med hinder. Hård träff rakt in = bail, annars glider man av.
+func _move(dt: float) -> void:
+	var motion := velocity * dt
+	var col := move_and_collide(motion, true)
+	if col == null:
+		global_position += motion
+		return
+	var n := col.get_normal()
+	n.y = 0.0
+	if n.length() < 0.05:
+		global_position += motion
+		return
+	n = n.normalized()
+	var hit := -velocity.dot(n)
+	if state != State.BAIL and hit > t.hard_hit:
+		velocity = velocity.bounce(n) * 0.35
+		do_bail("Hit something solid")
+		return
+	global_position += col.get_travel() + n * 0.03
+	if hit > 0.0:
+		# glid runt hindret i stället för att stanna mot det
+		var along := n.cross(UP)
+		var vt := velocity.dot(along)
+		if absf(vt) < 2.5:
+			var away := (global_position - (col.get_collider() as Node3D).global_position).dot(along)
+			vt = 2.5 * signf(away if absf(away) > 0.05 else 1.0)
+		velocity = along * vt + n * 0.6 + UP * velocity.y
+		bumped.emit(hit / t.hard_hit)
+		if state == State.GROUND:
+			heading = dir_yaw(velocity)
+	global_position += velocity * dt
+
+
+func _charge_step(dt: float) -> void:
+	if inp.jump:
+		if not _was_charging:
+			_was_charging = true
+			_flip_armed = false
+		charge = move_toward(charge, 1.0, dt / t.charge_time)
+	elif _was_charging:
+		_was_charging = false
+		_release_buf = 0.0
+		_release_charge = charge
+	if not inp.jump:
+		charge = move_toward(charge, 0.0, dt * 6.0)
+	crouch = lerpf(crouch, charge, 1.0 - exp(-14.0 * dt))
+	if absf(inp.steer.y) < 0.35:
+		_flip_armed = true
+	if _release_buf <= t.input_buffer and state == State.GROUND:
+		_pop()
+
+
+func _pop() -> void:
+	var lip := _coyote > 0.0 or field.lip_ahead(global_position, velocity.normalized(), speed() * t.lip_window)
+	var p := lerpf(t.pop_min, t.pop_max, _release_charge) * (t.lip_pop if lip else 1.0)
+	_release_buf = 9.0
+	var n := ground_n if state == State.GROUND else UP
+	velocity += (n * 0.35 + UP * 0.65).normalized() * p
+	var was_air := state == State.AIR
+	if not was_air:
+		_take_off(velocity)
+	spin_rate += -inp.steer.x * t.prewind
+	if _flip_armed:
+		flip_rate += inp.steer.y * t.prewind * 0.6 * _flip_amount()
+	popped.emit(p, lip)
+
+
+# ---------------------------------------------------------------- luft
+
+func _take_off(v: Vector3) -> void:
+	velocity = v
+	spin = 0.0; flip = 0.0; spin_rate = 0.0; flip_rate = 0.0
+	air_up = ground_n
+	air_yaw = nose_yaw()
+	var hd := Vector3(v.x, 0, v.z)
+	var travel := hd.normalized() if hd.length() > 0.5 else yaw_dir(heading)
+	air_right = travel.cross(UP).normalized()
+	air_time = 0.0
+	land_eta = 9.0
+	_air_peak = 0.0
+	brake = 0.0; revert_t = 0.0; slip = 0.0
+	from_rail = false
+	_go(State.AIR)
+	_predict()
+	took_off.emit()
+
+
+func _flip_amount() -> float:
+	return pow(clampf((absf(inp.steer.y) - t.flip_deadzone) / (1.0 - t.flip_deadzone), 0.0, 1.0), 0.6)
+
+
+func _air(dt: float) -> void:
+	air_time += dt
+	# coyote time: släpper man A strax efter kanten poppar man ändå
+	if inp.jump_released and _was_charging:
+		_was_charging = false
+		_release_buf = 0.0; _release_charge = charge
+		if air_time <= t.coyote_time and not from_rail:
+			_pop()
+	elif inp.jump_pressed:
+		_was_charging = true
+		charge = 0.0
+	if inp.jump and _was_charging:
+		charge = move_toward(charge, 1.0, dt / t.charge_time)
+	else:
+		charge = move_toward(charge, 0.0, dt * 4.0)
+	crouch = lerpf(crouch, 0.0, 1.0 - exp(-6.0 * dt))
+	steer_s = lerpf(steer_s, 0.0, 1.0 - exp(-6.0 * dt))
+	lean = lerpf(lean, 0.0, 1.0 - exp(-5.0 * dt))
+	tuck = lerpf(tuck, 0.0, 1.0 - exp(-6.0 * dt))
+
+	velocity.y -= t.air_gravity * dt
+	_rotate_air(dt)
+	_grab_step(dt)
+	_rail_magnet(dt)
+	_move(dt)
+	if state != State.AIR:
+		return
+	if _try_snap():
+		return
+	_air_tick += 1
+	if _air_tick % 4 == 0:
+		_predict()
+	land_eta -= dt
+	air_up = air_up.slerp(land_n if land_eta < 1.2 else UP, 1.0 - exp(-2.2 * dt)).normalized()
+	cur_q = _air_q()
+	var g := _probe(global_position)
+	if global_position.y <= g[0] and velocity.dot(g[1]) < 0.5:
+		_land(g[0], g[1])
+
+
+func _air_q() -> Quaternion:
+	return Quaternion(air_right, flip) * _tilt(air_up) * Quaternion(UP, air_yaw + spin)
+
+
+func _rotate_air(dt: float) -> void:
+	if absf(inp.steer.y) < 0.35:
+		_flip_armed = true
+	var fi := signf(inp.steer.y) * _flip_amount() if _flip_armed else 0.0
+	spin_rate = _rot_step(spin_rate, -inp.steer.x * t.spin_max, absf(inp.steer.x), t.spin_accel, dt)
+	flip_rate = _rot_step(flip_rate, fi * t.flip_max, absf(fi), t.flip_accel, dt)
+	# landningshjälp: hitta närmaste rena vinkel om spelaren inte själv vrider
+	var free := 1.0 - clampf(absf(inp.steer.x) * 1.3, 0.0, 1.0)
+	var free_f := 1.0 - clampf(absf(fi) * 1.3, 0.0, 1.0)
+	var win := deg_to_rad(t.assist_window_deg)
+	var travel_yaw := dir_yaw(velocity) if Vector2(velocity.x, velocity.z).length() > 0.5 else heading
+	var se := _nearest(air_yaw + spin - travel_yaw, PI)
+	var fe := _nearest(flip, TAU)
+	var time := t.assist_time * (2.0 if from_rail else 1.0)
+	var near := 1.0 - smoothstep(time * 0.6, time, land_eta)
+	if from_rail:
+		win = PI * 0.5 + 0.1
+	if free_f > 0.5:
+		flip_rate = _aim(flip, flip_rate, 0.0, TAU, t.flip_max, t.flip_help, dt)
+	if free > 0.5 and not from_rail:
+		spin_rate = _aim(spin, spin_rate, se - spin, PI, t.spin_max, t.spin_help, dt)
+	var calm := 1.0 if absf(spin_rate) < 0.6 and absf(se) < 0.5 else 0.0
+	var calm_f := 1.0 if absf(flip_rate) < 0.6 and absf(fe) < 0.5 else 0.0
+	_assist_axis(true, se, win, maxf(near, calm * 0.4) * free, dt)
+	_assist_axis(false, fe, win, maxf(near, calm_f * 0.4) * free_f, dt)
+	spin += spin_rate * dt
+	flip += flip_rate * dt
+
+
+func _rot_step(r: float, target: float, amount: float, accel: float, dt: float) -> float:
+	if amount < 0.05:
+		return r * exp(-t.spin_drag * dt)
+	var a := accel * (t.spin_brake if signf(target) != signf(r) else 1.0)
+	if absf(target) < absf(r) and signf(target) == signf(r):
+		return r * exp(-t.spin_drag * dt) # halvt spakutslag bromsar inte en snabb rotation
+	return move_toward(r, target, a * dt)
+
+
+## Släppt rotation: sikta på närmaste hela steg som går att nå innan landning.
+func _aim(angle: float, rate: float, offset: float, unit: float, max_rate: float, help: float, dt: float) -> float:
+	if absf(rate) < 0.6 or land_eta > 8.0 or land_eta < 0.12:
+		return rate
+	var k := t.spin_drag
+	var a := angle + offset
+	var goal := roundf((a + rate * (1.0 - exp(-k * land_eta)) / k) / unit) * unit
+	var need := (goal - a) / (land_eta * 0.92)
+	if signf(need) == signf(rate) and absf(need) < max_rate * 1.25:
+		return lerpf(rate, need, 1.0 - exp(-9.0 * help * dt))
+	return rate
+
+
+func _assist_axis(is_spin: bool, err: float, win: float, w: float, dt: float) -> void:
+	if w <= 0.0 or absf(err) > win:
+		return
+	var want := clampf(-err / maxf(land_eta * 0.7, 0.07), -9.0, 9.0)
+	var k := 1.0 - exp(-22.0 * t.assist_strength * w * dt)
+	if is_spin:
+		spin_rate = lerpf(spin_rate, want, k)
+	else:
+		flip_rate = lerpf(flip_rate, want, k)
+
+
+## Avvikelse från närmaste multipel
+static func _nearest(a: float, step: float) -> float:
+	return a - roundf(a / step) * step
+
+
+func _predict() -> void:
+	var p := global_position
+	var v := velocity
+	const D := 0.06
+	for i in 60:
+		v.y -= t.air_gravity * D
+		p += v * D
+		if p.y <= field.height(p.x, p.z):
+			land_eta = i * D + D * 0.5
+			land_n = field.normal(p.x, p.z)
+			return
+	land_eta = 9.0
+	land_n = UP
+
+
+func landing_error(n: Vector3) -> float:
+	var b := Basis(cur_q)
+	var vp := velocity - n * velocity.dot(n)
+	var tilt := b.y.angle_to(n)
+	if vp.length() < 1.5:
+		return tilt
+	var nose := -b.z
+	nose -= n * nose.dot(n)
+	if nose.length() < 0.05:
+		return PI
+	var yaw := nose.angle_to(vp)
+	return maxf(minf(yaw, PI - yaw), tilt)
+
+
+func _land(y: float, n: Vector3) -> void:
+	var err := rad_to_deg(landing_error(n))
+	var held := grab != RiderInput.Grab.NONE
+	global_position.y = y
+	var impact := -velocity.dot(n)
+	var vp := velocity - n * velocity.dot(n)
+	var hop := air_time < 0.25 and not held # små gupp ska aldrig straffas
+	if (err > t.bail_deg or held) and not hop:
+		velocity = vp
+		do_bail("Let go of the grab" if held and err <= t.bail_deg else "Came in crooked")
+		landed.emit(Landing.BAIL, impact)
+		return
+	# brädans verkliga riktning blir ny färdriktning, åt det håll man åker
+	var nose := -Basis(cur_q).z
+	var hn := dir_yaw(nose)
+	var travel := dir_yaw(vp) if vp.length() > 0.8 else hn
+	switch_stance = absf(angle_difference(hn, travel)) > PI * 0.5
+	heading = wrapf(hn + (PI if switch_stance else 0.0), -PI, PI)
+	ground_n = n
+	velocity = vp
+	var q := Landing.CLEAN
+	if err > t.clean_deg and not hop:
+		q = Landing.SLOPPY
+		velocity *= t.sloppy_keep
+	elif air_time > 0.5:
+		velocity += vp.normalized() * t.clean_boost
+	_go(State.GROUND)
+	_coyote = 0.0
+	cur_q = _ground_q()
+	landed.emit(q, impact)
+
+
+# ---------------------------------------------------------------- grab
+
+func _grab_step(dt: float) -> void:
+	tweak = lerpf(tweak, inp.tweak if grab != RiderInput.Grab.NONE else 0.0, 1.0 - exp(-10.0 * dt))
+	if inp.grab != grab:
+		_end_grab()
+		if inp.grab != RiderInput.Grab.NONE and air_time > 0.05:
+			grab = inp.grab
+			grab_time = 0.0
+			grab_started.emit(grab)
+	elif grab != RiderInput.Grab.NONE:
+		grab_time += dt
+
+
+func _end_grab() -> void:
+	if grab != RiderInput.Grab.NONE:
+		var g := grab
+		grab = RiderInput.Grab.NONE
+		grab_ended.emit(g)
+
+
+# ---------------------------------------------------------------- rails
+
+func _rail_magnet(dt: float) -> void:
+	if velocity.y > 1.0 or air_time < 0.08:
+		return
+	for r in rails:
+		var lat := r.magnet(global_position, velocity)
+		if lat != Vector3.ZERO:
+			velocity += lat * t.magnet_accel * dt
+			return
+
+
+func _try_snap() -> bool:
+	if (from_rail and air_time < 0.25) or velocity.y > 1.2:
+		return false
+	for r in rails:
+		if r.can_snap(global_position, velocity, t.snap_side, t.snap_height):
+			grind.start(self, r)
+			_end_grab()
+			_go(State.GRIND)
+			grind_started.emit(r)
+			return true
+	return false
+
+
+func _grind(dt: float) -> void:
+	_charge_step(dt)
+	_grab_step(dt)
+	_end_grab()
+	var res := grind.step(self, dt)
+	cur_q = grind.orientation()
+	var r := grind.rail
+	if _release_buf <= t.input_buffer: # hoppa av när som helst
+		_leave_rail(false)
+		_pop()
+		return
+	match res:
+		GrindState.Result.END:
+			_leave_rail(false)
+		GrindState.Result.SLIP:
+			var side := grind.fall_dir()
+			_leave_rail(true)
+			velocity += side * 2.0
+		GrindState.Result.BAIL:
+			velocity += grind.fall_dir() * 2.5
+			grind.rail = null
+			grind_ended.emit(r, true)
+			do_bail("Lost the balance")
+
+
+func _leave_rail(fell: bool) -> void:
+	var r := grind.rail
+	ground_n = Basis(cur_q).y
+	var yaw := dir_yaw(-Basis(cur_q).z)
+	var keep_charge := charge
+	_take_off(velocity)
+	charge = keep_charge
+	air_yaw = yaw
+	from_rail = true
+	grind.rail = null
+	grind_ended.emit(r, fell)
+
+
+# ---------------------------------------------------------------- bail
+
+func do_bail(cause: String) -> void:
+	_end_grab()
+	grind.rail = null
+	bail_left = t.bail_time
+	charge = 0.0; crouch = 0.0; tuck = 0.0; brake = 0.0; _was_charging = false
+	_go(State.BAIL)
+	bailed.emit(cause)
+
+
+func _bail(dt: float) -> void:
+	bail_left -= dt
+	velocity.y -= 14.0 * dt
+	_move(dt)
+	var y := field.height(global_position.x, global_position.z)
+	if global_position.y <= y:
+		global_position.y = y
+		var n := field.normal(global_position.x, global_position.z)
+		ground_n = n
+		velocity -= n * minf(velocity.dot(n), 0.0)
+		velocity = velocity.move_toward(Vector3.ZERO, 7.0 * dt)
+		if bail_left <= 0.0:
+			_get_up(n)
+
+
+func _get_up(n: Vector3) -> void:
+	var fall := Vector3(n.x, 0, n.z)
+	heading = dir_yaw(velocity) if velocity.length() > 2.0 else (dir_yaw(fall) if fall.length() > 0.01 else heading)
+	var fwd := yaw_dir(heading)
+	fwd = (fwd - n * fwd.dot(n)).normalized()
+	velocity = fwd * clampf(velocity.length(), 4.5, 9.0)
+	recover = 1.0
+	steer_s = 0.0; lean = 0.0; slip = 0.0; revert_t = 0.0
+	_release_buf = 9.0
+	_go(State.GROUND)
+	cur_q = _ground_q()
+	recovered.emit()

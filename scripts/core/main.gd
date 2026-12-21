@@ -1,0 +1,87 @@
+extends Node3D
+## Sätter ihop världen. `--test-slope` ger den grå testslänten.
+
+var field: SnowField
+var terrain: Terrain
+var rider: RiderBody
+var cam: FollowCamera
+var panel: DebugPanel
+var rails: Array[GrindRail] = []
+
+
+func _ready() -> void:
+	_build_test_slope()
+	rider = RiderBody.new()
+	add_child(rider)
+	rider.setup(field, rails, Game.tuning)
+	rider.place(Vector3(0, 0, -5), 0.0)
+	var vis := GreyRider.new()
+	vis.rider = rider
+	add_child(vis)
+	cam = FollowCamera.new()
+	add_child(cam)
+	cam.setup(rider, Game.tuning)
+	cam.make_current()
+	panel = DebugPanel.new()
+	panel.rider = rider
+	add_child(panel)
+
+
+func _build_test_slope() -> void:
+	field = SnowField.new()
+	field.setup(PackedVector2Array([Vector2(-60, 4), Vector2(0, 8), Vector2(40, 17), Vector2(420, 17), Vector2(480, 3), Vector2(700, 3)]), 500.0)
+	field.add_kicker(130, -8, 9, 1.7, 7, 14, 5)
+	field.add_kicker(230, 0, 14, 3.6, 16, 28, 7)
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/snow.gdshader")
+	terrain = Terrain.new()
+	add_child(terrain)
+	terrain.build(field, m)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-28, 55, 0)
+	sun.shadow_enabled = true
+	add_child(sun)
+	var we := WorldEnvironment.new()
+	we.environment = Environment.new()
+	we.environment.background_mode = Environment.BG_COLOR
+	we.environment.background_color = Color("c8b8a0")
+	we.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	we.environment.ambient_light_color = Color("8fa0b8")
+	add_child(we)
+	for i in 24: # grå lådor som riktmärken
+		var side := -1.0 if i % 2 == 0 else 1.0
+		var s := 30.0 + i * 16.0
+		_box(Vector3(side * 12.0, field.height(side * 12.0, -s) + 0.6, -s))
+	_rail(300, 6, 14, 0.55, GrindRail.Kind.RAIL)
+	_rail(340, -6, 9, 0.45, GrindRail.Kind.BOX)
+
+
+func _box(p: Vector3) -> void:
+	var b := StaticBody3D.new()
+	b.collision_layer = 2
+	var c := CollisionShape3D.new()
+	var sh := BoxShape3D.new()
+	sh.size = Vector3(1.2, 1.6, 1.2)
+	c.shape = sh
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = sh.size
+	mi.mesh = bm
+	b.add_child(c); b.add_child(mi)
+	b.position = p
+	add_child(b)
+
+
+func _rail(s: float, x: float, len_m: float, h: float, kind: GrindRail.Kind) -> void:
+	var r := GrindRail.new()
+	var a := Vector3(x, field.height(x, -s) + h, -s)
+	var b := Vector3(x, field.height(x, -s - len_m) + h, -s - len_m)
+	r.setup(PackedVector3Array([a, b]), kind, 0.05 if kind == GrindRail.Kind.RAIL else 0.3, "test")
+	add_child(r)
+	rails.append(r)
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(0.1 if kind == GrindRail.Kind.RAIL else 0.6, 0.1, a.distance_to(b))
+	mi.mesh = bm
+	add_child(mi)
+	mi.look_at_from_position((a + b) * 0.5 - Vector3.UP * 0.05, b)
