@@ -219,10 +219,10 @@ func _overview() -> void:
 	cg.columns = 4
 	cg.add_theme_constant_override("h_separation", 22); cg.add_theme_constant_override("v_separation", 0)
 	v.add_child(cg)
-	for a: Array in [["Left stick", "Turn, spin, flip, balance"], ["A", "Hold and let go to ollie"], ["Stick up / down", "Tuck / brake"], ["B", "Revert to switch"],
-			["Right stick in air", "Grab, let go to land"], ["RT / LT on snow", "Butter: nose / tail, stick spins"], ["LT / RT", "Tweak a grab, turn on a rail"], ["Back", "Set session marker"], ["Y", "Back to marker"],
-			["Right stick on snow", "Look around"], ["Start / F1", "Pause / tuning panel"]]:
-		cg.add_child(Style.label(a[0], 21, Style.RED)); cg.add_child(Style.label(a[1], 17, Style.INK, Style.pen()))
+	for a: Array in [["Left stick", "Turn, spin, flip, balance"], ["{A}", "Hold and let go to ollie"], ["Stick up / down", "Tuck / brake"], ["{B}", "Revert to switch"],
+			["Right stick in air", "Grab, let go to land"], ["{RT} / {LT} on snow", "Butter: nose / tail, stick spins"], ["{LT} / {RT}", "Tweak a grab, turn on a rail"], ["{Back}", "Set session marker"], ["{Y}", "Back to marker"],
+			["Right stick on snow", "Look around"], ["{Start} / F1", "Pause / tuning panel"]]:
+		cg.add_child(Pad.label(a[0], 21, Style.RED)); cg.add_child(Style.label(a[1], 17, Style.INK, Style.pen()))
 	v.add_child(Style.label("Best run %s     Best combo %s" % [Hud.num(int(Game.data.best_score)), Hud.num(int(Game.data.best_combo))], 28, Style.PURPLE))
 
 
@@ -289,13 +289,13 @@ func _locker_tab(i: int) -> void:
 	var bar := HBoxContainer.new()
 	bar.add_theme_constant_override("separation", 6)
 	_list.add_child(bar)
-	bar.add_child(Style.label("LB", 24, Style.GOLD))
+	bar.add_child(Pad.label("{LB}", 24, Style.GOLD))
 	for k in Looks.TABS.size():
 		var p := PanelContainer.new()
 		p.add_theme_stylebox_override("panel", Style.sticker_box(Style.GOLD, 10, 12) if k == _tab else Style.box(Color.TRANSPARENT, Color.TRANSPARENT, 0, 10, 12))
 		p.add_child(Style.label(Looks.TABS[k][0], 28, Style.INK if k == _tab else Style.PAPER))
 		bar.add_child(p)
-	bar.add_child(Style.label("RB", 24, Style.GOLD))
+	bar.add_child(Pad.label("{RB}", 24, Style.GOLD))
 	for l: Node in [bar.get_child(0), bar.get_child(-1)]:
 		(l as Control).size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_boards.visible = "board" in Looks.TABS[_tab][1]

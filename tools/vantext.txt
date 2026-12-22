@@ -1,0 +1,25 @@
+SNOWBOARD LEGACY - testversion
+
+STARTA
+1. Packa upp hela zip-filen till en egen mapp.
+2. Dubbelklicka på SnowboardLegacy.exe.
+3. Säger Windows "Windows skyddade datorn"? Spelet är inte signerat, det är därför.
+   Klicka "Mer information" och sedan "Kör ändå".
+
+KONTROLLER (Xbox / PlayStation)
+Vänster spak      sväng, spin, flip, balans
+Spak upp / ner    huka / bromsa
+A / Kryss         håll in och släpp för att hoppa
+Höger spak i luft grab, släpp innan du landar
+RT / R2, LT / L2  butter på nosen / tailen, tweaka grabs
+B / Cirkel        byt till switch
+Back / Share      sätt en markör
+Y / Triangel      tillbaka till markören
+Start / Options   paus, kläder och inställningar
+
+TANGENTBORD
+WASD styr, mellanslag hoppar, IJKL grabbar, Q och E = LT och RT,
+F switch, T markör, R tillbaka till markören, Esc paus
+
+HACKAR DET?
+Spelet behöver ett riktigt grafikkort. Prova att uppdatera grafikdrivrutinen först.

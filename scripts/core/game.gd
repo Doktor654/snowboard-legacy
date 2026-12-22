@@ -6,6 +6,7 @@ const TUNING_USER := "user://ride_tuning.tres"
 const TUNING_DEFAULT := "res://data/ride_tuning.tres"
 
 var tuning: RideTuning
+var _last_pad := -1
 var testing := false ## Tester läser och skriver aldrig spelarens filer
 var data := {
 	"challenges": {}, "best_score": 0, "best_combo": 0,
@@ -28,9 +29,26 @@ func _enter_tree() -> void:
 
 ## Testerna kan köras även från den färdiga exe-filen: SnowboardLegacy.exe -- --test ride
 func _ready() -> void:
+	process_mode = PROCESS_MODE_ALWAYS
+	if not testing:
+		Input.joy_connection_changed.connect(func(d: int, on: bool) -> void:
+			if on: _pad(d)
+			elif d == _last_pad: _last_pad = -1)
+		for d in Input.get_connected_joypads(): _pad(d)
 	var a := OS.get_cmdline_user_args()
 	if testing and OS.has_feature("template") and a.size():
 		get_tree().change_scene_to_file.call_deferred("res://tests/%s.tscn" % ("run" if a[0] == "--test" else "shot"))
+
+
+func _pad(device: int) -> void:
+	_last_pad = device
+	Pad.use(get_tree(), Pad.kind_of(Input.get_joy_name(device), Input.get_joy_info(device)))
+
+
+## Texterna följer den kontroll som senast rördes
+func _input(e: InputEvent) -> void:
+	if e.device != _last_pad and (e is InputEventJoypadButton or (e is InputEventJoypadMotion and absf(e.axis_value) > 0.5)):
+		_pad(e.device)
 
 
 func apply_window() -> void:

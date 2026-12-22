@@ -45,6 +45,7 @@ func run() -> void:
 	await steps(m)
 	await locker(m)
 	await keys(m)
+	await pads(m)
 	await finished(m)
 
 
@@ -223,6 +224,18 @@ func keys(m: Menu) -> void:
 	check(Game.data.look.skin == s + 1, "klick bläddrar som förr")
 	await key(KEY_ESCAPE)
 	check(not get_tree().paused, "Esc stänger som förr")
+	m.close()
+
+## Knapparnas namn för PlayStation och Xbox
+func pads(m: Menu) -> void:
+	check(Pad.kind_of("PS4 Controller", {}) == "ps4" and Pad.kind_of("Wireless Controller", {"vendor_id": 1356}) == "ps4" and Pad.kind_of("DualSense Wireless Controller", {}) == "ps5", "känner igen PlayStation-kontroller")
+	check(Pad.kind_of("Xbox 360 Controller", {"vendor_id": 1118}) == "xbox" and Pad.kind_of("", {}) == "xbox", "allt annat är Xbox")
+	m.open_pause()
+	var says := func() -> String: return " ".join(get_tree().get_nodes_in_group("pad_text").map(func(l: Label) -> String: return l.text))
+	check("press A to" in says.call() and "RT / LT" in says.call(), "Xbox-namn från början")
+	Pad.use(get_tree(), "ps4"); var t: String = says.call()
+	check("press Cross to" in t and "R2 / L2" in t and "Share" in t and "Options / F1" in t and not "{" in t, "PS4-namn direkt när kontrollen byts")
+	Pad.use(get_tree(), "xbox"); check("press A to" in says.call(), "och tillbaka")
 	m.close()
 
 func finished(m: Menu) -> void:

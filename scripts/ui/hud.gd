@@ -105,7 +105,7 @@ func _build_logo() -> void:
 	a.rotation = deg_to_rad(-5); _logo.add_child(a)
 	var b := Sticker.new(Style.RED, 138, 30)
 	b.put("LEGACY"); b.rotation = deg_to_rad(-2); b.position = Vector2(150, 160); _logo.add_child(b)
-	var c := Style.label("Push the stick or press A to drop in", 34, Style.PAPER, Style.pen())
+	var c := Pad.label("Push the stick or press {A} to drop in", 34, Style.PAPER, Style.pen())
 	c.add_theme_color_override("font_outline_color", Style.INK); c.add_theme_constant_override("outline_size", 12)
 	c.position = Vector2(70, 390); c.rotation = deg_to_rad(-3); _logo.add_child(c)
 
