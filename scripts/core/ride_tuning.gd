@@ -11,6 +11,9 @@ extends Resource
 @export_range(0.0, 10.0, 0.1) var push_accel := 4.0 ## Hjälp att komma igång under 4 m/s
 @export_range(0.0, 0.2, 0.001) var powder_drag := 0.03 ## Extra motstånd i djup snö
 
+@export_range(5.0, 40.0, 0.5) var lines_from := 13.0 ## Fartstrecken börjar synas, m/s
+@export_range(6.0, 50.0, 0.5) var lines_full := 20.0 ## Så många streck det kan bli
+
 @export_group("Carve")
 @export_range(0.5, 5.0, 0.01) var turn_low := 2.5 ## rad/s i låg fart
 @export_range(0.2, 4.0, 0.01) var turn_high := 1.3 ## rad/s i hög fart

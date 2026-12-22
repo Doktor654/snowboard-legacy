@@ -35,6 +35,7 @@ func enable(on: bool) -> void:
 	atmo.sky.set_shader_parameter("toon", 1.0 if on else 0.0)
 	Scenery.set_toon(on)
 	scenery.ink.visible = on
+	atmo.lines = on
 	terrain.set_snow("toon", 1.0 if on else 0.0)
 	atmo.env.ssao_enabled = not on # syns inte bredvid tuschen
 	if on: _process(0.0)
