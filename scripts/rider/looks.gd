@@ -4,7 +4,7 @@ extends RefCounted
 
 const TITLES := {"face": "Face", "skin": "Skin", "hair": "Hair", "haircol": "Hair color", "beard": "Beard",
 	"under": "Shirt", "jacket": "Jacket", "pants": "Pants", "pantsfit": "Pants fit", "boxers": "Boxers with sagging pants", "gloves": "Gloves",
-	"hat": "Hat", "hatfit": "Hat fit", "goggles": "Goggles", "frame": "Frame", "lens": "Lens", "buff": "Buff", "buffcol": "Buff color", "board": "Board"}
+	"hat": "Hat", "hatfit": "Hat fit", "goggles": "Goggles", "frame": "Frame", "lens": "Lens", "buff": "Buff & balaclava", "buffcol": "Buff style", "board": "Board"}
 ## Flikar i garderoben
 const TABS := [["Rider", ["face", "skin", "hair", "haircol", "beard"]], ["Clothes", ["under", "jacket", "pants", "pantsfit", "boxers", "gloves"]],
 	["Head", ["hat", "hatfit", "goggles", "frame", "lens", "buff", "buffcol"]], ["Board", ["board"]]]
@@ -13,7 +13,7 @@ const DEFAULT := {"face": 0, "skin": 1, "hair": 1, "haircol": 1, "beard": 0, "un
 ## Tryck ritas av tools/make_prints.py: <id>_map täcker hela plagget, <id>_a och <id>_b är skarpa tryck i egna rutor
 const PRINTS := "res://assets/textures/wear/"
 ## Var plaggens ytor ligger i meter: x, y, bredd, höjd
-const MAP := {"under": Vector4(0, 0, 1.6, 1.8), "jacket": Vector4(0, 0, 1.6, 1.8), "pants": Vector4(0, 0, 1.6, 0.9), "boxers": Vector4(3.2, 3.2, 1.0, 0.12), "hat": Vector4(3.2, 3.2, 0.58, 0.58),
+const MAP := {"under": Vector4(0, 0, 1.6, 1.8), "jacket": Vector4(0, 0, 1.6, 1.8), "pants": Vector4(0, 0, 1.6, 0.9), "boxers": Vector4(3.2, 3.2, 1.0, 0.12), "hat": Vector4(3.2, 3.2, 0.58, 0.58), "buff": Vector4(3.2, 3.2, 0.58, 0.4),
 	"glove": Vector4(3.24, 3.17, 0.32, 0.22), "frame": Vector4(3.2, 3.17, 0.54, 0.07), "strap": Vector4(3.2, 3.175, 0.3, 0.05)}
 # mitt och storlek i meter för trycken
 const FRONT := Vector4(0.36, 1.31, 0.30, 0.30)
@@ -89,8 +89,13 @@ const ITEMS := { # col = linjära värden
 		{"name": "Tape job", "color": "8f9296", "strap": "303033", "id": "f_tape"}, {"name": "Leopard", "color": "b9812f", "strap": "b9812f", "id": "f_leo"}, {"name": "Toxic drip", "color": "2b1f3d", "strap": "2b1f3d", "id": "f_drip"}],
 	"lens": [{"name": "Lava", "color": "ff6a1a", "low": "d0203f"}, {"name": "Ice", "color": "39c0e0", "low": "2f4fc8"}, {"name": "Rose", "color": "f0709a", "low": "8a3fc0"},
 		{"name": "Smoke", "color": "8a93a0", "low": "2c3038"}, {"name": "Gold", "color": "ffcf3a", "low": "e0701c"}, {"name": "Toxic", "color": "a8e23a", "low": "1f9a72"}],
-	"buff": [{"name": "Off", "mesh": ""}, {"name": "Around the neck", "mesh": "buff"}, {"name": "Over the face", "mesh": "buff_up"}],
-	"buffcol": [{"name": "Red", "color": "b8442a"}, {"name": "Black", "color": "222123"}, {"name": "Teal", "color": "2b7d77"}, {"name": "Bone", "color": "d6cdb6"}],
+	"buff": [{"name": "Off", "mesh": ""}, {"name": "Around the neck", "mesh": "buff"}, {"name": "Over the face", "mesh": "buff_up"},
+		{"name": "Tube, ear to ear", "mesh": "tube"}, {"name": "Balaclava", "mesh": "bala"}, {"name": "Robber hood", "mesh": "robber"}, {"name": "Balaclava, face out", "mesh": "bala_down"}],
+	"buffcol": [{"name": "Red", "color": "b8442a"}, {"name": "Black", "color": "222123"}, {"name": "Teal", "color": "2b7d77"}, {"name": "Bone", "color": "d6cdb6"},
+		{"name": "Ash", "color": "7d8186"}, {"name": "Navy", "color": "26324c"}, {"name": "Olive", "color": "565c38"}, {"name": "Plogbil orange", "color": "d8611c"},
+		{"name": "Rånare", "color": "1b1b1e", "rim": "b32a22", "id": "m_ran"}, {"name": "Slask tab", "color": "2a2a2d", "id": "m_slask"}, {"name": "Hagel classic", "color": "e2dccd", "rim": "c4922a", "id": "m_hagel"}, {"name": "Grandma stripes", "color": "2e4a3a", "rim": "d6cdb6", "id": "m_rand"},
+		{"name": "Checker", "color": "1b1b1d", "id": "m_check"}, {"name": "Rat paisley", "color": "8c241f", "id": "m_pais"}, {"name": "Gnag leopard", "color": "c4893a", "rim": "1b1a1a", "id": "m_leo"}, {"name": "Flames", "color": "19181a", "id": "m_flam"},
+		{"name": "Big grin", "color": "1c1c1f", "id": "m_grin"}, {"name": "Tape job", "color": "8d9094", "rim": "2a2a2d", "id": "m_tape"}],
 	"board": [{"name": "Rat Bones"}, {"name": "Checkout"}, {"name": "First Tracks"}, {"name": "Rust Never Sleeps"}, {"name": "Send Help"}, {"name": "Backwards"},
 		{"name": "Folköl"}, {"name": "Last Smoke"}, {"name": "Helvete"}, {"name": "Ransom"}, {"name": "Tape Job"}, {"name": "Duvslag"}, {"name": "Ej i trafik"}, {"name": "Skitsamma"}],
 }

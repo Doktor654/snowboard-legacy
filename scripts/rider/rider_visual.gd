@@ -211,21 +211,26 @@ func apply_look(look: Dictionary) -> void:
 	show_.append("sag" if sag else "pants")
 	if sag: show_.append("boxers")
 	if hat != "": show_.append(hat)
+	var veil: int = {"buff_up": 1, "bala": 2, "robber": 3, "bala_down": 4, "tube": 5}.get(it.buff.mesh, 0) # vad tyget täcker av ansiktet
+	var hood := veil >= 2 and veil <= 4 # huvan ligger över håret, bara längder sticker ut i nacken
 	if it.hair.mesh != "": show_.append("hair_" + it.hair.mesh)
-	if it.beard.mesh != "" and it.buff.mesh != "buff_up": show_.append("beard_" + it.beard.mesh)
+	if it.beard.mesh != "" and (veil == 0 or (veil == 4 and it.beard.mesh != "full")): show_.append("beard_" + it.beard.mesh)
 	if it.buff.mesh != "": show_.append(it.buff.mesh)
 	if it.gloves.mesh != "": show_.append(it.gloves.mesh)
 	match it.goggles.mesh:
-		"on": show_.append("gog_hat" if hat != "" else "gog")
+		"on": show_.append("gog")
 		"up": show_.append("gog_up")
+	var form := {"hat": 1.0 if hat != "" else 0.0, "over": 1.0 if jacket else 0.0, "strap": 1.0 if hat == "" and it.goggles.mesh == "on" else 0.0,
+		"strap_up": 1.0 if hat == "" and it.goggles.mesh == "up" else 0.0, "huva": 1.0 if hood else 0.0}
 	for n: String in parts:
 		var m: MeshInstance3D = parts[n]
 		m.visible = n in show_
+		var gog := n.begins_with("gog") # bandet ligger an mot det som sitter ytterst
 		for i in m.get_blend_shape_count():
 			var bs := String((m.mesh as ArrayMesh).get_blend_shape_name(i))
 			if bs.begins_with("lyft_"): continue
-			m.set_blend_shape_value(i, {"hat": 1.0 if hat != "" else 0.0, "over": 1.0 if jacket else 0.0,
-				"strap": 1.0 if hat == "" and it.goggles.mesh == "on" else 0.0, "strap_up": 1.0 if hat == "" and it.goggles.mesh == "up" else 0.0}.get(bs, 1.0 if bs == "f%d" % face_i else 0.0))
+			if gog: m.set_blend_shape_value(i, 1.0 if bs == (hat if hat != "" else ("huva" if veil >= 2 else "")) else 0.0)
+			else: m.set_blend_shape_value(i, form.get(bs, 1.0 if bs == "f%d" % face_i else 0.0))
 	# hud, ögon, hår
 	var hc: Vector3 = it.haircol.col
 	for n: String in ["skin", "face", "bust"]:
@@ -233,14 +238,14 @@ func apply_look(look: Dictionary) -> void:
 	_mat("face", "stub", it.beard.stub); _mat("face", "freckles", it.face.get("freckles", 0.0)); _mat("face", "makeup", 1.0 if fem else 0.0)
 	_mat("face", "scalp", 1.0)
 	_mat("bust", "neck", 0.30)
-	_mat("face", "veil", 1.0 if it.buff.mesh == "buff_up" else 0.0)
+	_mat("face", "veil", veil)
 	_mat("eye", "iris", it.face.iris)
 	for n: String in ["hair", "hair_a", "beard", "beard_a", "brow", "brow_a"]:
 		var root_col: Vector3 = it.haircol.get("root", hc) if n.begins_with("brow") or n.begins_with("beard") else hc
 		_mat(n, "color", root_col * (0.55 if n.begins_with("brow") else 1.0))
 		_mat(n, "tip", it.haircol.get("tip", hc) if n.begins_with("hair") else root_col)
 	for n: String in ["hair", "hair_a", "tie"]:
-		_mat(n, "goggles", it.goggles.mesh == "on")
+		_mat(n, "goggles", it.goggles.mesh == "on"); _mat(n, "hood", hood)
 		_mat(n, "hat", 0 if hat == "" else (2 if hat.begins_with("cap") else 1))
 	_mat("tie", "color", Vector3(0.35, 0.03, 0.03)); _mat("tie", "tip", Vector3(0.35, 0.03, 0.03))
 	_mat("lash", "color", Vector3(0.012, 0.008, 0.006)); _mat("lash", "tip", Vector3(0.012, 0.008, 0.006))
@@ -266,7 +271,8 @@ func apply_look(look: Dictionary) -> void:
 	_mat("glove_cuff", "tint", Color(it.gloves.get("color", "26231f")).darkened(0.25))
 	_print("frame", it.frame, "frame"); _mat("frame", "cloth", true); _mat("frame", "worn", 0.15); _mat("frame", "detail_amt", 0.0)
 	_print("strap", {"color": it.frame.strap, "id": it.frame.id + "_strap"}, "strap")
-	_mat("buff", "tint", Color(it.buffcol.color))
+	_print("buff", it.buffcol, "buff"); _mat("buff", "rib_tint", Color(it.buffcol.get("rim", it.buffcol.color))); _mat("buff", "rib_own", 1.0)
+	_mat("buff", "detail", load(TEX + ("v_rib.png" if hood else "v_knit.png"))); _mat("buff", "detail_scale", 13.0 if hood else 22.0); _mat("buff", "detail_amt", 1.0 if hood else 0.5); _mat("buff", "stitch_amt", 0.5 if hood else 0.0)
 	_mat("lens", "tint", Color(it.lens.color)); _mat("lens", "tint_b", Color(it.lens.low))
 	# armarna syns bara där inget täcker dem
 	var gl: bool = it.gloves.mesh != ""

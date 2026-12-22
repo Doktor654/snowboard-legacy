@@ -25,8 +25,17 @@ def arm(q, hand_cut=True):
     lo = sdf.chain(q, [E, w(.22), w(.55), w(1.03)], [.0365, .0425, .0350, .0250], .006); lo = sdf.smin(lo, sdf.cap(q, w(.05) + fr * .012, w(.42) + fr * .010, .030, .026), .02); return sdf.smin(d, lo, .025)
 
 
-FING = ((.0295, .092, .043, .026, .020, .0088), (.0098, .096, .047, .030, .021, .0090), (-.0100, .091, .044, .028, .020, .0086), (-.0285, .081, .034, .021, .018, .0076))  # sida, knoge, led 1-3, radie
+FING = ((.0290, .0925, .0420, .0260, .0200, .0086), (.0097, .0955, .0445, .0295, .0210, .0088), (-.0098, .0920, .0420, .0275, .0200, .0084), (-.0280, .0850, .0345, .0215, .0180, .0075))  # sida, knoge, led 1-3, radie
+SPRETA = ((.115, -5), (.025, -1), (-.070, 3), (-.120, 8))  # hur mycket varje finger spretar åt sidan och böjer sig extra (grader)
+TUMME = [np.array(v) for v in ((.018, .012, .008), (.044, .050, .017), (.056, .078, .024), (.060, .100, .032))]
 FB = [np.array(a) / np.linalg.norm(a) for a in ((0, .94, .34), (0, .70, .71), (0, .48, .88))]
+
+
+def leder(i, g=0.0, mitt=False):
+    """Finger i: knoge, två leder och topp, samt riktningen för varje led."""
+    x, y, a, b, c, r = FING[i]; sp, cu = SPRETA[i]; k = [np.array([x * (1 + g * (46 if not mitt else 4)), y, 0])]; D = []
+    for L, d in zip((a, b, c), FB): t = np.radians(cu * (.25 if mitt else 1)); e = np.array([sp * (.2 if mitt else 1), d[1] * np.cos(t) - d[2] * np.sin(t), d[1] * np.sin(t) + d[2] * np.cos(t)]); e /= np.linalg.norm(e); D.append(e); k.append(k[-1] + e * L)
+    return k, D
 
 
 def hand(p, grow=0.0, mitt=False):
@@ -34,13 +43,13 @@ def hand(p, grow=0.0, mitt=False):
     q = f32(p); d = sdf.boxd(q, (.0005, .054, .001), (.0395, .040, .0125), .012); d = sdf.smin(d, sdf.ell(q, (.024, .036, .011), (.021, .032, .014)), .014); d = sdf.smin(d, sdf.ell(q, (-.024, .040, .009), (.017, .034, .012)), .012)
     d = sdf.smin(d, sdf.cap(q, (.001, -.022, 0), (.001, .020, 0), .0225, .027), .02); g = grow; tips = []
     d = d - g; fs = None
-    for x, y, a, b, c, r in FING:
-        k0 = np.array([x * (1 + g * (46 if not mitt else 4)), y, 0]); k1 = k0 + FB[0] * a; k2 = k1 + FB[1] * b; k3 = k2 + FB[2] * c; r = r + g * (.78 if mitt else .58)
+    for i in range(4):
+        (k0, k1, k2, k3), _ = leder(i, g, mitt); r = FING[i][5] + g * (.78 if mitt else .58)
         e = sdf.chain(q, [k0 - [0, .02, 0], k0, k1, k2, k3], [r * 1.04, r * 1.06, r * 1.02, r * .95, r * .84], .003); e = sdf.smin(e, sdf.ball(q, k1 - [0, 0, r * .12], r * 1.04), .003); tips.append(k3)
         if mitt: d = sdf.smin(d, e - .003, .030)
         else: fs = e if fs is None else np.minimum(fs, e)
-    if not mitt: d = sdf.smin(d, fs, .009)
-    t = [np.array(v) for v in ((.018, .012, .008), (.044, .050, .017), (.056, .078, .024), (.060, .100, .032))]; e = sdf.chain(q, t, [.015 + g, .0135 + g, .0112 + g * .9, .0092 + g * .8], .006); return sdf.smin(d, e, .014)
+    if not mitt: d = sdf.smin(d, fs, .007)
+    e = sdf.chain(q, TUMME, [.015 + g, .0135 + g, .0112 + g * .9, .0092 + g * .8], .006); return sdf.smin(d, e, .014)
 
 
 def hand_w(q, **k): h = local('hand.L', q); h = h * f32([-1, 1, 1]); return hand(h, **k)
@@ -70,7 +79,11 @@ def weights(p, fingers=True, amk=None):
     sp = np.clip(1 - ch - hp, 0, 1); tot = ch + hp + sp; o['hips'] = up * hp / tot; o['spine'] = up * sp / tot; c = up * ch / tot; o['chest'] = c * (1 - neck); o['neck'] = c * neck * (1 - hc); o['head'] = c * neck * hc
     L = {'shoulder': sh, 'uarm': wa, 'farm': wf * (1 - tw) * (1 - hd), 'twist': wf * tw * (1 - hd), 'hand': wf * hd}
     if fingers:
-        h = local('hand.L', q) * f32([-1, 1, 1]); tm = smooth(-.004, .004, sdf.cap(h, (-.03, .05, 0), (.012, .05, .0), .02) - sdf.cap(h, (.040, .046, .014), (.060, .10, .03), .012)) * smooth(.036, .062, h[:, 1] + .35 * h[:, 0]); a0 = h - f32([0, KN, 0]); f1 = smooth(-.012, .012, a0 @ f32(FB[0])) * (1 - tm); a1 = a0 - f32(FB[0] * F1); f2 = smooth(-.009, .009, a1 @ f32(FB[1])) * f1
+        h = local('hand.L', q) * f32([-1, 1, 1]); LD = [leder(i) for i in range(4)]; df = np.stack([sdf.chain(h, k, [FING[i][5]] * 4, .001) for i, (k, _) in enumerate(LD)], 1)
+        tm = smooth(-.004, .004, np.minimum(df.min(1), sdf.boxd(h, (-.004, .054, .001), (.034, .040, .012), .010)) - sdf.chain(h, TUMME[1:], [.0135, .0112, .0092], .004)) * smooth(.036, .062, h[:, 1] + .35 * h[:, 0])  # tummen är det som ligger närmare tummen än fingrarna
+        w_ = np.exp(-(df - df.min(1, keepdims=True)) / .004); w_ /= w_.sum(1, keepdims=True); f1 = f2 = 0  # varje finger böjs i sina egna leder
+        for i, (k, D) in enumerate(LD): x1 = smooth(-.012, .012, (h - f32(k[0])) @ f32(D[0])); f1 = f1 + w_[:, i] * x1; f2 = f2 + w_[:, i] * x1 * smooth(-.009, .009, (h - f32(k[1])) @ f32(D[1]))
+        f1, f2 = f1 * (1 - tm), f2 * (1 - tm)
         hb = L['hand']; L['thumb'] = hb * tm; L['fing'] = hb * (f1 - f2); L['fing2'] = hb * f2; L['hand'] = hb * (1 - tm) * (1 - f1)
     for k, w in L.items(): o[k + '.L'] = np.where(side, w, 0); o[k + '.R'] = np.where(side, 0, w)
     for k, w in (('thigh', th * (1 - ks)), ('shin', th * ks * (1 - ft)), ('foot', th * ks * ft)): o[k + '.L'] = w * lr; o[k + '.R'] = w * (1 - lr)

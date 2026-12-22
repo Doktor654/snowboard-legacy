@@ -13,9 +13,15 @@ uniform float scalp = 1.0;
 uniform float freckles = 0.0;
 uniform float makeup = 0.0;
 uniform float neck = 0.0;
-uniform float veil = 0.0; // duken för ansiktet: huden under göms
+uniform int veil = 0; // tyg för ansiktet, huden under göms: 1 duk, 2 huva med ögonöppning, 3 rånarluva, 4 huva under hakan, 5 tub
 uniform float cut_lo = 0.0; // armen är gömd under ärmen
 uniform float cut_hi = 2.0; // och under vanten
+bool bare(float an, float z) { // hud som syns i huvans öppningar, med marginal
+	if (veil == 2) { return an < 0.86 && abs(z - 0.1035) < 0.026; }
+	if (veil == 3) { return an < 0.70 && (abs(z - 0.1035) < 0.0205 || abs(z - 0.0415) < 0.019); }
+	if (veil == 4) { return an < 1.05; }
+	return z > (an < 0.8 ? 0.070 : mix(0.070, 0.108, smoothstep(0.8, 1.5, an)) - 0.034 * smoothstep(1.75, 2.6, an));
+}
 void fragment() {
 	float ao = COLOR.r;
 	vec3 base = tone, c;
@@ -24,7 +30,9 @@ void fragment() {
 	float rough = 0.56, d = 1.0;
 	if (face) {
 		float an = abs(UV.x - 0.5) * 6.2832;
-		if (veil > 0.5 && an < 1.5 && COLOR.g * 0.30 - 0.09 < mix(0.066, 0.040, smoothstep(0.0, 0.9, an))) { discard; }
+		float fz = COLOR.g * 0.30 - 0.09;
+		if (veil > 1 && (COLOR.b > 0.5 || !bare(an, fz))) { discard; }
+		if (veil == 1 && an < 1.5 && COLOR.g * 0.30 - 0.09 < mix(0.066, 0.040, smoothstep(0.0, 0.9, an))) { discard; }
 		if (COLOR.g * 0.30 - 0.09 < mix(-0.10, -0.027, smoothstep(0.75, 1.15, an)) + 0.016 * smoothstep(1.9, 2.5, an)) { discard; } // nacken innanför kragen
 		vec3 a = texture(mask_a, UV).rgb, b = texture(mask_b, UV).rgb, m = texture(mask_c, UV).rgb;
 		float ear = COLOR.b;

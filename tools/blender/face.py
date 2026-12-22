@@ -48,7 +48,7 @@ class Base:
         # öronen: det som sticker ut utanför skallens sida
         x, y, z = self.v.T; side = np.interp(z, [.045, .060, .079, .089, .098, .109, .118], [.0590, .0605, .0650, .0680, .0705, .0735, .0745]); self.ear = (x < .014) & (x > -.036) & (z > .050) & (z < .116) & (np.abs(y) > side)
 
-        w = self.v.copy(); w[self.ear, 1] = np.sign(w[self.ear, 1]) * side[self.ear] * .99; self.skull = BVHTree.FromPolygons(w.tolist(), self.q.tolist())
+        w = self.v.copy(); w[self.ear, 1] = np.sign(w[self.ear, 1]) * side[self.ear] * .99; self.flat = w; self.skull = BVHTree.FromPolygons(w.tolist(), self.q.tolist())
 
     def dist(self, p):
         """Avstånd och riktning ut från skallen (utan öron)."""
