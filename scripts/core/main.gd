@@ -16,6 +16,7 @@ var hud: Hud
 var session: Session
 var graffiti: Graffiti
 var comic: Comic
+var scenery: Scenery
 
 
 func _ready() -> void:
@@ -42,7 +43,7 @@ func _ready() -> void:
 		atmo.rider = rider
 		comic = Comic.new()
 		add_child(comic)
-		comic.setup(rider, vis, atmo, terrain)
+		comic.setup(rider, vis, atmo, terrain, scenery)
 		graffiti = Graffiti.new()
 		add_child(graffiti)
 		graffiti.setup(rider, terrain, session.tracker, fx)
@@ -89,9 +90,9 @@ func _build_course() -> void:
 	course.build_rails()
 	rails = course.rails
 	_ground_and_light()
-	var sc := Scenery.new()
-	add_child(sc)
-	sc.build(course)
+	scenery = Scenery.new()
+	add_child(scenery)
+	scenery.build(course)
 
 
 func _build_test_slope() -> void:

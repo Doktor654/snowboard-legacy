@@ -4,7 +4,6 @@ extends Node3D
 ## Sprutets rörelse räknas i spray_move.gdshader och ritas av spray.gdshader.
 
 const JOINT := 0.05 ## Meter mellan spårets tvärsnitt
-const SNOW := Color(0.95, 0.965, 1.0) ## Sprutets egen färg, samma som i spray.gdshader
 const HALF := 0.62 ## Halva effektiva kanten
 ## Lagren i det löpande sprutet och i landningen: antal, livstid och shadervärden
 const LAYERS := {
@@ -32,7 +31,7 @@ var _run := 0.0 ## Meter sedan spåret började
 var _dent := 0.0 ## Djupare spår precis efter en landning
 var _last := Vector3.INF
 var _amt := 0.0
-var _tint := 0.0
+var thin := 1.0 ## Mindre än 1 = glesare snörök, så att graffitin syns
 static var _soft: Texture2D
 
 
@@ -256,9 +255,9 @@ func _process(dt: float) -> void:
 		_feed(_jet, g, Vector3(0.4, 0, 0), Vector2(-1, 1), n, v * 0.45, Vector3.RIGHT, Vector2(0.2, spd * 0.22 + 0.5), Vector2(0.3, spd * 0.20 + 0.8), 0.5)
 	# mängden följer mjukt så att sprutet växer fram och dör ut i stället för att slås av och på
 	_amt = lerpf(_amt, amt, 1.0 - exp(-(22.0 if amt > _amt else 14.0) * dt))
-	_rate(_jet.fine, _amt if amt > 0.0 else 0.0)
+	_rate(_jet.fine, _amt * (0.4 + 0.6 * thin) if amt > 0.0 else 0.0)
 	_rate(_jet.lump, lumps if amt > 0.0 else 0.0)
-	_rate(_jet.haze, haze)
+	_rate(_jet.haze, haze * thin)
 	if _burst_t > 0.0: # molnet föds längs vägen medan åkaren glider ur det
 		_burst_t -= dt
 		for k: String in _bursts[_burst_i]:
@@ -277,16 +276,6 @@ func _process(dt: float) -> void:
 		m.direction = (-v.normalized() + Vector3.UP * 0.5).normalized()
 		m.initial_velocity_min = 1.0; m.initial_velocity_max = 4.0
 		m.emission_box_extents = Vector3(0.17, 0.03, 0.17)
-
-
-## Färgat snösprut, k = 0 är vanlig snö
-func tint(c: Color, k: float) -> void:
-	if is_equal_approx(k, _tint):
-		return
-	_tint = k
-	for n: String in LAYERS:
-		for q: GPUParticles3D in [_jet[n], _bursts[0][n], _bursts[1][n]]:
-			((q.draw_pass_1 as QuadMesh).material as ShaderMaterial).set_shader_parameter("color", SNOW.lerp(c, k * (0.45 if n == "haze" else 0.75)))
 
 
 func _rate(p: GPUParticles3D, a: float) -> void:
@@ -333,6 +322,6 @@ func _puff(a: float) -> void:
 	_feed(_bursts[_burst_i], vis.global_position, ax * HALF * 1.15, Vector2(-1, 1), n, v * 0.58, ax.cross(n), Vector2(0.4, 1.6 + 4.6 * a), Vector2(0.5, 1.5 + 3.6 * a), 0.5)
 	for k: String in _bursts[_burst_i]:
 		var p: GPUParticles3D = _bursts[_burst_i][k]
-		p.amount_ratio = lerpf(0.25, 1.0, a)
+		p.amount_ratio = lerpf(0.25, 1.0, a) * (thin if k == "haze" else 0.4 + 0.6 * thin)
 		p.seed += 7
 		p.restart()

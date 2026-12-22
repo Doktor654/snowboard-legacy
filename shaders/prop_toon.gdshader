@@ -5,6 +5,7 @@ uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic, repeat_e
 uniform vec3 tint : source_color = vec3(1.0);
 uniform float rough = 0.85;
 uniform float metal = 0.0;
+uniform bool bold = false; // fet kontur, läses av comic.gdshader
 uniform float sway = 0.0;
 uniform float variation = 0.0;
 uniform float frost = 0.25;
@@ -49,7 +50,7 @@ void fragment() {
 	c = mix(c, vec3(0.88, 0.9, 0.95), clamp(frost * 1.25, 0.0, 1.0) * smoothstep(0.45, 0.9, wn.y) * smoothstep(0.30, 0.50, n));
 	if (strands > 0.5) { c = c * vec3(1.35, 1.75, 1.25) + vec3(0.0, 0.012, 0.010); } // barren blir gröna i stället för svarta
 	ALBEDO = c * mix(vec3(0.42, 0.42, 0.52), vec3(1.0), ao);
-	ROUGHNESS = rough; METALLIC = metal; SPECULAR = 0.3;
+	ROUGHNESS = bold ? 0.80 : (strands > 0.5 ? 0.70 : 1.0); METALLIC = 0.0;
 	EMISSION = c * glow;
 }
 

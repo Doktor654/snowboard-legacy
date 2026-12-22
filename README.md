@@ -46,6 +46,7 @@ Tryck **F1** i spelet, dra i värdet och spara. Panelen sparar för dig. Standar
 | Butters för mjuka / för stela | `butter_bend` ner / upp = hur mycket brädan böjs, `butter_press` = hur snabbt |
 | Butters snurrar för trögt / för lite pop | `butter_spin`, `butter_spin_accel` / `butter_pop` upp |
 | För tecknat / för tjock tusch | av i Settings → Cartoon / `STYLE.ink_width` i `scripts/world/comic.gd` ner |
+| Graffitin kommer för sent / försvinner för fort | `graffiti_streak` ner / `graffiti_life` upp (F1 → Graffiti) |
 | Kameran för nära / för stel | `cam_distance` upp / `cam_follow` ner |
 
 ## Verktyg

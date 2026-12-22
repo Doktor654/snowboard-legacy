@@ -92,6 +92,11 @@ extends Resource
 @export_range(0.0, 5.0, 0.05) var butter_drag := 0.6 ## Fart som en press kostar
 @export_range(0.0, 1.0, 0.01) var butter_steer := 0.6 ## Sväng med lite spak under pressen
 
+@export_group("Graffiti")
+@export_range(1.0, 15.0, 1.0) var graffiti_streak := 5.0 ## Så många tricks i combon innan färgen kommer
+@export_range(1.0, 30.0, 0.5) var graffiti_life := 6.0 ## Sekunder innan färgen börjar försvinna
+@export_range(0.2, 6.0, 0.1) var graffiti_fade := 2.0 ## Och så lång tid tar det
+
 @export_group("Kamera")
 @export_range(2.0, 12.0, 0.1) var cam_distance := 4.7
 @export_range(0.3, 5.0, 0.05) var cam_height := 1.55

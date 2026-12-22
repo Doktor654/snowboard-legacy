@@ -8,6 +8,7 @@ var course: Course
 var field: SnowField
 var meshes := {}
 var rng := RandomNumberGenerator.new()
+var ink: MeshInstance3D ## Hoppens tuschlinjer, syns bara i tecknat läge
 
 
 static func material(n: String) -> Material:
@@ -36,6 +37,8 @@ static func material(n: String) -> Material:
 		m.set_shader_parameter("strands", 1.0 if n == "needle" else 0.16)
 	if n in ["needle", "snowcap", "bark"]:
 		m.set_shader_parameter("sway", 1.0)
+	# tecknat läge: ytråheten är ett märke som säger åt tuschen att dra en fet linje, se prop_toon.gdshader
+	m.set_shader_parameter("bold", n not in ["needle", "bark", "bamboo", "gate"])
 	_mats[n] = m
 	return m
 
@@ -65,6 +68,7 @@ func build(c: Course) -> void:
 	root.free()
 	_rails()
 	_lips()
+	_ink_lines()
 	_forest()
 	_lift()
 	_spots()
@@ -165,6 +169,63 @@ func _lips() -> void:
 	mi.material_override = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
+
+
+## Hoppens kanter som kurvor: rampens krön, läppen, stupet, foten och landningens sidor
+func _ink_lines() -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for k in field.kickers:
+		var top := k.width + k.side * 0.18; var foot := k.width + k.side * 0.93
+		var lift := func(x: float, s: float) -> Vector3: # snön är ett nät med halvmetersrutor, så linjen får inte hamna under det
+			var x0 := floorf(x * 2.0) * 0.5
+			var net := lerpf(field.height(x0, -s), field.height(x0 + 0.5, -s), (x - x0) * 2.0)
+			return Vector3(x, maxf(field.height(x, -s), net) + 0.02, -s)
+		for side: float in [-1.0, 1.0]:
+			var a: Array[Vector3] = []; var b: Array[Vector3] = []; var c: Array[Vector3] = []; var d: Array[Vector3] = []
+			for i in 25:
+				var t := i / 24.0
+				a.append(lift.call(k.x + side * top, lerpf(k.s0 + k.ramp * 0.12, k.lip - 0.01, t)))
+				b.append(lift.call(k.x + side * foot, lerpf(k.s0 + k.ramp * 0.30, k.lip - 0.01, t)))
+				var u := k.x + side * lerpf(top, foot + 0.1, t)
+				var up: Vector3 = lift.call(u, k.lip - 0.01); var down: Vector3 = lift.call(u, k.lip + 0.01)
+				c.append(up if up.y > down.y else down) # vecket där rampens sida möter landningen
+			_curve(st, a, 0.0, 1.0); _curve(st, b, 0.0, 0.7); _curve(st, c, 1.0, 0.7)
+			if k.ride_on:
+				continue
+			for i in 37:
+				var s := lerpf(k.lip + 0.05, k.end - k.land * 0.25, i / 36.0)
+				d.append(lift.call(k.x + side * (lerpf(k.width, k.land_width, smoothstep(0.0, k.deck + 2.0, s - k.lip)) + 0.35), s))
+			_curve(st, d, 0.8, 0.0)
+		var lip: Array[Vector3] = []; var low: Array[Vector3] = []
+		for i in 25:
+			var x := k.x + lerpf(-top, top, i / 24.0)
+			lip.append(lift.call(x, k.lip - 0.01)); low.append(lift.call(x, k.lip + 0.06))
+		_curve(st, lip, 1.15, 1.15); _curve(st, low, 0.7, 0.7)
+	ink = MeshInstance3D.new()
+	ink.mesh = st.commit()
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/ink_line.gdshader")
+	ink.material_override = m
+	ink.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(ink)
+
+
+## Ett band längs punkterna. w0 och w1 är tjockleken i ändarna, 0 = spetsig. Se ink_line.gdshader.
+func _curve(st: SurfaceTool, p: Array[Vector3], w0: float, w1: float) -> void:
+	var run := 0.0
+	for i in p.size() - 1:
+		var l := p[i].distance_to(p[i + 1])
+		for q: Array in [[i, -1.0], [i, 1.0], [i + 1, 1.0], [i, -1.0], [i + 1, 1.0], [i + 1, -1.0]]:
+			var j: int = q[0]
+			var t := float(j) / (p.size() - 1)
+			var w := lerpf(w0, w1, t)
+			if w0 == 0.0: w = w1 * smoothstep(0.0, 0.35, t)
+			elif w1 == 0.0: w = w0 * (1.0 - smoothstep(0.5, 1.0, t))
+			st.set_normal((p[mini(j + 1, p.size() - 1)] - p[maxi(j - 1, 0)]).normalized())
+			st.set_uv(Vector2(q[1], w)); st.set_uv2(Vector2(run + (l if j > i else 0.0), 0))
+			st.add_vertex(p[j])
+		run += l
 
 
 func _forest() -> void:

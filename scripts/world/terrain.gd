@@ -6,10 +6,11 @@ const CHUNK := 100.0
 const TRACK_HALF := 40.0
 const EDGE := 100.0
 
+signal wiped ## Spåren suddades
+
 var field: SnowField
 var material: ShaderMaterial
 var tracks: Array[SnowTracks] = []
-var paints: Array[PaintMap] = []
 var _mats: Array[ShaderMaterial] = []
 
 
@@ -35,12 +36,7 @@ func build(f: SnowField, mat: ShaderMaterial) -> void:
 		add_child(t)
 		tracks.append(t)
 		m.set_shader_parameter("track_map", t.get_texture())
-		var pm := PaintMap.new()
-		pm.setup(_s0(i), CHUNK, TRACK_HALF)
-		add_child(pm)
-		paints.append(pm)
 		_mats.append(m)
-		m.set_shader_parameter("paint_map", pm.get_texture())
 		m.set_shader_parameter("track_rect", Vector4(-TRACK_HALF, -_s0(i) - CHUNK, TRACK_HALF * 2.0, CHUNK))
 		var body := StaticBody3D.new()
 		body.collision_layer = 1
@@ -135,12 +131,7 @@ func paint(a: Dictionary, b: Dictionary) -> void:
 func clear_tracks() -> void:
 	for t in tracks:
 		t.wipe()
-	for p in paints:
-		p.wipe()
-
-
-func show_paint(on: bool) -> void:
-	set_snow("paint", 1.0 if on else 0.0)
+	wiped.emit()
 
 
 func set_snow(key: String, v: float) -> void:

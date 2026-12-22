@@ -6,8 +6,6 @@ uniform sampler2D track_map : filter_linear, repeat_disable, hint_default_black;
 uniform sampler2D fine_tex : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D wind_tex : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D broken_tex : filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D paint_map : filter_linear, repeat_disable, hint_default_transparent; // sprayfärg, förmultiplicerad
-uniform float paint = 1.0;
 uniform float toon = 0.0; // raster i skuggorna, sätts av Comic
 uniform vec4 track_rect;
 uniform vec3 sun_dir = vec3(0.7357, 0.3584, -0.5748); // mot solen
@@ -19,7 +17,6 @@ varying vec3 wp;
 varying float groom;
 varying vec4 facet; // glittrets lutning i vyrymd, styrka i w
 varying float raster; // ljusfläckarna mellan prickarna i skuggan
-varying float dull; // 1 = täckt av sprayfärg, som inte blänker som snö
 varying float shade; // skugga från spårens egna kanter
 
 float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
@@ -37,7 +34,6 @@ void fragment() {
 
 	// spåren: höjdskillnad ger lutning, och kanterna skuggar ner i fåran
 	vec2 uv = (wp.xz - track_rect.xy) / track_rect.zw;
-	vec4 spray = vec4(0.0); vec2 ux = dFdx(uv) * 0.33; vec2 uy = dFdy(uv) * 0.33;
 	float h = 0.0; float used = 0.0; float loose = 0.0; shade = 1.0;
 	if (uv.x > 0.0 && uv.x < 1.0 && uv.y > 0.0 && uv.y < 1.0) {
 		vec2 e = max(track_rect.zw / vec2(textureSize(track_map, 0)), vec2(clamp(foot * 0.6, 0.0, 0.35)));
@@ -46,9 +42,6 @@ void fragment() {
 		vec3 l = texture(track_map, uv - vec2(eu.x, 0.0)).rgb; vec3 r = texture(track_map, uv + vec2(eu.x, 0.0)).rgb;
 		vec3 d = texture(track_map, uv - vec2(0.0, eu.y)).rgb; vec3 u = texture(track_map, uv + vec2(0.0, eu.y)).rgb;
 		vec3 m = (c0 * 2.0 + l + r + d + u) / 6.0;
-		if (paint > 0.0) {
-			spray = 0.25 * (texture(paint_map, uv + ux + uy) + texture(paint_map, uv - ux - uy) + texture(paint_map, uv + ux - uy) + texture(paint_map, uv - ux + uy));
-		}
 		h = (m.r - 0.5) * SPAN; used = m.g; loose = m.b;
 		g += vec2(r.r - l.r, u.r - d.r) * SPAN / (2.0 * e);
 		if (dist < 60.0) {
@@ -96,15 +89,7 @@ void fragment() {
 	c *= 1.0 + (wide.b - 0.5) * 0.10 + (wind.b - 0.5) * 0.10 * open + (fine.b - 0.5) * 0.14 * near;
 	c *= mix(1.0, 0.90 + 0.22 * rough_.b, crumb);
 	c *= 1.0 - 0.045 * smoothstep(0.1, 0.8, used) * (1.0 - crumb);
-	float painted = 0.0;
-	if (spray.a > 0.004) { // färgen är tunnare på korniga ställen, och räfflorna syns igenom
-		float cover = clamp(smoothstep(0.10, 0.85, spray.a + (fine.b - 0.5) * 0.5 * near) , 0.0, 1.0);
-		vec3 col = pow(spray.rgb / spray.a, vec3(2.2));
-		c = mix(c, col * (0.80 + 0.35 * fine.b) * (1.0 - 0.30 * valley), cover * 0.96);
-		painted = cover;
-	}
 	ALBEDO = c;
-	dull = 1.0 - painted * 0.92;
 	ROUGHNESS = 0.95;
 	AO = clamp(1.0 - pit * 0.42 - valley * 0.22 + max(h, 0.0) * 2.0, 0.0, 1.0);
 	AO_LIGHT_AFFECT = 0.25;
@@ -140,7 +125,7 @@ void light() {
 	vec3 hv = normalize(LIGHT + VIEW);
 	float day = lit * clamp(nl * 4.0, 0.0, 1.0);
 	// blänk i skaren när man tittar mot solen
-	SPECULAR_LIGHT += pow(max(dot(NORMAL, hv), 0.0), 22.0) * 0.11 * day * dull * LIGHT_COLOR;
+	SPECULAR_LIGHT += pow(max(dot(NORMAL, hv), 0.0), 22.0) * 0.11 * day * LIGHT_COLOR;
 	float s = smoothstep(0.978, 0.997, dot(facet.xyz, hv));
-	SPECULAR_LIGHT += s * facet.w * day * dull * LIGHT_COLOR * 4.5;
+	SPECULAR_LIGHT += s * facet.w * day * LIGHT_COLOR * 4.5;
 }

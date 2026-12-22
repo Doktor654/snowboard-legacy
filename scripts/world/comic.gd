@@ -10,11 +10,12 @@ var rider: RiderBody
 var vis: RiderVisual
 var atmo: Atmosphere
 var terrain: Terrain
+var scenery: Scenery
 var mat: ShaderMaterial
 
 
-func setup(r: RiderBody, v: RiderVisual, a: Atmosphere, t: Terrain) -> void:
-	rider = r; vis = v; atmo = a; terrain = t
+func setup(r: RiderBody, v: RiderVisual, a: Atmosphere, t: Terrain, sc: Scenery) -> void:
+	rider = r; vis = v; atmo = a; terrain = t; scenery = sc
 	process_mode = PROCESS_MODE_ALWAYS
 	mesh = QuadMesh.new()
 	mat = ShaderMaterial.new()
@@ -33,6 +34,7 @@ func enable(on: bool) -> void:
 	set_process(on)
 	atmo.sky.set_shader_parameter("toon", 1.0 if on else 0.0)
 	Scenery.set_toon(on)
+	scenery.ink.visible = on
 	terrain.set_snow("toon", 1.0 if on else 0.0)
 	atmo.env.ssao_enabled = not on # syns inte bredvid tuschen
 	if on: _process(0.0)

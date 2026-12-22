@@ -107,19 +107,36 @@ void fragment() {
 		}
 		line = me_n * max(smoothstep(0.022, 0.040, dn), me * smoothstep(0.55, 0.95, nn) * 0.75) * ink;
 	}
-	if (ink_world > 0.0 && me < 0.5 && snow < 0.5 && !sky) {
-		// linjen ligger innanför kanten på det som är närmast, så tunna vajrar och käppar blir inte tjockare
-		float z = near_plane / d0;
-		float fade = 1.0 - smoothstep(45.0, 200.0, z);
-		if (fade > 0.0) {
-			float dd = 0.0; float nn = 0.0; vec3 n0 = normalize(texture(nr_tex, base).xyz * 2.0 - 1.0);
-			float th = ink_width * 0.75 * clamp(16.0 / z, 0.45, 1.0) * k * vary;
-			for (int i = 0; i < 4; i++) {
-				vec2 e = (i < 2 ? vec2(0.8, 0.6) : vec2(-0.6, 0.8)) * (i % 2 == 0 ? 1.0 : -1.0) * px * th;
-				dd = max(dd, 1.0 - texture(depth_tex, base + e).r / d0);
-				if (z < 40.0) { nn = max(nn, 1.0 - dot(n0, normalize(texture(nr_tex, base + e).xyz * 2.0 - 1.0))); }
+	if (ink_world > 0.0 && me < 0.5) {
+		// Hus, skyltar, rails och hinder (märkta med ytråhet 0.80, granar 0.70) får en fet linje utanför sin kant: ligger en sådan sak
+		// framför den här punkten inom linjens bredd? Två ringar, den yttre bara för det som är nära.
+		float out_ = 0.0;
+		for (int i = 0; i < 8; i++) {
+			bool wide = i < 4;
+			float a = float(i) * 1.5708 + (wide ? 0.4 : 1.1); vec2 e = base + vec2(cos(a), sin(a)) * px * k * vary * (wide ? 4.4 : 2.4);
+			float de = texture(depth_tex, e).r;
+			if (de > d0 * 1.04) {
+				float mark = texture(nr_tex, e).a; float z = near_plane / de;
+				if (abs(mark - 0.80) < 0.012) { out_ = max(out_, wide ? 1.0 - smoothstep(16.0, 26.0, z) : 1.0 - smoothstep(80.0, 180.0, z)); }
+				else if (!wide && abs(mark - 0.70) < 0.012) { out_ = max(out_, 1.0 - smoothstep(35.0, 75.0, z)); } // granar
 			}
-			line = max(line, max(smoothstep(0.05, 0.12, dd), smoothstep(0.5, 0.9, nn) * 0.6 * (1.0 - smoothstep(12.0, 40.0, z))) * ink_world * fade);
+		}
+		line = max(line, out_ * ink_world);
+		if (snow < 0.5 && !sky) {
+			// allt annat, och veck och hörn: linjen ligger innanför kanten, så vajrar och käppar blir inte tjockare
+			float z = near_plane / d0; bool bold = abs(nr.a - 0.80) < 0.012;
+			float fade = 1.0 - smoothstep(45.0, 200.0, z);
+			if (fade > 0.0) {
+				float dd = 0.0; float nn = 0.0; vec3 n0 = normalize(texture(nr_tex, base).xyz * 2.0 - 1.0);
+				float th = ink_width * 0.75 * clamp(16.0 / z, 0.45, 1.0) * k * vary;
+				for (int i = 0; i < 4; i++) {
+					vec2 e = (i < 2 ? vec2(0.8, 0.6) : vec2(-0.6, 0.8)) * (i % 2 == 0 ? 1.0 : -1.0) * px * th;
+					dd = max(dd, 1.0 - texture(depth_tex, base + e).r / d0);
+					if (z < 90.0) { nn = max(nn, 1.0 - dot(n0, normalize(texture(nr_tex, base + e).xyz * 2.0 - 1.0))); }
+				}
+				float fold = smoothstep(0.35, 0.7, nn) * (bold ? 0.95 * (1.0 - smoothstep(45.0, 90.0, z)) : 0.6 * (1.0 - smoothstep(12.0, 40.0, z)));
+				line = max(line, max(smoothstep(0.05, 0.12, dd), fold) * ink_world * fade);
+			}
 		}
 	}
 	over(o, vec3(0.012, 0.010, 0.018), clamp(line, 0.0, 1.0));
