@@ -25,7 +25,7 @@ void fragment() {
 	if (face) {
 		float an = abs(UV.x - 0.5) * 6.2832;
 		if (veil > 0.5 && an < 1.5 && COLOR.g * 0.30 - 0.09 < mix(0.066, 0.040, smoothstep(0.0, 0.9, an))) { discard; }
-		if (COLOR.g * 0.30 - 0.09 < mix(-0.10, -0.050, smoothstep(1.0, 1.35, an)) + 0.028 * smoothstep(1.9, 2.5, an)) { discard; } // nacken innanför kragen
+		if (COLOR.g * 0.30 - 0.09 < mix(-0.10, -0.027, smoothstep(0.75, 1.15, an)) + 0.016 * smoothstep(1.9, 2.5, an)) { discard; } // nacken innanför kragen
 		vec3 a = texture(mask_a, UV).rgb, b = texture(mask_b, UV).rgb, m = texture(mask_c, UV).rgb;
 		float ear = COLOR.b;
 		c = mix(base, warm, clamp(a.r + ear * 0.55, 0.0, 1.0) * mix(0.62, 0.45, dark));

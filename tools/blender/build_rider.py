@@ -102,7 +102,7 @@ def kropp():
         for k in (k0 - [0, 0, .012], k1 - [0, .002, .008], k2 - [0, .002, .008]): kn = np.maximum(kn, np.exp(-(np.linalg.norm(h - k, axis=1) / .008) ** 2))
         nail = np.maximum(nail, smooth(.0072, .0058, np.linalg.norm((h - (k3 + bk_ * .0055 - body.FB[2] * .001)) / [1, 1.1, 1.1], axis=1)))
     arm = dict(v=v, q=q, mat='skin', n=n, cover=np.clip(body.u_arm_(v) / .6, 0, 1), wear=np.clip(.5 + .35 * kn + .28 * pal, 0, 1), rib=nail); tailor.ao([arm], [bodyp], n=12, dist=.05); emit(rig, 'arms', [arm, mirrored(arm)])
-    f = lambda p: np.maximum(body.torso(p), np.maximum(np.hypot(p[:, 0] - .01, p[:, 1]) - .150, 1.33 - p[:, 2])); v, q = sdf.mesh(f, (-.17, -.17, 1.32), (.19, .17, 1.52), .006); n = normals(v, q); k = (v[q][..., 2].mean(1) > 1.336) & (np.hypot(v[q][..., 0].mean(1) - .01, v[q][..., 1].mean(1)) < .147) & (v[q][..., 2].mean(1) < 1.505); bust = dict(v=v, q=q[k], mat='bust', n=n, wear=.5); tailor.ao([bust], [bodyp], n=12, dist=.05); emit(rig, 'bust', [bust])
+    f = lambda p: np.maximum(body.torso(p), np.maximum(np.hypot(p[:, 0] - .01, p[:, 1]) - .182, 1.31 - p[:, 2])); v, q = sdf.mesh(f, (-.20, -.20, 1.30), (.22, .20, 1.52), .006); n = normals(v, q); k = (v[q][..., 2].mean(1) > 1.316) & (np.hypot(v[q][..., 0].mean(1) - .01, v[q][..., 1].mean(1)) < .179) & (v[q][..., 2].mean(1) < 1.522); bust = dict(v=v, q=q[k], mat='bust', n=n, wear=.5); tailor.ao([bust], [bodyp], n=12, dist=.05); emit(rig, 'bust', [bust])
     P = {}
     for n_ in ('tee', 'hoodie', 'jacket', 'pants', 'sag'):
         L = tailor.pants('sag') if n_ == 'sag' else tailor.TOPS[n_]()
