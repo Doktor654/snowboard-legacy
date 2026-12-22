@@ -14,7 +14,7 @@ static func material(n: String) -> Material:
 	if _mats.has(n):
 		return _mats[n]
 	var s: Dictionary = { # textur, färg, råhet, metall, frost, variation
-		"needle": ["", "33452f", 1.0, 0.0, 0.0, 0.5], "snowcap": ["", "e2e7f2", 0.95, 0.0, 0.0, 0.06], "bark": ["bark", "ffffff", 1.0, 0.0, 0.2, 0.0],
+		"needle": ["", "33452f", 1.0, 0.0, 0.0, 0.5], "snowcap": ["", "d6dce8", 0.95, 0.0, 0.0, 0.06], "bark": ["bark", "ffffff", 1.0, 0.0, 0.2, 0.0],
 		"rust": ["rust", "ffffff", 0.7, 0.35, 0.05, 0.0], "steel": ["steel", "b9bcc4", 0.45, 0.6, 0.2, 0.0], "paint": ["paint", "6f8a86", 0.7, 0.1, 0.2, 0.0],
 		"plywood": ["plywood", "e6dccb", 0.95, 0.0, 0.12, 0.0], "hdpe": ["", "d9b23a", 0.35, 0.0, 0.0, 0.0], "rock": ["rock", "ffffff", 1.0, 0.0, 0.8, 0.2],
 		"container": ["paint", "a8442c", 0.7, 0.1, 0.1, 0.0], "container_frame": ["paint", "8a3423", 0.7, 0.1, 0.1, 0.0], "speaker": ["", "1c1b1d", 0.9, 0.0, 0.3, 0.0],
@@ -25,11 +25,15 @@ static func material(n: String) -> Material:
 	m.shader = load("res://shaders/prop.gdshader")
 	if d[0] != "":
 		m.set_shader_parameter("tex", load(TEX + d[0] + ".png"))
+		if n != "banner":
+			m.set_shader_parameter("relief", 1.0)
 	m.set_shader_parameter("tint", Color(d[1]))
 	m.set_shader_parameter("rough", d[2]); m.set_shader_parameter("metal", d[3])
 	m.set_shader_parameter("frost", d[4]); m.set_shader_parameter("variation", d[5])
 	if n == "window":
 		m.set_shader_parameter("glow", 1.6)
+	if n in ["needle", "snowcap"]:
+		m.set_shader_parameter("strands", 1.0 if n == "needle" else 0.16)
 	if n in ["needle", "snowcap", "bark"]:
 		m.set_shader_parameter("sway", 1.0)
 	_mats[n] = m

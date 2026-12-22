@@ -2,19 +2,28 @@ class_name Atmosphere
 extends Node3D
 ## Sol, himmel, dimma och bildfilter
 
+const SUN := Vector3(-21, 128, 0) ## Solens vinkel i grader
 var post: ColorRect
+
+
+## Riktningen mot solen, för snöns egna skuggor
+static func sun_dir() -> Vector3:
+	return Basis.from_euler(SUN * PI / 180.0).z
 
 
 func _ready() -> void:
 	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-21, 128, 0)
+	sun.rotation_degrees = SUN
 	sun.light_color = Color("ffd9a0")
-	sun.light_energy = 2.0
-	sun.light_angular_distance = 0.6
+	sun.light_energy = 1.9
+	sun.light_angular_distance = 0.0 # halvskuggor blir korniga och hoppar mellan skuggkartorna
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 150.0
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
-	sun.shadow_blur = 1.2
+	sun.directional_shadow_split_1 = 0.055
+	sun.directional_shadow_split_2 = 0.16
+	sun.directional_shadow_split_3 = 0.42
+	sun.shadow_blur = 2.2
 	add_child(sun)
 	var e := Environment.new()
 	var sky := Sky.new()
@@ -29,7 +38,7 @@ func _ready() -> void:
 	e.ambient_light_energy = 0.78
 	e.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	e.tonemap_white = 1.9
+	e.tonemap_white = 2.3
 	e.fog_enabled = true
 	e.fog_mode = Environment.FOG_MODE_DEPTH
 	e.fog_light_color = Color("e6c096")
@@ -61,8 +70,8 @@ func _ready() -> void:
 	post.material = pm
 	cl.add_child(post)
 	set_grain(Game.data.grain)
-	get_viewport().scaling_3d_scale = 0.78
-	get_viewport().msaa_3d = Viewport.MSAA_2X
+	get_viewport().scaling_3d_scale = 1.0
+	get_viewport().msaa_3d = Viewport.MSAA_4X
 
 
 func set_grain(v: float) -> void:

@@ -123,17 +123,7 @@ def b5b(im, d): d.rectangle([0, 1024, BW, BH], fill=(*rgb('2b2350'), 255)); vt(i
 for i, (a, fa, b, fb) in enumerate([('26262a', b0t, 'c4482a', b0b), ('1b1b1d', b1t, 'e8e0cc', b1b), ('e7e0cf', b2t, '2f6f73', b2b), ('7a3a1e', b3t, '221a16', b3b), ('18181c', b4t, 'e8466e', b4b), ('2b2350', b5t, 'd3a22c', b5b)]):
     board(a, fa, i, 'top'); board(b, fb, i, 'base')
 
-# ---------------- material 512, kaklade
-def m3(a, n): save(Image.fromarray(tile(a).clip(0, 255).astype(np.uint8)), n)
-W = 512; n1 = noise(W, W, 90); n2 = noise(W, W, 14); x = np.arange(W)[None].repeat(W, 0); y = x.T
-def mix(c1, c2, t): return np.array(rgb(c1)) * (1 - t[..., None]) + np.array(rgb(c2)) * t[..., None]
-grain = np.asarray(Image.fromarray((rng.random((W, 24)) * 255).astype(np.uint8)).resize((W, W), Image.BICUBIC), np.float32) / 255
-ply = mix('b08a58', 'd2ae78', .55 * grain + .45 * n1); ply[(y % 256) < 3] *= .45; ply[(x % 512) < 3] *= .45; ply *= (.82 + .3 * n1)[..., None]; m3(ply, 'plywood.png')
-rust = mix('5b2c18', 'b4622c', np.clip(n1 * 1.5 - .25, 0, 1)); st = np.clip((n2 - .55) * 5, 0, 1); rust = rust * (1 - st[..., None] * .5) + np.array(rgb('6d6f74')) * st[..., None] * .5; m3(rust, 'rust.png')
-steel = mix('7c8188', 'b4b8bd', .5 * n1 + .5 * np.roll(grain.T, 9)); m3(steel, 'steel.png')
-bark = mix('2e241d', '5a4636', .6 * grain + .4 * n2); m3(bark, 'bark.png')
-con = mix('bdbdbd', 'e6e6e6', n1); rs = np.clip((n1 * .6 + n2 * .5 + np.clip((y / W - .75) * 1.2, 0, .4) - .66) * 7, 0, 1)[..., None]; con = con * (1 - rs) + rust * rs; m3(con, 'paint.png')
-rock = mix('4a4a50', '85828a', .5 * n1 + .5 * n2); m3(rock, 'rock.png')
+# material (plywood, rust ...) och snö ritas av make_world.py, som ska köras först
 
 # ---------------- graffiti och klistermärken
 def tag(s, cols, n, fn='fat', w=1024, h=512, rot=4):
@@ -155,7 +145,7 @@ for i, a in enumerate([('SLASK', 'c4482a', 'f3ecd9', 'r'), ('HAGEL', '1b1b1d', '
 
 # ---------------- skyltar
 def plank(w, h):
-    p = Image.open(os.path.join(OUT, 'plywood.png')).convert('RGBA'); im = Image.new('RGBA', (w, h))
+    p = Image.open(os.path.join(OUT, 'plywood.png')).convert('RGBA').resize((512, 512), Image.LANCZOS); im = Image.new('RGBA', (w, h))
     for yy in range(0, h, 512):
         for xx in range(0, w, 512): im.paste(p, (xx, yy))
     return im

@@ -8,6 +8,19 @@ var fails: Array[String] = []
 var passed := 0
 var part := "" ## Delsvit, tom = allt
 var log_lines: Array[String] = []
+var pad := 0 ## Handkontrollen som testet låtsas vara
+
+
+## Flyttar spelets handkontroll till ett eget nummer, så att en riktig kontroll inte stör fönsterkörningar
+func own_pad() -> void:
+	pad = 7
+	for a in InputMap.get_actions():
+		for e in InputMap.action_get_events(a):
+			if e is InputEventJoypadButton or e is InputEventJoypadMotion:
+				var n := e.duplicate() as InputEvent
+				n.device = pad
+				InputMap.action_erase_event(a, e)
+				InputMap.action_add_event(a, n)
 
 
 func check(ok: bool, what: String) -> void:
@@ -20,7 +33,7 @@ func check(ok: bool, what: String) -> void:
 
 func axis(a: JoyAxis, v: float) -> void:
 	var e := InputEventJoypadMotion.new()
-	e.device = 0; e.axis = a; e.axis_value = v
+	e.device = pad; e.axis = a; e.axis_value = v
 	Input.parse_input_event(e)
 
 
@@ -34,7 +47,7 @@ func right(x: float, y := 0.0) -> void:
 
 func button(b: JoyButton, down: bool) -> void:
 	var e := InputEventJoypadButton.new()
-	e.device = 0; e.button_index = b; e.pressed = down
+	e.device = pad; e.button_index = b; e.pressed = down
 	Input.parse_input_event(e)
 
 

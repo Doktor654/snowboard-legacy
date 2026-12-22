@@ -99,27 +99,14 @@ func _build_test_slope() -> void:
 func _ground_and_light() -> void:
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/snow.gdshader")
-	m.set_shader_parameter("noise_tex", _rgb_noise())
+	for n: String in ["fine", "wind", "broken"]:
+		m.set_shader_parameter(n + "_tex", load("res://assets/textures/snow_%s.png" % n))
+	m.set_shader_parameter("sun_dir", Atmosphere.sun_dir())
 	terrain = Terrain.new()
 	add_child(terrain)
 	terrain.build(field, m)
 	atmo = Atmosphere.new()
 	add_child(atmo)
-
-
-## Tre oberoende sömlösa brus i r, g och b
-func _rgb_noise() -> ImageTexture:
-	var ch: Array[Image] = []
-	for i in 3:
-		var fn := FastNoiseLite.new()
-		fn.seed = i * 7 + 1; fn.frequency = 0.02; fn.fractal_octaves = 5
-		ch.append(fn.get_seamless_image(256, 256))
-	var img := Image.create_empty(256, 256, true, Image.FORMAT_RGB8)
-	for y in 256:
-		for x in 256:
-			img.set_pixel(x, y, Color(ch[0].get_pixel(x, y).r, ch[1].get_pixel(x, y).r, ch[2].get_pixel(x, y).r))
-	img.generate_mipmaps()
-	return ImageTexture.create_from_image(img)
 
 
 func _box(p: Vector3) -> void:
