@@ -4,6 +4,7 @@ extends Node3D
 ## Sprutets rörelse räknas i spray_move.gdshader och ritas av spray.gdshader.
 
 const JOINT := 0.05 ## Meter mellan spårets tvärsnitt
+const SNOW := Color(0.95, 0.965, 1.0) ## Sprutets egen färg, samma som i spray.gdshader
 const HALF := 0.62 ## Halva effektiva kanten
 ## Lagren i det löpande sprutet och i landningen: antal, livstid och shadervärden
 const LAYERS := {
@@ -14,6 +15,8 @@ const LAYERS := {
 	"haze": {"n": 420, "burst_n": 180, "life": 1.5, "move": {"size": Vector2(0.10, 0.24), "grow": 3.0, "density": 0.27, "fade": 0.05, "drag": 3.4, "gravity": 0.5, "scatter": 0.42, "swirl": 0.32, "lift": 0.35},
 		"draw": {"soft": 0.35, "near_fade": Vector2(1.0, 3.2), "erode": 0.85, "fill": 0.72, "glow": 1.2}},
 }
+
+signal tracked(a: Dictionary, b: Dictionary) ## Ny bit spår mellan två tvärsnitt
 
 var rider: RiderBody
 var terrain: Terrain
@@ -29,6 +32,7 @@ var _run := 0.0 ## Meter sedan spåret började
 var _dent := 0.0 ## Djupare spår precis efter en landning
 var _last := Vector3.INF
 var _amt := 0.0
+var _tint := 0.0
 static var _soft: Texture2D
 
 
@@ -191,6 +195,7 @@ func _track(p: Vector3, half: float, depth: float, edge: float, churn: float) ->
 	var b := {"pos": p, "side": side, "half": lerpf(_joint.half, half, 0.5), "depth": depth * smoothstep(0.0, 0.35, _run),
 		"edge": lerpf(_joint.edge, edge, 0.4), "churn": lerpf(_joint.churn, churn, 0.5), "along": _joint.along + l}
 	terrain.paint(_joint, b)
+	tracked.emit(_joint, b)
 	if b.along > 24.0: # håll talet litet så att bruset i spåret blir jämnt
 		b.along = 0.0
 	_joint = b
@@ -272,6 +277,16 @@ func _process(dt: float) -> void:
 		m.direction = (-v.normalized() + Vector3.UP * 0.5).normalized()
 		m.initial_velocity_min = 1.0; m.initial_velocity_max = 4.0
 		m.emission_box_extents = Vector3(0.17, 0.03, 0.17)
+
+
+## Färgat snösprut, k = 0 är vanlig snö
+func tint(c: Color, k: float) -> void:
+	if is_equal_approx(k, _tint):
+		return
+	_tint = k
+	for n: String in LAYERS:
+		for q: GPUParticles3D in [_jet[n], _bursts[0][n], _bursts[1][n]]:
+			((q.draw_pass_1 as QuadMesh).material as ShaderMaterial).set_shader_parameter("color", SNOW.lerp(c, k * (0.45 if n == "haze" else 0.75)))
 
 
 func _rate(p: GPUParticles3D, a: float) -> void:

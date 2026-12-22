@@ -14,6 +14,7 @@ var atmo: Atmosphere
 var menu: Menu
 var hud: Hud
 var session: Session
+var graffiti: Graffiti
 
 
 func _ready() -> void:
@@ -36,6 +37,10 @@ func _ready() -> void:
 	var fx := SnowFx.new()
 	add_child(fx)
 	fx.setup(rider, terrain, vis)
+	if session:
+		graffiti = Graffiti.new()
+		add_child(graffiti)
+		graffiti.setup(rider, terrain, session.tracker, fx)
 	cam = FollowCamera.new()
 	add_child(cam)
 	cam.setup(rider, Game.tuning)
@@ -51,6 +56,7 @@ func _ready() -> void:
 		add_child(menu)
 		menu.hud = hud
 		menu.setup(session, sound, atmo)
+		menu.graffiti = graffiti
 		menu.look_changed.connect(func() -> void: vis.apply_look(Game.data.look))
 		var flag := MarkerFlag.new()
 		add_child(flag)

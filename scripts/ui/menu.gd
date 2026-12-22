@@ -7,6 +7,7 @@ signal look_changed
 var session: Session
 var sound: Sound
 var atmo: Atmosphere
+var graffiti: Graffiti
 var hud: Hud
 var _fresh: Array[Dictionary] = [] ## klarade utmaningar under åket
 var _root: Control
@@ -371,6 +372,7 @@ func _settings() -> void:
 	_list.add_child(_opt("Rumble", func() -> String: return "On" if Game.data.rumble else "Off", func(_d: int) -> void: Game.data.rumble = not Game.data.rumble; Game.rumble(0.5, 0.5, 0.2)))
 	_list.add_child(_opt("Look", func() -> String: return Atmosphere.look_name(Game.data.picture), func(d: int) -> void: Game.data.picture = Atmosphere.step_look(Game.data.picture, d); atmo.set_look(Game.data.picture)))
 	_list.add_child(_opt("Grain", func() -> String: return "%d" % roundi(Game.data.grain * 10), func(d: int) -> void: Game.data.grain = clampf(Game.data.grain + d * 0.1, 0, 1.5); atmo.set_grain(Game.data.grain)))
+	_list.add_child(_opt("Graffiti trails", func() -> String: return "On" if Game.data.graffiti else "Off", func(_d: int) -> void: Game.data.graffiti = not Game.data.graffiti; graffiti.enable(Game.data.graffiti)))
 	_list.add_child(_opt("Fullscreen", func() -> String: return "On" if Game.data.fullscreen else "Off", func(_d: int) -> void: Game.data.fullscreen = not Game.data.fullscreen; Game.apply_window()))
 	_list.add_child(_btn("Next song", func() -> void: sound.music.next(); _songs()))
 	_list.add_child(_btn("Songs and credits", _songs))
