@@ -20,6 +20,18 @@ var _shade: ColorRect
 var _sub := ""
 var _tab := 0
 var _refresh: Callable
+var nav := MenuNav.new()
+var _boards: Control
+var _name: Sticker ## namnet på det valda, över förhandsvisningen
+var _cam: Camera3D
+var _seen := FULL ## kamerans läge just nu
+var _frame := FULL ## vad kameran i garderoben siktar på: höjd, avstånd
+var _last := {} ## senaste resultatet, visas igen när man backar ur en undersida
+
+const FULL := Vector2(0.88, 3.75)
+const HEAD := Vector2(1.44, 1.35)
+const CLOSE := {"face": HEAD, "skin": HEAD, "hair": HEAD, "haircol": HEAD, "beard": HEAD, "hat": HEAD, "hatcol": HEAD,
+	"goggles": HEAD, "lens": HEAD, "buff": HEAD, "buffcol": HEAD}
 
 
 func setup(s: Session, snd: Sound, a: Atmosphere) -> void:
@@ -45,7 +57,40 @@ func setup(s: Session, snd: Sound, a: Atmosphere) -> void:
 	_root.add_child(_page)
 	s.finished.connect(_show_result)
 	s.challenges.completed.connect(func(c: Dictionary) -> void: _fresh.append(c))
-	s.respawned.connect(func() -> void: _fresh.clear())
+	s.respawned.connect(func() -> void: _fresh.clear(); _last = {})
+	nav.stepped.connect(_step)
+	Input.joy_connection_changed.connect(func(device: int, on: bool) -> void:
+		if not on: nav.forget(device))
+
+
+## Styrkors och spak går genom MenuNav och når aldrig knapparna direkt. Tangentbord och mus går som vanligt.
+func _input(e: InputEvent) -> void:
+	var mine := nav.feed(e)
+	if not _open:
+		return
+	if e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_A and get_viewport().gui_get_focus_owner() is Chooser:
+		mine = true # det som visas är redan på: A slår fast det i stället för att bläddra vidare
+		sound.play("slap", 0.6)
+		_name.slap(-3)
+	if mine:
+		get_viewport().set_input_as_handled()
+
+
+func _step(d: Vector2i, repeated: bool) -> void:
+	var f := get_viewport().gui_get_focus_owner()
+	if f == null or not _root.is_ancestor_of(f):
+		return
+	if d.y:
+		var n := f.find_valid_focus_neighbor(SIDE_TOP if d.y < 0 else SIDE_BOTTOM)
+		if n: n.grab_focus()
+	elif f.has_meta("step") and not (repeated and f.has_meta("toggle")): # av/på ska inte fladdra
+		(f.get_meta("step") as Callable).call(d.x)
+
+
+## Musen väljer när den faktiskt rör sig, inte när en rad råkar hamna under en stilla pekare
+func hover(e: InputEvent, c: Control) -> void:
+	if e is InputEventMouseMotion and e.relative != Vector2.ZERO and not c.has_focus():
+		c.grab_focus()
 
 
 func _unhandled_input(e: InputEvent) -> void:
@@ -57,11 +102,16 @@ func _unhandled_input(e: InputEvent) -> void:
 			close()
 		else:
 			open_pause()
-	elif _open and e.is_action_pressed("ui_cancel") and not session.done:
+	elif _open and e.is_action_pressed("ui_cancel") and (_sub != "" or not session.done):
 		if _sub != "":
-			open_pause()
+			_back()
 		else:
 			close()
+
+
+## Ur garderob eller inställningar, till raden man kom från
+func _back() -> void:
+	open_pause((3 if _sub == "locker" else 4) - (1 if session.done else 0))
 
 
 func _btn(t: String, cb: Callable, size := 46) -> Button:
@@ -77,7 +127,7 @@ func _btn(t: String, cb: Callable, size := 46) -> Button:
 		b.add_theme_color_override(c, Style.PAPER)
 	b.pressed.connect(func() -> void: sound.play("slap", 0.6); cb.call())
 	b.focus_entered.connect(func() -> void: sound.play("tick", 0.5))
-	b.mouse_entered.connect(b.grab_focus)
+	b.gui_input.connect(hover.bind(b))
 	return b
 
 
@@ -89,6 +139,8 @@ func _clear(n: Node) -> void:
 
 func _show() -> void:
 	_open = true
+	nav.active = true
+	nav.rearm()
 	_root.visible = true
 	if hud: hud.visible = false
 	get_tree().paused = true
@@ -98,6 +150,7 @@ func _show() -> void:
 
 func close() -> void:
 	_open = false; _sub = ""
+	nav.active = false
 	_root.visible = false
 	if hud: hud.visible = true
 	get_tree().paused = false
@@ -119,10 +172,13 @@ func open_pause(focus := 0) -> void:
 		var b := _btn(items[i][0], items[i][1])
 		_list.add_child(b)
 		if i == focus:
-			b.grab_focus.call_deferred()
-	if session.done:
-		return
-	_overview()
+			b.grab_focus()
+	if not session.done:
+		_overview()
+	elif _last:
+		_result_page(_last)
+	else: # nyss i mål, lappen kommer strax
+		_page.visible = false
 
 
 func _quit() -> void:
@@ -171,6 +227,7 @@ func _overview() -> void:
 
 func _locker() -> void:
 	_sub = "locker"
+	nav.rearm()
 	_clear(_list)
 	var v := _page_new("Locker")
 	var h := HBoxContainer.new()
@@ -178,25 +235,31 @@ func _locker() -> void:
 	v.add_child(h)
 	var svc := SubViewportContainer.new()
 	svc.stretch = true
-	svc.custom_minimum_size = Vector2(640, 660)
+	svc.custom_minimum_size = Vector2(640, 720)
+	svc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(svc)
 	_preview = SubViewport.new()
 	_preview.own_world_3d = true
 	_preview.msaa_3d = Viewport.MSAA_4X
 	svc.add_child(_preview)
 	_stage(_preview)
+	_name = Sticker.new(Style.GOLD, 54, 22)
+	_name.position = Vector2(196, -98) # sitter över kanten bredvid rubriken, ur vägen för åkaren
+	_name.rotation_degrees = -3
+	svc.add_child(_name)
 	var boards := HBoxContainer.new()
 	boards.add_theme_constant_override("separation", 14)
 	h.add_child(boards)
+	_boards = boards
 	for side: String in ["top", "base"]:
 		var col := VBoxContainer.new()
 		var t := TextureRect.new()
 		t.name = side
 		t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		t.custom_minimum_size = Vector2(150, 600)
+		t.custom_minimum_size = Vector2(168, 672)
 		t.flip_h = side == "base"
 		var clip := PanelContainer.new() # rundad brädform
-		clip.add_theme_stylebox_override("panel", Style.box(Color.WHITE, Color.WHITE, 0, 74, 0))
+		clip.add_theme_stylebox_override("panel", Style.box(Color.WHITE, Color.WHITE, 0, 83, 0))
 		clip.clip_children = CanvasItem.CLIP_CHILDREN_ONLY
 		clip.add_child(t)
 		col.add_child(clip)
@@ -218,15 +281,34 @@ func _locker() -> void:
 ## En flik i taget: LB och RB byter
 func _locker_tab(i: int) -> void:
 	_tab = posmod(i, Looks.TABS.size())
+	nav.rearm()
 	_clear(_list)
-	var names: Array[String] = []
+	var bar := HBoxContainer.new()
+	bar.add_theme_constant_override("separation", 6)
+	_list.add_child(bar)
+	bar.add_child(Style.label("LB", 24, Style.GOLD))
 	for k in Looks.TABS.size():
-		names.append("[%s]" % Looks.TABS[k][0] if k == _tab else Looks.TABS[k][0])
-	_list.add_child(Style.label("LB   " + "   ".join(names) + "   RB", 26, Style.PAPER))
+		var p := PanelContainer.new()
+		p.add_theme_stylebox_override("panel", Style.sticker_box(Style.GOLD, 10, 12) if k == _tab else Style.box(Color.TRANSPARENT, Color.TRANSPARENT, 0, 10, 12))
+		p.add_child(Style.label(Looks.TABS[k][0], 28, Style.INK if k == _tab else Style.PAPER))
+		bar.add_child(p)
+	bar.add_child(Style.label("RB", 24, Style.GOLD))
+	for l: Node in [bar.get_child(0), bar.get_child(-1)]:
+		(l as Control).size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_boards.visible = "board" in Looks.TABS[_tab][1]
 	for c: String in Looks.TABS[_tab][1]:
-		_list.add_child(Chooser.new(self, c, _refresh))
-	_list.add_child(_btn("Done", open_pause.bind(3)))
-	(_list.get_child(1) as Control).grab_focus.call_deferred()
+		var ch := Chooser.new(self, c, _refresh)
+		ch.shown.connect(_show_item)
+		_list.add_child(ch)
+	_list.add_child(_btn("Done", _back))
+	(_list.get_child(1) as Control).grab_focus()
+
+
+## Namn och närbild för raden som är vald
+func _show_item(ch: Chooser) -> void:
+	_name.put(ch.item_name(), Looks.TITLES[ch.cat])
+	_name.pivot_offset = Vector2.ZERO # vänsterkanten ligger still när namnet byter längd
+	_frame = CLOSE.get(ch.cat, FULL)
 
 
 func _stage(vp: SubViewport) -> void:
@@ -252,20 +334,31 @@ func _stage(vp: SubViewport) -> void:
 	var cam := Camera3D.new()
 	cam.fov = 32
 	vp.add_child(cam)
-	cam.look_at_from_position(Vector3(3.3, 1.35, -1.6), Vector3(0, 0.88, 0))
 	cam.make_current()
+	_cam = cam
+	_frame = FULL
+	_aim(_frame)
+
+
+func _aim(f: Vector2) -> void:
+	_seen = f
+	var to := Vector3(0, f.x, 0)
+	_cam.look_at_from_position(to + Vector3(0.89, 0.127, -0.432).normalized() * f.y, to)
 
 
 func _process(dt: float) -> void:
+	nav.tick(dt)
 	if _sub == "locker" and is_instance_valid(_model):
 		var x := RiderInput.raw_right().x
 		_model.rotate_y((x * 2.6 if absf(x) > 0.2 else 0.25) * dt)
+		_aim(_seen.lerp(_frame, 1.0 - exp(-9.0 * dt)))
 
 
 # ------------------------------------------------------------------ inställningar
 
 func _settings() -> void:
 	_sub = "settings"
+	nav.rearm()
 	_clear(_list)
 	var v := _page_new("Settings")
 	v.add_child(Style.label("Your own songs go in this folder (mp3, ogg, wav):", 24, Style.INK, Style.pen()))
@@ -278,19 +371,23 @@ func _settings() -> void:
 	_list.add_child(_opt("Grain", func() -> String: return "%d" % roundi(Game.data.grain * 10), func(d: int) -> void: Game.data.grain = clampf(Game.data.grain + d * 0.1, 0, 1.5); atmo.set_grain(Game.data.grain)))
 	_list.add_child(_opt("Fullscreen", func() -> String: return "On" if Game.data.fullscreen else "Off", func(_d: int) -> void: Game.data.fullscreen = not Game.data.fullscreen; Game.apply_window()))
 	_list.add_child(_btn("Next song", sound.next_track))
-	_list.add_child(_btn("Done", open_pause.bind(4)))
-	(_list.get_child(0) as Control).grab_focus.call_deferred()
+	_list.add_child(_btn("Done", _back))
+	(_list.get_child(0) as Control).grab_focus()
 
 
 func _opt(t: String, get_: Callable, change: Callable) -> Button:
 	var b := _btn("", func() -> void: pass, 40)
 	var up := func() -> void: b.text = "%s   <  %s  >" % [t, get_.call()]
 	up.call()
+	var step := func(d: int) -> void: change.call(d); up.call(); sound.play("tick", 0.7)
+	b.set_meta("step", step)
+	if get_.call() in ["On", "Off", "Regular", "Goofy"]:
+		b.set_meta("toggle", true)
 	b.pressed.connect(func() -> void: change.call(1); up.call())
 	b.gui_input.connect(func(e: InputEvent) -> void:
 		for a: Array in [["ui_left", -1], ["ui_right", 1]]:
 			if e.is_action_pressed(a[0]):
-				change.call(a[1]); up.call(); sound.play("tick", 0.7)
+				step.call(a[1])
 				b.accept_event())
 	return b
 
@@ -301,7 +398,14 @@ func _show_result(r: Dictionary) -> void:
 	await get_tree().create_timer(1.6).timeout
 	if not session.done:
 		return
+	_last = r
 	open_pause()
+	if r.record:
+		_result.slap.call_deferred(-4)
+		sound.play("slap")
+
+
+func _result_page(r: Dictionary) -> void:
 	var v := _page_new("Bottom of the hill")
 	var rows: Array = [["Score", Hud.num(r.score)], ["Time", "%d:%04.1f" % [int(r.time) / 60, fmod(r.time, 60.0)]], ["Bails", str(r.bails)],
 		["Best combo", Hud.num(r.best_combo)], ["Best trick", "%s  +%s" % [r.best_trick.name, Hud.num(r.best_trick.points)] if r.best_trick else "None, just cruising"]]
@@ -320,5 +424,3 @@ func _show_result(r: Dictionary) -> void:
 		_page.get_child(0).add_child(_result)
 		_result.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		_result.put("New best")
-		_result.slap.call_deferred(-4)
-		sound.play("slap")
