@@ -146,6 +146,21 @@ def pants():
     return v, q, dict(pin=pin, off=0, boots=True, grow=.046, bend=30, relax=3, stiff=20, mass=.40, frames=30)
 
 
+def sag_form(p):
+    fr = np.array([1., 0, 0]); a = lambda t: lerp(H, K, t); b = lambda t: lerp(K, N, t); q = left(p); d = tube_z(q, [(.640, .110, .150, .004), (.70, .146, .205, -.002), (.78, .152, .216, -.008), (.90, .148, .206, -.010)])
+    return sdf.smin(d, sdf.chain(q, [a(.30), a(.55), a(.85), K + fr * .008, b(.35), b(.72), b(1.0), b(1.0) + np.array([.004, .006, -.10])], [.128, .130, .128, .126, .124, .126, .128, .130], .02), .05)
+
+
+SAG_W = lambda p: .826 + .20 * p[:, 0]  # linningen: lägre bak
+
+
+@garment
+def sag():
+    """Byxor med häng: låg midja, lågt gren och tyg som samlas över kängorna."""
+    v, q = build(sag_form, (-.28, -.52, .02), (.32, .52, .95), .0104, [lambda p: SAG_W(p) - p[:, 2], lambda p: p[:, 2] - .040]); pin = smooth(-.045, -.020, v[:, 2] - SAG_W(v))
+    return v, q, dict(pin=pin, off=0, boots=True, grow=.060, bend=34, relax=3, stiff=20, mass=.42, frames=34)
+
+
 def run(n):
     t = time.time(); v, q, s = G[n](); print(n, 'form', len(v), round(time.time() - t, 1), flush=True); uv = s.pop('uv', np.zeros((len(v), 2))); coll = s.pop('coll', None) or collider(s.pop('off'), boots=s.pop('boots', False)); pin = s.pop('pin')
     r = simulate(v, q, pin, coll, **s); np.savez(os.path.join(CACHE, n + '.npz'), v0=v, v=r.astype(np.float32), q=q, pin=pin, uv=uv); print(n, 'klar', round(time.time() - t, 1), 'flytt', np.abs(r - v).max().round(3), flush=True)
