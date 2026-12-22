@@ -109,6 +109,10 @@ def kropp():
         for p in L:
             if p['mat'] == 'same': p['mat'] = {'jacket': 'jacket', 'pants': 'pants'}.get(n_, 'under')
         P[n_] = L
+    from board import HB; from skel import STANCE, FOOT_YAW; hx, hz, _ = np.array(HB).T
+    for p in P['pants']:  # byxbenen ligger framför bindningarnas ryggstöd
+        l = p['v'] * [1, 1, 1]; sg = np.where(l[:, 1] > 0, 1., -1.); a, b = np.cos(FOOT_YAW), np.sin(FOOT_YAW); x, y = l[:, 0], l[:, 1] * sg - STANCE; f, s = a * x + b * y, -b * x + a * y
+        d = np.maximum(np.interp(l[:, 2], hz, hx) + .021 - f, 0) * smooth(.105, .075, np.abs(s)) * smooth(.34, .27, l[:, 2]); p['v'] = np.stack([x + a * d, (l[:, 1] * sg + b * d) * sg, l[:, 2]], 1)
     for n_ in P:
         tailor.ao(P[n_], [bodyp] + ([{**P['pants'][0], 'q': P['pants'][0]['q'][::1]}] if n_ != 'pants' else [P['jacket'][0]]), n=14)
         if n_ in ('tee', 'hoodie'):  # döljs under jackan: allt utom luva och halslinning

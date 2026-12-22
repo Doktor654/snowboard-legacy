@@ -3,6 +3,7 @@ import math
 from lib import *
 from skel import STANCE, FOOT_YAW, U
 V = Vector
+HB = [(-.136, .03, .064), (-.152, .12, .070), (-.172, .21, .064), (-.184, .265, .042)]  # ryggstödet: bakåt, höjd, halv bredd
 
 
 def make():
@@ -33,7 +34,7 @@ def make():
         box(bm, q(0, 0, .022), (.25, .115, .022), r, .006)
         for y in (-.066, .066): box(bm, q(-.02, y, .045), (.20, .010, .055), r, .004)
         rh = r @ Matrix.Rotation(math.radians(-9), 4, 'Y')
-        loft(bm, [(q(x, 0, z), (r @ V((1, 0, 0))), (r @ V((0, 1, 0))), .010, w) for x, z, w in [(-.128, .03, .062), (-.136, .12, .068), (-.150, .21, .062), (-.158, .265, .040)]], 12, 3)
+        loft(bm, [(q(x, 0, z), (r @ V((1, 0, 0))), (r @ V((0, 1, 0))), .010, w) for x, z, w in HB], 12, 3)
         for x, z, h in ((.02, .135, .030), (.105, .092, .024)):
             pts = [q(x - .01, -.072, .05), q(x, -.068, z - .02), q(x + .012, -.035, z + .008), q(x + .015, 0, z + .014), q(x + .012, .035, z + .008), q(x, .068, z - .02), q(x - .01, .072, .05)]
             loft(bm, [(p, (r @ V((1, 0, 0))), V((0, 0, 1)) if 0 < i < 6 else V((0, 0, 1)), h * .55, .006) for i, p in enumerate(pts)], 8, 4)
