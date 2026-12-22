@@ -20,26 +20,26 @@ def walk(B, p, flow, length, height, K=13, gravity=None):
 
 def locks(P, U, wid, thick, tone, col, taper, sides=10, ridge=.16, N=None, tip=None):
     """Lockar med linsformat tvärsnitt och fåror. Färgen mörknar vid rot och undersida."""
-    G = U if N is None else N; N, K = P.shape[:2]; M = sides + 1; col = np.asarray(col, float)[None, None] if tip is None else np.asarray(col)[None, None] + (np.asarray(tip) - col)[None, None] * face.smooth(.35, .80, np.linspace(0, 1, K))[None, :, None]; t = un(np.gradient(P, axis=1)); s = un(np.cross(t, U)); u = un(np.cross(s, t)); a = np.arange(M) / sides * 2 * np.pi; k = np.linspace(0, 1, K); pr = np.interp(k, *taper)[None, :, None, None]
+    P, U = thin(P), thin(U); N = None if N is None else thin(N); sides = max(5, round(sides * .65)) if LITE else sides; G = U if N is None else N; N, K = P.shape[:2]; M = sides + 1; col = np.asarray(col, float)[None, None] if tip is None else np.asarray(col)[None, None] + (np.asarray(tip) - col)[None, None] * face.smooth(.35, .80, np.linspace(0, 1, K))[None, :, None]; t = un(np.gradient(P, axis=1)); s = un(np.cross(t, U)); u = un(np.cross(s, t)); a = np.arange(M) / sides * 2 * np.pi; k = np.linspace(0, 1, K); pr = np.interp(k, *taper)[None, :, None, None]
     ca = np.cos(a); sa = np.sin(a); rg = 1 + ridge * np.cos(3 * a + .6) * (sa > -.2)
     v = P[:, :, None] + s[:, :, None] * (ca * rg)[None, None, :, None] * wid[:, None, None, None] * pr + u[:, :, None] * (np.sign(sa) * np.abs(sa) ** .85 * rg)[None, None, :, None] * thick[:, None, None, None] * pr ** .6
     i, j = np.meshgrid(np.arange(K - 1), np.arange(sides), indexing='ij'); q = np.stack([i * M + j, (i + 1) * M + j, (i + 1) * M + j + 1, i * M + j + 1], -1).reshape(-1, 4)
     n = un(s[:, :, None] * (ca / wid[:, None, None] * thick[:, None, None])[..., None] * 1.5 + u[:, :, None] * sa[None, None, :, None] * .8 + .75 * G[:, :, None])
     uv = np.stack([np.broadcast_to((np.arange(N) * .37 % 1)[:, None, None] + a[None, None] / (2 * np.pi) * .5, (N, K, M)), np.broadcast_to(1 - k[None, :, None], (N, K, M))], -1)
     sh = (.50 + .60 * face.smooth(0, .75, k))[None, :, None] * (.60 + .40 * face.smooth(-.6, .7, sa))[None, None] * (1 + tone)[:, None, None]
-    return dict(v=v.reshape(-1, 3), q=(q[None] + (np.arange(N) * K * M)[:, None, None]).reshape(-1, 4), uv=uv.reshape(-1, 2), col=np.clip(col[:, :, None] * np.broadcast_to(sh, (N, K, M))[..., None], 0, 1).reshape(-1, 3), n=n.reshape(-1, 3))
+    return dict(v=v.reshape(-1, 3), q=(q[None] + (np.arange(N) * K * M)[:, None, None]).reshape(-1, 4), uv=uv.reshape(-1, 2), col=np.clip(col[:, :, None] * np.broadcast_to(sh, (N, K, M))[..., None], 0, 1).reshape(-1, 3), n=n.reshape(-1, 3), tipk=np.broadcast_to((0 * k if tip is None else face.smooth(.35, .80, k))[None, :, None], (N, K, M)).reshape(-1))
 
 
 def wisps(P, U, wid, thick, tone, col, taper, rng, per=2, ext=.12, w=.75, strip=(0, 6), N=None, tip=None, splay=.0035):
     """Tunna slingor med genomskinliga hårstrån ovanpå lockarna: mjuka toppar och finare yta."""
-    P = np.repeat(P, per, 0); G = np.repeat(U if N is None else N, per, 0); U = np.repeat(U, per, 0); wid = np.repeat(wid, per); thick = np.repeat(thick, per); tone = np.repeat(tone, per); n, K = P.shape[:2]; k = np.linspace(0, 1, K); pr = np.interp(k, *taper)[None, :, None]
+    P, U = thin(P), thin(U); N = None if N is None else thin(N); P = np.repeat(P, per, 0); G = np.repeat(U if N is None else N, per, 0); U = np.repeat(U, per, 0); wid = np.repeat(wid, per); thick = np.repeat(thick, per); tone = np.repeat(tone, per); n, K = P.shape[:2]; k = np.linspace(0, 1, K); pr = np.interp(k, *taper)[None, :, None]
     t = un(np.gradient(P, axis=1)); s = un(np.cross(t, U)); u = un(np.cross(s, t)); o = rng.uniform(-.75, .75, n)[:, None, None]; c = P + s * o * wid[:, None, None] * pr + u * (thick[:, None, None] * pr ** .6 * np.sqrt(1 - o ** 2) * 1.04 + .0005) + s * o * splay * k[None, :, None] ** 2
     c = np.concatenate([c, c[:, -1:] + t[:, -1:] * (ext * np.linalg.norm(np.diff(P, axis=1), axis=2).sum(1))[:, None, None]], 1); e = lambda x: np.concatenate([x, x[:, -1:]], 1); s, u, G = e(s), e(u), e(G); K += 1; k = np.linspace(0, 1, K); a = np.array([-1., 0, 1.]); ww = wid[:, None, None, None] * w * rng.uniform(.7, 1.2, n)[:, None, None, None] * np.interp(k, [0, .15, .7, 1], [.5, 1, 1, .7])[None, :, None, None]
     v = c[:, :, None] + s[:, :, None] * a[None, None, :, None] * ww - u[:, :, None] * (np.abs(a)[None, None, :, None] * ww * .38)
     i, j = np.meshgrid(np.arange(K - 1), np.arange(2), indexing='ij'); q = np.stack([i * 3 + j, i * 3 + j + 1, (i + 1) * 3 + j + 1, (i + 1) * 3 + j], -1).reshape(-1, 4); st = rng.integers(strip[0], strip[1], n)
     uv = np.stack([np.broadcast_to((st[:, None, None] + .5 + a[None, None] * .47) / 8, (n, K, 3)), np.broadcast_to(k[None, :, None], (n, K, 3))], -1); cc = np.asarray(col, float)[None] if tip is None else np.asarray(col)[None] + (np.asarray(tip) - col)[None] * face.smooth(.3, .75, k)[:, None]
     sh = (.58 + .62 * face.smooth(0, .8, k))[None, :] * (1 + tone * 1.3 + rng.uniform(-.13, .13, n))[:, None]; cl = np.broadcast_to((cc[None] * sh[..., None])[:, :, None], v.shape); nn = un(G[:, :, None] + s[:, :, None] * a[None, None, :, None] * .35)
-    return dict(v=v.reshape(-1, 3), q=(q[None] + (np.arange(n) * K * 3)[:, None, None]).reshape(-1, 4), uv=uv.reshape(-1, 2), col=np.clip(cl, 0, 1).reshape(-1, 3), n=np.broadcast_to(nn, v.shape).reshape(-1, 3), alpha=True)
+    return dict(v=v.reshape(-1, 3), q=(q[None] + (np.arange(n) * K * 3)[:, None, None]).reshape(-1, 4), uv=uv.reshape(-1, 2), col=np.clip(cl, 0, 1).reshape(-1, 3), n=np.broadcast_to(nn, v.shape).reshape(-1, 3), alpha=True, tipk=np.broadcast_to((0 * k if tip is None else face.smooth(.3, .75, k))[None, :, None], (n, K, 3)).reshape(-1))
 
 
 def both(P, U, wid, thick, tone, col, taper, rng, sides=10, per=2, **k):
@@ -98,6 +98,14 @@ def scatter(B, n, seed, test, gap):
 
 FLAT = lambda v: np.zeros((len(v), 2)) + .3
 UV = lambda v: np.stack([np.arctan2(v[:, 1], v[:, 0] - -.012) / (2 * np.pi) * 4, v[:, 2] * 6], 1)
+LITE = False
+
+
+def thin(P):
+    """Glesar ut lockens punkter för spelet."""
+    K = P.shape[1]; return P if not LITE or K < 11 else P[:, np.unique(np.round(np.linspace(0, K - 1, K if K >= 24 else (K + 2) // 2 + 1)).astype(int))]
+
+
 STYLES = ['buzz', 'crop', 'spikes', 'slick', 'mohawk', 'mullet', 'shag', 'curls', 'afro', 'bob', 'long', 'bun', 'braids', 'dreads']
 TIP = ([0, .2, .45, .75, 1], [.35, .9, 1, .62, .03])
 

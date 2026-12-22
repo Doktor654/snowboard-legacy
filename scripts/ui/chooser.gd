@@ -1,6 +1,6 @@
 class_name Chooser
 extends Button
-## En rad i garderoben: vänster/höger byter, låsta saker visar vilken utmaning som krävs
+## En rad i garderoben: vänster/höger byter
 
 var _cat: String
 var _i: int
@@ -14,7 +14,7 @@ func _init(m: Menu, cat: String, changed: Callable) -> void:
 	alignment = HORIZONTAL_ALIGNMENT_LEFT
 	custom_minimum_size.x = 520
 	add_theme_font_override("font", Style.fat())
-	add_theme_font_size_override("font_size", 34)
+	add_theme_font_size_override("font_size", 30)
 	for st: String in ["normal", "hover", "pressed"]:
 		add_theme_stylebox_override(st, Style.box(Color(0, 0, 0, 0.25), Color.TRANSPARENT, 0, 8, 10))
 	add_theme_stylebox_override("focus", Style.sticker_box(Style.RED, 12, 10))
@@ -35,18 +35,11 @@ func _gui_input(e: InputEvent) -> void:
 
 func _step(d: int) -> void:
 	_i = posmod(_i + d, Looks.ITEMS[_cat].size())
-	if Looks.unlocked(_cat, _i):
-		Game.data.look[_cat] = _i
-		_done.call()
+	Game.data.look[_cat] = _i
+	_done.call()
 	_menu.sound.play("tick", 0.8)
 	_show()
 
 
 func _show() -> void:
-	var it: Dictionary = Looks.ITEMS[_cat][_i]
-	var open := Looks.unlocked(_cat, _i)
-	text = "%s\n<  %s  >" % [Looks.TITLES[_cat], it.name]
-	if not open:
-		for c in Challenges.LIST:
-			if c.id == it.lock:
-				text = "%s  (locked: %s)\n<  %s  >" % [Looks.TITLES[_cat], c.name, it.name]
+	text = "%s\n<  %s  >" % [Looks.TITLES[_cat], Looks.ITEMS[_cat][_i].name]

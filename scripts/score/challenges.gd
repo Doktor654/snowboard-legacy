@@ -1,19 +1,19 @@
 class_name Challenges
 extends Node
-## Åtta utmaningar knutna till spots. Klarade sparas och låser upp utseenden.
+## Åtta utmaningar knutna till spots. Klarade sparas.
 
 signal completed(c: Dictionary)
 
-## s/x = var skylten står. unlock = [kategori, index] i Looks.
+## s/x = var skylten står.
 const LIST: Array[Dictionary] = [
-	{"id": "tracks", "name": "First Tracks", "text": "Ride top to bottom without a bail", "s": 14, "x": 5, "unlock": ["board", 2]},
-	{"id": "warm", "name": "Warmed Up", "text": "Clean 360 off the small jump", "s": 198, "x": -13, "unlock": ["jacket", 2]},
-	{"id": "rusty", "name": "Rusty", "text": "50-50 the whole first rail", "s": 248, "x": 11, "unlock": ["board", 3]},
-	{"id": "sideways", "name": "Sideways", "text": "Boardslide a box and land it clean", "s": 294, "x": -14, "unlock": ["jacket", 3]},
-	{"id": "send", "name": "Send It", "text": "720 with a grab off the big jump", "s": 384, "x": -14, "unlock": ["board", 4]},
-	{"id": "method", "name": "Method Acting", "text": "Tweak a method for one second off the big jump", "s": 390, "x": -1, "unlock": ["jacket", 4]},
-	{"id": "backwards", "name": "Backwards Day", "text": "Land a trick in switch, then chain another", "s": 478, "x": 1, "unlock": ["board", 5]},
-	{"id": "longway", "name": "The Long Way", "text": "One combo from the big jump to the end of the long rail", "s": 556, "x": 5, "unlock": ["jacket", 5]},
+	{"id": "tracks", "name": "First Tracks", "text": "Ride top to bottom without a bail", "s": 14, "x": 5},
+	{"id": "warm", "name": "Warmed Up", "text": "Clean 360 off the small jump", "s": 198, "x": -13},
+	{"id": "rusty", "name": "Rusty", "text": "50-50 the whole first rail", "s": 248, "x": 11},
+	{"id": "sideways", "name": "Sideways", "text": "Boardslide a box and land it clean", "s": 294, "x": -14},
+	{"id": "send", "name": "Send It", "text": "720 with a grab off the big jump", "s": 384, "x": -14},
+	{"id": "method", "name": "Method Acting", "text": "Tweak a method for one second off the big jump", "s": 390, "x": -1},
+	{"id": "backwards", "name": "Backwards Day", "text": "Land a trick in switch, then chain another", "s": 478, "x": 1},
+	{"id": "longway", "name": "The Long Way", "text": "One combo from the big jump to the end of the long rail", "s": 556, "x": 5},
 ]
 
 var tracker: TrickTracker

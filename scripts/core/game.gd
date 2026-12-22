@@ -10,7 +10,7 @@ var testing := false ## Tester läser och skriver aldrig spelarens filer
 var data := {
 	"challenges": {}, "best_score": 0, "best_combo": 0,
 	"goofy": false, "music": 0.6, "sfx": 0.9, "rumble": true, "fullscreen": true, "grain": 1.0,
-	"look": {"jacket": 0, "pants": 0, "beanie": 0, "goggles": 0, "board": 0},
+	"look": Looks.DEFAULT.duplicate(),
 }
 
 
@@ -65,6 +65,11 @@ func _load() -> void:
 		return
 	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(SAVE_PATH))
 	if parsed is Dictionary:
+		var look: Dictionary = parsed.get("look", {})
+		if look.has("beanie"): # sparfil från första versionen
+			look.hatcol = look.beanie; look.lens = look.goggles
+			look.erase("beanie"); look.erase("goggles")
+		parsed.look = Looks.DEFAULT.merged(look, true)
 		data.merge(parsed, true)
 		for k: String in data.look:
 			data.look[k] = int(data.look[k])

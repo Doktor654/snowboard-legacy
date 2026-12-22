@@ -156,8 +156,7 @@ func _process(dt: float) -> void:
 
 
 func _show_challenge(c: Dictionary) -> void:
-	var it: Dictionary = Looks.ITEMS[c.unlock[0]][c.unlock[1]]
-	_big.put(c.name, "Challenge done. Unlocked: %s (%s)" % [it.name, Looks.TITLES[c.unlock[0]].to_lower()])
+	_big.put(c.name, "Challenge done")
 	_big.slap(-3)
 	sound.play("slap"); sound.play("complete", 0.8)
 	Game.rumble(0.4, 0.2, 0.3)

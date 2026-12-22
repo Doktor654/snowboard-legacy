@@ -3,7 +3,8 @@ extends Node3D
 ## Ritar åkaren: blandar Blender-poser, lägger på fjädring och släng, låser sedan fötter
 ## och grepphand med IK. Läser bara av RiderBody.
 
-const MODEL := "res://assets/models/rider.glb"
+const MODELS: Array[String] = ["res://assets/models/rider.glb", "res://assets/models/heads.glb", "res://assets/models/hair.glb"]
+const TEX := "res://assets/textures/rider/"
 const THIGH := 0.43
 const SHIN := 0.40
 const UARM := 0.285
@@ -13,7 +14,7 @@ const SIDES: Array[String] = ["L", "R"]
 
 var rider: RiderBody
 var skel: Skeleton3D
-var body: MeshInstance3D
+var parts := {} ## namn i modellen -> MeshInstance3D, alla på samma skelett
 var mats := {}
 var force_pose := "" ## För bildscenarier och garderoben
 var force_wind := 0.0
@@ -50,6 +51,7 @@ var _rag_rot: Array[Quaternion] = []
 var _rag_hips := Vector3.ZERO
 var _rag_xf := Transform3D.IDENTITY
 var _t := 0.0
+var _lift: Array = [] ## [mesh, form, sida] för tyget under armarna
 
 
 var _base: Array[Quaternion] = []
@@ -75,50 +77,51 @@ static func free_shared() -> void:
 
 
 func _ready() -> void:
-	var root: Node3D = (load(MODEL) as PackedScene).instantiate()
-	add_child(root)
-	skel = root.find_children("*", "Skeleton3D")[0]
-	for m: MeshInstance3D in root.find_children("*", "MeshInstance3D"):
-		if m.name.begins_with("Body"):
-			body = m
+	for path in MODELS:
+		var root: Node3D = (load(path) as PackedScene).instantiate()
+		if skel == null:
+			skel = root.find_children("*", "Skeleton3D")[0]
+			add_child(root)
+		for m: MeshInstance3D in root.find_children("*", "MeshInstance3D"):
+			if m.get_parent() != skel: # huvuden och frisyrer flyttar in på åkarens skelett
+				m.owner = null
+				m.get_parent().remove_child(m)
+				skel.add_child(m)
+				m.skeleton = NodePath("..")
+			m.custom_aabb = AABB(Vector3(-2, -2, -2), Vector3(4, 4, 4))
+			parts[String(m.name)] = m
+		if not root.is_inside_tree():
+			root.free()
+	for m: MeshInstance3D in parts.values():
+		for i in m.get_blend_shape_count():
+			var bs := String((m.mesh as ArrayMesh).get_blend_shape_name(i))
+			if bs.begins_with("lyft_"): _lift.append([m, i, bs.right(1)])
 	for i in skel.get_bone_count():
 		_b[skel.get_bone_name(i).replace(".", "_")] = i
 	if _lib.is_empty():
-		_read_poses(root)
-	var ap := root.find_children("*", "AnimationPlayer")
-	if ap.size():
-		ap[0].queue_free()
+		_read_poses()
 	for i in skel.get_bone_count():
 		_rot.append(skel.get_bone_rest(i).basis.get_rotation_quaternion())
 	_rag_rot = _rot.duplicate()
 	for s in SIDES:
 		_foot[s] = skel.get_bone_global_rest(_b["foot_" + s])
-	body.custom_aabb = AABB(Vector3(-2, -1, -2), Vector3(4, 4, 4))
-	_setup_materials(root)
+	_setup_materials()
 	apply_look(Game.data.look)
 	if rider:
 		_connect()
 
 
-func _read_poses(root: Node3D) -> void:
+func _read_poses() -> void:
 	_meta = JSON.parse_string(FileAccess.get_file_as_string("res://data/poses.json"))
-	var ap: AnimationPlayer = root.find_children("*", "AnimationPlayer")[0]
-	var anim := ap.get_animation(ap.get_animation_list()[0])
-	for k in _meta.poses.size():
-		var t: float = k / float(_meta.fps)
+	for n: String in _meta.poses:
+		var p: Dictionary = _meta.poses[n]
 		var rots: Array[Quaternion] = []
 		for i in skel.get_bone_count():
 			rots.append(skel.get_bone_rest(i).basis.get_rotation_quaternion())
-		var hp := skel.get_bone_rest(_b["hips"]).origin
-		for tr in anim.get_track_count():
-			var bone := skel.find_bone(anim.track_get_path(tr).get_concatenated_subnames())
-			if bone < 0:
-				continue
-			if anim.track_get_type(tr) == Animation.TYPE_ROTATION_3D:
-				rots[bone] = anim.rotation_track_interpolate(tr, t)
-			elif anim.track_get_type(tr) == Animation.TYPE_POSITION_3D and bone == _b["hips"]:
-				hp = anim.position_track_interpolate(tr, t)
-		_lib[_meta.poses[k]] = [rots, skel.get_bone_rest(_b["root"]) * hp] # höften i brädans rum: y är uppåt
+		for k: String in p.rot:
+			var q: Array = p.rot[k]
+			rots[_b[k.replace(".", "_")]] = Quaternion(q[0], q[1], q[2], q[3]).normalized()
+		_lib[n] = [rots, Vector3(p.hips[0], p.hips[1], p.hips[2])] # höften i brädans rum: y är uppåt
 	_align()
 	var rest := {"board": Quaternion.IDENTITY}
 	for n: String in Ragdoll.BONES:
@@ -126,43 +129,137 @@ func _read_poses(root: Node3D) -> void:
 	JointLimits.setup(rest)
 
 
-func _setup_materials(root: Node3D) -> void:
-	var sh: Shader = load("res://shaders/cloth.gdshader")
-	var spec := { # färg, råhet, metall, fladder
-		"jacket": ["5f6636", 0.92, 0.0, 0.0035], "pants": ["3a3835", 0.95, 0.0, 0.004], "skin": ["d3a07c", 0.6, 0.0, 0.0],
-		"gaiter": ["b8442a", 0.95, 0.0, 0.002], "beanie": ["1d1d1f", 1.0, 0.0, 0.0], "lens": ["ef8420", 0.08, 0.75, 0.0],
-		"frame": ["17171a", 0.5, 0.0, 0.0], "glove": ["26231f", 0.8, 0.0, 0.0], "boot": ["4a4038", 0.8, 0.0, 0.0],
-		"sole": ["bdb29c", 0.9, 0.0, 0.0], "lace": ["d8ccb0", 0.9, 0.0, 0.0], "binding": ["1c1c1f", 0.45, 0.1, 0.0],
-		"board_edge": ["8d9096", 0.3, 0.8, 0.0], "board_top": ["ffffff", 0.35, 0.0, 0.0], "board_base": ["ffffff", 0.3, 0.0, 0.0]}
-	for m: MeshInstance3D in root.find_children("*", "MeshInstance3D"):
+# ------------------------------------------------------------------ material och utseende
+
+func _setup_materials() -> void:
+	# färg, råhet, metall, fladder, [väv, rutor per meter, styrka], slitage, sömmar
+	var spec := {
+		"under": ["8a8578", 0.95, 0.0, 0.002, ["v_knit", 14.0, 0.55], 0.45, 0.45], "jacket": ["5f6636", 0.90, 0.0, 0.0032, ["v_canvas", 16.0, 0.6], 0.8, 0.8],
+		"pants": ["3a3835", 0.93, 0.0, 0.003, ["v_twill", 16.0, 0.7], 0.9, 0.8], "cord": ["d8d0bc", 0.9, 0.0, 0.0, ["v_rib", 60.0, 0.5], 0.3, 0.0],
+		"metal": ["a9a7a0", 0.35, 0.85, 0.0], "zip": ["161617", 0.5, 0.2, 0.0, ["v_rib", 70.0, 1.0], 0.2, 0.0],
+		"buff": ["b8442a", 0.95, 0.0, 0.0015, ["v_knit", 22.0, 0.5], 0.4, 0.0], "beanie": ["1d1d1f", 1.0, 0.0, 0.0, ["v_rib", 13.0, 1.0], 0.35, 0.0],
+		"cap": ["1d1d1f", 0.92, 0.0, 0.0, ["v_twill", 18.0, 0.7], 0.6, 0.0], "lens": ["ef8420", 0.07, 0.8, 0.0], "frame": ["17171a", 0.45, 0.0, 0.0], "foam": ["141416", 1.0, 0.0, 0.0], "foam_a": ["6d6a66", 1.0, 0.0, 0.0],
+		"strap": ["1b1b1d", 0.9, 0.0, 0.0, ["v_canvas", 26.0, 0.7], 0.4, 0.0],
+		"glove": ["26231f", 0.72, 0.0, 0.0, ["v_leather", 11.0, 0.8], 0.8, 0.0], "glove_cuff": ["3a3631", 0.9, 0.0, 0.0, ["v_canvas", 20.0, 0.6], 0.5, 0.0],
+		"boot": ["6b5236", 0.78, 0.0, 0.0, ["v_leather", 9.0, 0.8], 0.9, 0.0], "sole": ["bdb29c", 0.9, 0.0, 0.0, ["v_leather", 7.0, 0.4], 0.9, 0.0], "lace": ["d8ccb0", 0.9, 0.0, 0.0],
+		"binding": ["1c1c1f", 0.45, 0.1, 0.0], "board_edge": ["8d9096", 0.3, 0.8, 0.0], "board_top": ["ffffff", 0.35, 0.0, 0.0], "board_base": ["ffffff", 0.3, 0.0, 0.0]}
+	var cloth: Shader = load("res://shaders/cloth.gdshader")
+	for m: MeshInstance3D in parts.values():
 		for i in m.mesh.get_surface_count():
 			var n := m.mesh.surface_get_material(i).resource_name
-			var s: Array = spec.get(n, ["ff00ff", 0.8, 0.0, 0.0])
-			var mt := ShaderMaterial.new()
-			mt.shader = sh
-			mt.set_shader_parameter("tint", Color(s[0]))
-			mt.set_shader_parameter("rough", s[1])
-			mt.set_shader_parameter("metal", s[2])
-			mt.set_shader_parameter("flutter", s[3])
-			if n in ["lens", "board_top", "board_base", "board_edge", "binding", "skin"]:
-				mt.set_shader_parameter("weave", 0.0)
-			var tp := "res://assets/textures/%s.png" % n
-			if ResourceLoader.exists(tp):
-				mt.set_shader_parameter("tex", load(tp))
-				mt.set_shader_parameter("use_tex", true)
-			m.set_surface_override_material(i, mt)
-			mats[n] = mt
+			if not mats.has(n):
+				var mt := ShaderMaterial.new()
+				match n:
+					"skin", "face", "bust":
+						mt.shader = load("res://shaders/skin.gdshader")
+						mt.set_shader_parameter("face", n == "face")
+						mt.set_shader_parameter("pore", load(TEX + "v_pore.png"))
+						for k: String in ["a", "b", "c"]:
+							mt.set_shader_parameter("mask_" + k, load(TEX + "face_%s.png" % k))
+					"lens":
+						mt.shader = load("res://shaders/lens.gdshader")
+					"eye":
+						mt.shader = load("res://shaders/eye.gdshader")
+					"hair", "hair_a", "beard", "beard_a", "brow", "brow_a", "tie", "lash":
+						mt.shader = load("res://shaders/hair%s.gdshader" % ("_a" if n.ends_with("_a") else ""))
+						if n != "tie" and n != "lash":
+							mt.set_shader_parameter("tex", load(TEX + ("strands.png" if n.ends_with("_a") else "hair.png")))
+					_:
+						mt.shader = cloth
+						var s: Array = spec.get(n, ["ff00ff", 0.8, 0.0, 0.0])
+						for k: Array in [["tint", Color(s[0])], ["rough", s[1]], ["metal", s[2]], ["flutter", s[3]]]:
+							mt.set_shader_parameter(k[0], k[1])
+						if s.size() > 4:
+							for k: Array in [["cloth", true], ["detail", load(TEX + s[4][0] + ".png")], ["detail_scale", s[4][1]], ["detail_amt", s[4][2]], ["worn", s[5]], ["stitch_amt", s[6]],
+									["rib_tex", load(TEX + "v_rib.png")], ["wear_tex", load(TEX + "wear.png")]]:
+								mt.set_shader_parameter(k[0], k[1])
+				mats[n] = mt
+			m.set_surface_override_material(i, mats[n])
 
 
+func _mat(mat_: String, key: String, v: Variant) -> void:
+	if mats.has(mat_):
+		(mats[mat_] as ShaderMaterial).set_shader_parameter(key, v)
+
+
+## Vilka delar som syns och hur de färgas. Det som ligger under ett annat plagg göms, så att inget skär igenom.
 func apply_look(look: Dictionary) -> void:
-	for c: String in ["jacket", "pants", "beanie"]:
-		mats[c].set_shader_parameter("tint", Color(Looks.ITEMS[c][clampi(look[c], 0, Looks.ITEMS[c].size() - 1)].color))
-	mats["lens"].set_shader_parameter("tint", Color(Looks.ITEMS.goggles[look.goggles].color))
+	var it := {}
+	for c: String in Looks.ITEMS:
+		it[c] = Looks.item(c, look)
+	var show_ := ["Board", "Bindings", "boots", "pants", "arms", "bust", "face", "eyes"]
+	var face_i := Looks.index("face", look)
+	var fem: bool = it.face.get("fem", false)
+	var hat: String = it.hat.mesh
+	var jacket: bool = it.jacket.color != ""
+	var hoodie: bool = it.under.mesh == "hoodie"
+	show_.append("lash_f" if fem else "lash"); show_.append("brow_f" if fem else "brow")
+	show_.append(it.under.mesh)
+	if jacket: show_.append("jacket")
+	if hat != "": show_.append(hat)
+	if it.hair.mesh != "": show_.append("hair_" + it.hair.mesh)
+	if it.beard.mesh != "" and it.buff.mesh != "buff_up": show_.append("beard_" + it.beard.mesh)
+	if it.buff.mesh != "": show_.append(it.buff.mesh)
+	if it.gloves.mesh != "": show_.append(it.gloves.mesh)
+	match it.goggles.mesh:
+		"on": show_.append("gog_hat" if hat != "" else "gog")
+		"up": show_.append("gog_up")
+	for n: String in parts:
+		var m: MeshInstance3D = parts[n]
+		m.visible = n in show_
+		for i in m.get_blend_shape_count():
+			var bs := String((m.mesh as ArrayMesh).get_blend_shape_name(i))
+			if bs.begins_with("lyft_"): continue
+			m.set_blend_shape_value(i, {"hat": 1.0 if hat != "" else 0.0, "over": 1.0 if jacket else 0.0,
+				"strap": 1.0 if hat == "" and it.goggles.mesh == "on" else 0.0, "strap_up": 1.0 if hat == "" and it.goggles.mesh == "up" else 0.0}.get(bs, 1.0 if bs == "f%d" % face_i else 0.0))
+	# hud, ögon, hår
+	var hc: Vector3 = it.haircol.col
+	for n: String in ["skin", "face", "bust"]:
+		_mat(n, "tone", it.skin.col); _mat(n, "hair", hc)
+	_mat("face", "stub", it.beard.stub); _mat("face", "freckles", it.face.get("freckles", 0.0)); _mat("face", "makeup", 1.0 if fem else 0.0)
+	_mat("face", "scalp", 1.0)
+	_mat("bust", "neck", 0.30)
+	_mat("face", "veil", 1.0 if it.buff.mesh == "buff_up" else 0.0)
+	_mat("eye", "iris", it.face.iris)
+	for n: String in ["hair", "hair_a", "beard", "beard_a", "brow", "brow_a"]:
+		var root_col: Vector3 = it.haircol.get("root", hc) if n.begins_with("brow") or n.begins_with("beard") else hc
+		_mat(n, "color", root_col * (0.55 if n.begins_with("brow") else 1.0))
+		_mat(n, "tip", it.haircol.get("tip", hc) if n.begins_with("hair") else root_col)
+	for n: String in ["hair", "hair_a", "tie"]:
+		_mat(n, "goggles", it.goggles.mesh == "on")
+		_mat(n, "hat", 0 if hat == "" else (2 if hat.begins_with("cap") else 1))
+	_mat("tie", "color", Vector3(0.35, 0.03, 0.03)); _mat("tie", "tip", Vector3(0.35, 0.03, 0.03))
+	_mat("lash", "color", Vector3(0.012, 0.008, 0.006)); _mat("lash", "tip", Vector3(0.012, 0.008, 0.006))
+	# kläder
+	_mat("under", "tint", Color(it.under.color)); _mat("under", "under", jacket); _mat("cord", "under", jacket); _mat("metal", "under", jacket and false)
+	_mat("under", "detail", load(TEX + "v_knit.png"))
+	_mat("jacket", "under", hoodie); _mat("zip", "under", hoodie) # huvan ligger där kragen annars sitter
+	for n: String in ["pants", "boot", "lace", "sole", "buff"]:
+		_mat(n, "under", true)
+	if jacket: _mat("jacket", "tint", Color(it.jacket.color))
+	_mat("pants", "tint", Color(it.pants.color))
+	for n: String in ["beanie", "cap"]:
+		_mat(n, "tint", Color(it.hatcol.color))
+	_mat("buff", "tint", Color(it.buffcol.color))
+	_mat("lens", "tint", Color(it.lens.color)); _mat("lens", "tint_b", Color(it.lens.low))
+	_mat("glove", "tint", Color(it.gloves.get("color", "26231f")))
+	for g: Array in [["under", it.under], ["jacket", it.jacket]]:
+		var pr: Array = (g[1] as Dictionary).get("print", [])
+		_mat(g[0], "rect_a", Vector4.ZERO); _mat(g[0], "rect_b", Vector4.ZERO)
+		if pr.size():
+			_mat(g[0], "print_a", load(pr[0])); _mat(g[0], "rect_a", pr[1])
+			_mat(g[0], "print_b", load(pr[2])); _mat(g[0], "rect_b", pr[3])
+	_mat("strap", "print_a", load(TEX + "strap.png")); _mat("strap", "rect_a", Vector4(3.250, 3.2, 0.071, 0.025))
+	_mat("strap", "print_b", load(TEX + "strap.png")); _mat("strap", "rect_b", Vector4(3.462, 3.2, 0.071, 0.025))
+	# armarna syns bara där inget täcker dem
+	var gl: bool = it.gloves.mesh != ""
+	_mat("skin", "cut_lo", 0.545 if jacket else (0.53 if hoodie else 0.20))
+	_mat("skin", "cut_hi", 0.515 if gl else 2.0)
+	_mat("glove_cuff", "under", false)
 	for side: String in ["top", "base"]:
-		var p := "res://assets/textures/board_%d_%s.png" % [look.board, side]
+		var p := "res://assets/textures/board_%d_%s.png" % [Looks.index("board", look), side]
 		if ResourceLoader.exists(p):
-			mats["board_" + side].set_shader_parameter("tex", load(p))
-			mats["board_" + side].set_shader_parameter("use_tex", true)
+			_mat("board_" + side, "tex", load(p)); _mat("board_" + side, "use_tex", true)
 
 
 func _connect() -> void:
@@ -281,7 +378,8 @@ func _process(dt: float) -> void:
 	var wind := force_wind if rider == null else clampf(rider.speed() / 16.0, 0.12, 1.6)
 	mats["jacket"].set_shader_parameter("wind", wind)
 	mats["pants"].set_shader_parameter("wind", wind)
-	mats["gaiter"].set_shader_parameter("wind", wind)
+	mats["under"].set_shader_parameter("wind", wind)
+	mats["buff"].set_shader_parameter("wind", wind)
 
 
 ## Vägd summa av alla poser. Poserna ligger på samma halvklot (_align), så summan är alltid
@@ -470,24 +568,26 @@ func _grab_target(dt: float) -> void:
 	_grab_w = lerpf(_grab_w, _grab_go, 1.0 - exp(-rider.t.grab_speed * 1.9 * dt))
 
 
+## Handen sätts på greppunkten. Handens egen vinkel kommer från posen, så handled och fingrar ser rätt ut.
 func _reach(s: String, pt: Vector3, w: float) -> void:
 	var a: int = _b["uarm_" + s]; var b: int = _b["farm_" + s]; var h: int = _b["hand_" + s]
+	var q := _global(h).basis.get_rotation_quaternion()
 	var sh := _global(a).origin
-	var hl: float = _meta.hand
-	var wrist := pt - (pt - sh).normalized() * hl
+	var wrist := pt - q * _grip()
 	# når armen inte fram sänks kroppen, så att handen alltid är på brädan
 	var gap := (wrist - sh).length() - (UARM + FARM) * 0.995
 	gap = (gap + sqrt(gap * gap + 0.0009)) * 0.5 # mjuk övergång i stället för en skarp gräns
 	_hips += (wrist - sh).normalized() * gap * w
 	_feet()
-	sh = _global(a).origin
 	var ra := _rot[a]; var rb := _rot[b]; var rh := _rot[h]
 	_two_bone(a, b, UARM, FARM, wrist)
-	var gh := _global(h)
-	var q := _arc(gh.basis.y.normalized(), (pt - gh.origin).normalized())
-	_set_global_rot(h, q * gh.basis.get_rotation_quaternion())
+	_set_global_rot(h, q)
 	# glid från animationen till greppet led för led: armbågen kan aldrig slå runt
 	_rot[a] = ra.slerp(_rot[a], w); _rot[b] = rb.slerp(_rot[b], w); _rot[h] = rh.slerp(_rot[h], w)
+
+
+static func _grip() -> Vector3:
+	return Vector3(_meta.grip[0], _meta.grip[1], _meta.grip[2])
 
 
 ## Kroppsdelarnas vinklar i brädans rum, för ledgränserna
@@ -501,7 +601,7 @@ func body_rotations() -> Dictionary:
 ## Avstånd mellan handflatan och greppunkten i meter (för tester)
 func grab_error() -> float:
 	var g := _global(_b["hand_" + _grab_hand])
-	return (g * Vector3(0, _meta.hand, 0)).distance_to(_grab_pt)
+	return (g * _grip()).distance_to(_grab_pt)
 
 
 func foot_error() -> float:
@@ -512,9 +612,23 @@ func foot_error() -> float:
 
 
 func _commit() -> void:
+	for s in SIDES: # underarmen följer med handens vridning till hälften, annars snörps handleden ihop
+		var tw: int = _b["twist_" + s]; var h: int = _b["hand_" + s]
+		var rest := skel.get_bone_rest(h).basis.get_rotation_quaternion()
+		var q := (_rot[h] * rest.inverse()).normalized()
+		if q.w < 0.0:
+			q = -q
+		_rot[tw] = Quaternion(Vector3.UP, atan2(q.y, q.w)) * skel.get_bone_rest(tw).basis.get_rotation_quaternion()
 	for i in _rot.size():
 		skel.set_bone_pose_rotation(i, _rot[i])
 	skel.set_bone_pose_position(_b["hips"], skel.get_bone_rest(_b["root"]).affine_inverse() * _hips)
+	# löst tyg under armen stramas när armen lyfts
+	var ch := _global(_b["chest"]).basis.get_rotation_quaternion() * skel.get_bone_global_rest(_b["chest"]).basis.get_rotation_quaternion().inverse()
+	for s in SIDES:
+		var arm := ch.inverse() * (_global(_b["farm_" + s]).origin - _global(_b["uarm_" + s]).origin).normalized()
+		var lift := smoothstep(-0.35, 0.55, arm.y)
+		for m: Array in _lift:
+			if m[2] == s: (m[0] as MeshInstance3D).set_blend_shape_value(m[1], lift)
 
 
 # ------------------------------------------------------------------ ragdoll

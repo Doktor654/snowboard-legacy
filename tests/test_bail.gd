@@ -8,7 +8,8 @@ var bend := 0.0; var bend_at := ""   ## vinkelhopp per bild vid övergången
 var name_ := ""
 var _q0 := {}
 var _w0 := {}
-var _w1 := {}
+var _hist: Array[Dictionary] = [] ## fysikens vinklar de senaste stegen; bilden ligger upp till två steg efter
+var _kn := {}
 var _hv := Vector3.INF
 var jerk := 0.0; var jerk_at := ""
 
@@ -43,14 +44,25 @@ func _process(_d: float) -> void:
 	if rider.state == RiderBody.State.BAIL and r.time < 0.33 and _q0.size():
 		for n: String in Ragdoll.BONES:
 			var w := (_q0[n] as Quaternion).angle_to(g * (q[n] as Quaternion))
-			if r.time > 0.1 and _w1.size(): w -= maxf(0.0, (_w1[n] as Quaternion).angle_to((r.body[n] as RigidBody3D).global_basis.get_rotation_quaternion()) - deg_to_rad(8.0)) # verkliga stötar mot snön räknas av
-			if rad_to_deg(w) > bend: bend = rad_to_deg(w); bend_at = "%s %s t%.3f" % [n, name_, r.time]
-	_q0.clear(); _w1 = _w0; _w0 = {}
+			if r.time > 0.1: w -= maxf(0.0, _hit(n) - deg_to_rad(8.0)) # verkliga stötar mot snön räknas av
+			if rad_to_deg(w) > bend: bend = rad_to_deg(w); bend_at = "%s %s t%.3f knä %.1f->%.1f" % [n, name_, r.time, rad_to_deg(_kn.get(n.right(1), 0.0)), rad_to_deg((q["thigh_" + n.right(1)] as Quaternion).angle_to(q["shin_" + n.right(1)])) if n.contains("shin") or n.contains("thigh") else 0.0]
+	for s: String in ["L", "R"]: _kn[s] = (q["thigh_" + s] as Quaternion).angle_to(q["shin_" + s])
+	_q0.clear(); _w0 = {}
 	for n: String in Ragdoll.BONES: _w0[n] = (r.body[n] as RigidBody3D).global_basis.get_rotation_quaternion()
+	_hist.append(_w0)
+	if _hist.size() > 4: _hist.pop_front()
 	for n: String in Ragdoll.BONES: _q0[n] = g * (q[n] as Quaternion)
 
+## Största vridningen på ett fysiksteg bland de senaste, för en kroppsdel eller dess ben (knät ritas från höft och vrist)
+func _hit(n: String) -> float:
+	var m := 0.0
+	var a: Array = ["thigh_" + n.right(1), "shin_" + n.right(1)] if n.contains("thigh") or n.contains("shin") else [n]
+	for k in range(1, _hist.size()):
+		for b: String in a: m = maxf(m, (_hist[k - 1][b] as Quaternion).angle_to(_hist[k][b]))
+	return m
+
 func bail(n: String) -> void:
-	name_ = n
+	name_ = n; _hist.clear()
 	var v0 := rider.velocity
 	rider.do_bail("test")
 	await ticks(2)

@@ -19,7 +19,9 @@ func run() -> void:
 	await tap(JOY_BUTTON_DPAD_DOWN); await tap(JOY_BUTTON_DPAD_DOWN); await tap(JOY_BUTTON_DPAD_DOWN)
 	check(focus() == "Locker", "styrkors flyttar (%s)" % focus())
 	await tap(JOY_BUTTON_A); await wait(0.1)
-	check(focus().begins_with("Jacket"), "garderoben öppnas (%s)" % focus())
+	check(focus().begins_with("Face"), "garderoben öppnas (%s)" % focus())
+	await tap(JOY_BUTTON_RIGHT_SHOULDER); await wait(0.1); await tap(JOY_BUTTON_DPAD_DOWN)
+	check(focus().begins_with("Jacket"), "RB byter flik (%s)" % focus())
 	var before: int = Game.data.look.jacket
 	await tap(JOY_BUTTON_DPAD_RIGHT)
 	check(int(Game.data.look.jacket) != before, "byter jacka (%s)" % focus().replace("\n", " "))

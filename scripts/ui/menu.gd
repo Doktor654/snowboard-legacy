@@ -18,6 +18,8 @@ var _preview: SubViewport
 var _model: RiderVisual
 var _shade: ColorRect
 var _sub := ""
+var _tab := 0
+var _refresh: Callable
 
 
 func setup(s: Session, snd: Sound, a: Atmosphere) -> void:
@@ -47,6 +49,9 @@ func setup(s: Session, snd: Sound, a: Atmosphere) -> void:
 
 
 func _unhandled_input(e: InputEvent) -> void:
+	if _open and _sub == "locker" and e is InputEventJoypadButton and e.pressed and e.button_index in [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER]:
+		_locker_tab(_tab + (1 if e.button_index == JOY_BUTTON_RIGHT_SHOULDER else -1))
+		return
 	if e.is_action_pressed("pause"):
 		if _open:
 			close()
@@ -144,13 +149,11 @@ func _overview() -> void:
 	v.add_child(g)
 	for c in Challenges.LIST:
 		var done := session.challenges.is_done(c.id)
-		var it: Dictionary = Looks.ITEMS[c.unlock[0]][c.unlock[1]]
 		var b := VBoxContainer.new()
 		b.custom_minimum_size.x = 505
 		b.add_theme_constant_override("separation", -6)
 		b.add_child(Style.label(("DONE  " if done else "") + c.name, 34, Style.TEAL if done else Style.RED))
 		b.add_child(Style.label(c.text, 20, Style.INK, Style.pen()))
-		b.add_child(Style.label("%s: %s" % [Looks.TITLES[c.unlock[0]], it.name], 17, Color(Style.INK, 0.6), Style.pen()))
 		g.add_child(b)
 	v.add_child(Style.label("Controls", 44))
 	var cg := GridContainer.new()
@@ -208,11 +211,22 @@ func _locker() -> void:
 		tops[1].texture = load("res://assets/textures/board_%d_base.png" % Looks.current("board"))
 		look_changed.emit()
 	refresh.call()
-	for c in Looks.CATS:
-		var b := Chooser.new(self, c, refresh)
-		_list.add_child(b)
+	_refresh = refresh
+	_locker_tab(0)
+
+
+## En flik i taget: LB och RB byter
+func _locker_tab(i: int) -> void:
+	_tab = posmod(i, Looks.TABS.size())
+	_clear(_list)
+	var names: Array[String] = []
+	for k in Looks.TABS.size():
+		names.append("[%s]" % Looks.TABS[k][0] if k == _tab else Looks.TABS[k][0])
+	_list.add_child(Style.label("LB   " + "   ".join(names) + "   RB", 26, Style.PAPER))
+	for c: String in Looks.TABS[_tab][1]:
+		_list.add_child(Chooser.new(self, c, _refresh))
 	_list.add_child(_btn("Done", open_pause.bind(3)))
-	(_list.get_child(0) as Control).grab_focus.call_deferred()
+	(_list.get_child(1) as Control).grab_focus.call_deferred()
 
 
 func _stage(vp: SubViewport) -> void:
@@ -300,8 +314,7 @@ func _show_result(r: Dictionary) -> void:
 		v.add_child(Style.label("Started from the marker, so this one doesn't count as a full run.", 22, Style.INK, Style.pen()))
 	v.add_child(Style.label("Best run  %s" % Hud.num(int(Game.data.best_score)), 40, Style.PURPLE))
 	for c in _fresh:
-		var it: Dictionary = Looks.ITEMS[c.unlock[0]][c.unlock[1]]
-		v.add_child(Style.label("%s done. New %s: %s" % [c.name, Looks.TITLES[c.unlock[0]].to_lower(), it.name], 28, Style.TEAL, Style.pen()))
+		v.add_child(Style.label("%s done" % c.name, 28, Style.TEAL, Style.pen()))
 	if r.record:
 		_result = Sticker.new(Style.GOLD, 80, 28)
 		_page.get_child(0).add_child(_result)

@@ -44,7 +44,7 @@ class Base:
         d = np.load(os.path.join(HERE, 'base_head.npz')); f = [[i for i in r if i >= 0] for r in d['q'].tolist()]
         me = bpy.data.meshes.new('bas'); me.from_pydata(d['v'].tolist(), [], f); o = bpy.data.objects.new('bas', me); bpy.context.scene.collection.objects.link(o); m = o.modifiers.new('S', 'SUBSURF'); m.levels = m.render_levels = level
         e = o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh(); n = len(e.vertices); self.v = np.empty(n * 3, np.float32); e.vertices.foreach_get('co', self.v); self.v = self.v.reshape(-1, 3).astype(float); self.n = np.empty(n * 3, np.float32); e.vertex_normals.foreach_get('vector', self.n); self.n = self.n.reshape(-1, 3).astype(float)
-        q = np.empty(len(e.loops), np.int32); e.loops.foreach_get('vertex_index', q); self.q = q.reshape(-1, 4); bpy.data.objects.remove(o); self.tree = BVHTree.FromPolygons(self.v.tolist(), self.q.tolist())
+        q = np.empty(len(e.loops), np.int32); e.loops.foreach_get('vertex_index', q); self.q = q.reshape(-1, 4) if level else np.array([r if len(r) == 4 else r + r[-1:] for r in f]); bpy.data.objects.remove(o); self.tree = BVHTree.FromPolygons(self.v.tolist(), self.q.tolist())
         # öronen: det som sticker ut utanför skallens sida
         x, y, z = self.v.T; side = np.interp(z, [.045, .060, .079, .089, .098, .109, .118], [.0590, .0605, .0650, .0680, .0705, .0735, .0745]); self.ear = (x < .014) & (x > -.036) & (z > .050) & (z < .116) & (np.abs(y) > side)
 
