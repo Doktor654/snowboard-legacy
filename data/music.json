@@ -1,0 +1,114 @@
+[
+ {
+  "file": "slask.ogg",
+  "title": "Slask",
+  "artist": "Snowboard Legacy",
+  "license": "",
+  "url": "",
+  "gain": -5.3
+ },
+ {
+  "file": "hagel_lofi.ogg",
+  "title": "Hagel Lofi",
+  "artist": "Snowboard Legacy",
+  "license": "",
+  "url": "",
+  "gain": -1.3
+ },
+ {
+  "file": "ratta.ogg",
+  "title": "Råtta",
+  "artist": "Snowboard Legacy",
+  "license": "",
+  "url": "",
+  "gain": -5.1
+ },
+ {
+  "file": "down_again.mp3",
+  "title": "Down Again",
+  "artist": "Melodic In Fusion",
+  "license": "CC BY 3.0",
+  "url": "https://archive.org/details/StartSomewhereMelodicInFusion",
+  "gain": -4.3
+ },
+ {
+  "file": "point_of_no_return.mp3",
+  "title": "Point Of No Return",
+  "artist": "Melodic In Fusion",
+  "license": "CC BY 3.0",
+  "url": "https://archive.org/details/MelodicInFusion",
+  "gain": -8.0
+ },
+ {
+  "file": "tumble_mat.mp3",
+  "title": "Tumble Mat",
+  "artist": "Sinkhole",
+  "license": "CC BY 3.0",
+  "url": "http://slower.net/sinkhole",
+  "gain": -2.7
+ },
+ {
+  "file": "my_little_victory.mp3",
+  "title": "My Little Victory",
+  "artist": "Voodoo Puppets",
+  "license": "CC BY 3.0",
+  "url": "https://archive.org/details/SCL095",
+  "gain": -4.0
+ },
+ {
+  "file": "lofi_hero.mp3",
+  "title": "Lo-Fi Hero",
+  "artist": "The Zombie Dandies",
+  "license": "CC BY 4.0",
+  "url": "https://freemusicarchive.org/music/The_Zombie_Dandies/Lo-Fi_Heroes/The_Zombie_Dandies_-_Lo-Fi_Heroes_-_03_Lo-Fi_Hero/",
+  "gain": -3.9
+ },
+ {
+  "file": "say_goodbye.mp3",
+  "title": "Say Goodbye",
+  "artist": "Vitne",
+  "license": "CC BY 3.0",
+  "url": "https://archive.org/details/Vitne-Lion",
+  "gain": -8.3
+ },
+ {
+  "file": "nobody_likes_you.mp3",
+  "title": "Nobody Likes You",
+  "artist": "The Grumbles",
+  "license": "CC BY 4.0",
+  "url": "https://archive.org/details/a-prety-bad-good",
+  "gain": -4.8
+ },
+ {
+  "file": "get_ready.mp3",
+  "title": "Get Ready",
+  "artist": "Mirva",
+  "license": "CC BY 3.0",
+  "url": "https://archive.org/details/Mirva-GetReady",
+  "gain": -4.1
+ },
+ {
+  "file": "too_much_to_deal_with.mp3",
+  "title": "Too Much to deal with",
+  "artist": "BrokeMC (prod. Dozer)",
+  "license": "CC BY 3.0 US",
+  "url": "https://freemusicarchive.org/music/BrokeMC/Seeing_Things/Too_Much_to_deal_with/",
+  "gain": -4.4
+ },
+ {
+  "file": "go_on_and_get_it.mp3",
+  "title": "Go On and Get It",
+  "artist": "MC J-Me (beat DJ Crash, remix Digi Hartatak)",
+  "license": "CC BY 3.0",
+  "url": "https://archive.org/details/go_on_and_get_it",
+  "gain": 0
+ },
+ {
+  "file": "stronger_living.mp3",
+  "title": "Stronger Living",
+  "artist": "CuzOH! Black feat. Wordsmith",
+  "license": "CC BY 4.0",
+  "url": "https://freemusicarchive.org/music/CuzOH_Black_Feat_Wordsmith/FrostWire_Creative_Commons_Mixtape_Volume_4/05_Wordsmith_Stronger_Living_The_Backstage_EP_FROSTCLICK_FROSTWIRE_CREATIVE_COMMONS_MIXTAPE_VOL_4/",
+  "gain": -6.0
+ }
+]

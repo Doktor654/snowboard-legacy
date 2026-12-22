@@ -21,6 +21,8 @@ var _colors: Array[Color] = [Style.RED, Style.GOLD, Style.TEAL, Style.PURPLE, Co
 var _ci := 0
 var _msg_left := 0.0
 var _queue: Array[Dictionary] = []
+var _song: Sticker
+var _song_left := 0.0
 
 
 func setup(s: Session, snd: Sound) -> void:
@@ -56,6 +58,11 @@ func setup(s: Session, snd: Sound) -> void:
 	_place(_msg, Vector2(0.5, 0), Vector2(0, 90)); _msg.visible = false
 	_big = Sticker.new(Style.GOLD, 76, 30)
 	_place(_big, Vector2(0.5, 0), Vector2(0, 170)); _big.visible = false
+	_song = Sticker.new(Style.INK, 32, 22)
+	_song.title.add_theme_color_override("font_color", Style.GOLD)
+	_place(_song, Vector2(1, 1), Vector2(-60, -140), true); _song.visible = false
+	sound.music.started.connect(show_song)
+	if sound.music.now: show_song(sound.music.now)
 	_build_logo()
 	_flash = ColorRect.new()
 	_flash.color = Color(0.96, 0.94, 0.9, 0)
@@ -117,6 +124,13 @@ func message(t: String) -> void:
 	_msg_left = 1.6
 
 
+## Låtskylten nere till höger
+func show_song(s: Dictionary) -> void:
+	_song.put(s.title, s.artist)
+	_song.slap(-2.0)
+	_song_left = 4.5
+
+
 func _on_trick(t: Dictionary) -> void:
 	if t.name == "":
 		return
@@ -149,6 +163,12 @@ func _process(dt: float) -> void:
 		_msg_left -= dt
 		if _msg_left <= 0.0:
 			_msg.peel()
+	if _song_left > 0.0:
+		_song_left -= dt
+		if _song_left <= 0.0:
+			_song.peel()
+	if visible and Input.is_action_just_pressed("next_song"):
+		sound.music.next()
 	_logo.modulate.a = move_toward(_logo.modulate.a, 1.0 if rider.waiting and session.from_top else 0.0, dt * 3.0)
 	_score.visible = _logo.modulate.a < 0.5
 	if _queue.size() and not _big.visible and rider.state == RiderBody.State.GROUND:

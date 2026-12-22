@@ -370,9 +370,33 @@ func _settings() -> void:
 	_list.add_child(_opt("Rumble", func() -> String: return "On" if Game.data.rumble else "Off", func(_d: int) -> void: Game.data.rumble = not Game.data.rumble; Game.rumble(0.5, 0.5, 0.2)))
 	_list.add_child(_opt("Grain", func() -> String: return "%d" % roundi(Game.data.grain * 10), func(d: int) -> void: Game.data.grain = clampf(Game.data.grain + d * 0.1, 0, 1.5); atmo.set_grain(Game.data.grain)))
 	_list.add_child(_opt("Fullscreen", func() -> String: return "On" if Game.data.fullscreen else "Off", func(_d: int) -> void: Game.data.fullscreen = not Game.data.fullscreen; Game.apply_window()))
-	_list.add_child(_btn("Next song", sound.next_track))
+	_list.add_child(_btn("Next song", func() -> void: sound.music.next(); _songs()))
+	_list.add_child(_btn("Songs and credits", _songs))
 	_list.add_child(_btn("Done", _back))
 	(_list.get_child(0) as Control).grab_focus()
+
+
+## Låtlistan med upphov och licens. Den som spelas nu är röd.
+func _songs() -> void:
+	var v := _page_new("Songs")
+	var g := GridContainer.new()
+	g.columns = 3
+	g.add_theme_constant_override("h_separation", 28)
+	g.add_theme_constant_override("v_separation", 2)
+	v.add_child(g)
+	var own := 0
+	for s: Dictionary in sound.music.songs:
+		if s.has("own") and s != sound.music.now:
+			own += 1
+			continue
+		var on: bool = s == sound.music.now
+		g.add_child(Style.label(s.title, 30, Style.RED if on else Style.INK))
+		g.add_child(Style.label(s.artist, 21, Style.RED if on else Style.INK, Style.pen()))
+		g.add_child(Style.label(s.license, 21, Style.TEAL, Style.pen()))
+	if own:
+		v.add_child(Style.label("+ %d of your own songs" % own, 24, Style.INK, Style.pen()))
+	v.add_child(Style.label("Sources and licence links are in CREDITS.md next to the game.", 21, Style.INK, Style.pen()))
+	v.add_child(Style.label("D-pad right (N) skips to the next song while you ride.", 21, Style.INK, Style.pen()))
 
 
 func _opt(t: String, get_: Callable, change: Callable) -> Button:

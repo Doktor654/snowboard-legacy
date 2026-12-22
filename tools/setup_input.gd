@@ -32,6 +32,7 @@ func _init() -> void:
 		"revert": [_btn(JOY_BUTTON_B), _key(KEY_F)],
 		"marker_set": [_btn(JOY_BUTTON_BACK), _key(KEY_T)],
 		"marker_go": [_btn(JOY_BUTTON_Y), _key(KEY_R)],
+		"next_song": [_btn(JOY_BUTTON_DPAD_RIGHT), _key(KEY_N)],
 		"pause": [_btn(JOY_BUTTON_START), _key(KEY_ESCAPE)],
 		"ui_accept": [_btn(JOY_BUTTON_A), _key(KEY_ENTER), _key(KEY_KP_ENTER), _key(KEY_SPACE)],
 		"ui_cancel": [_btn(JOY_BUTTON_B), _key(KEY_ESCAPE)],

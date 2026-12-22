@@ -8,9 +8,7 @@ var rider: RiderBody
 var _loops := {}
 var _vol := {}
 var _shots := {}
-var _music: AudioStreamPlayer
-var _list: Array[AudioStream] = []
-var _at := -1
+var music: Jukebox
 var duck := 0.0 ## 1 = pausad: dämpa världen
 
 
@@ -33,17 +31,15 @@ func _ready() -> void:
 	for n in SHOTS:
 		_shots[n] = _player(load("res://assets/audio/%s.wav" % n), "Sfx")
 		_shots[n].max_polyphony = 3
-	_music = _player(null, "Music")
-	_music.finished.connect(next_track)
+	music = Jukebox.new()
+	add_child(music)
 	apply_volumes()
-	_find_music()
-	next_track()
+	music.start()
 
 
 func silence() -> void:
 	set_process(false)
-	if _music.finished.is_connected(next_track):
-		_music.finished.disconnect(next_track)
+	music.silence()
 	for p in get_children():
 		if p is AudioStreamPlayer:
 			(p as AudioStreamPlayer).stop()
@@ -66,31 +62,6 @@ static func music_dir() -> String:
 	if OS.has_feature("editor"):
 		return ProjectSettings.globalize_path("res://music")
 	return OS.get_executable_path().get_base_dir().path_join("music")
-
-
-func _find_music() -> void:
-	for n: String in ["slask", "hagel_lofi", "ratta"]:
-		_list.append(load("res://assets/music/%s.ogg" % n))
-	var dir := music_dir()
-	if DirAccess.dir_exists_absolute(dir): # egna låtar: lägg mp3, ogg eller wav här
-		for f in DirAccess.get_files_at(dir):
-			var p := dir.path_join(f)
-			var s: AudioStream = null
-			match f.get_extension().to_lower():
-				"mp3": s = AudioStreamMP3.load_from_file(p)
-				"ogg": s = AudioStreamOggVorbis.load_from_file(p)
-				"wav": s = AudioStreamWAV.load_from_file(p)
-			if s:
-				_list.append(s)
-	_list.shuffle()
-
-
-func next_track() -> void:
-	if _list.is_empty():
-		return
-	_at = (_at + 1) % _list.size()
-	_music.stream = _list[_at]
-	_music.play()
 
 
 func play(n: String, vol := 1.0, pitch := 1.0) -> void:
