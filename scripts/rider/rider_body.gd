@@ -21,6 +21,8 @@ signal teleported
 
 const COM := 0.9
 const UP := Vector3.UP
+const SKID := deg_to_rad(72.0) ## Så mycket står brädan på tvären i full broms
+const SKID_MIN := deg_to_rad(15.0)
 
 var field: SnowField
 var rails: Array[GrindRail] = []
@@ -65,6 +67,7 @@ var air_time := 0.0
 var land_eta := 9.0
 var land_n := UP
 var from_rail := false
+var _kept := false ## Vinkeln från avstampet hålls tills spelaren vrider själv
 var _flip_armed := false
 var _air_tick := 0
 var _air_peak := 0.0
@@ -212,7 +215,7 @@ func _tilt(n: Vector3) -> Quaternion:
 
 ## Dit nosen faktiskt pekar, med sladd och pågående revert
 func _board_yaw() -> float:
-	return nose_yaw() + brake * brake_side * deg_to_rad(72.0) + smoothstep(0.0, 1.0, revert_t) * PI * revert_dir
+	return nose_yaw() + brake * brake_side * SKID + smoothstep(0.0, 1.0, revert_t) * PI * revert_dir
 
 
 func _ground_q() -> Quaternion:
@@ -251,7 +254,7 @@ func _ground(dt: float) -> void:
 	rate *= lerpf(1.0, t.charge_steer, charge) * (1.0 - 0.35 * tuck) * smoothstep(-0.5, 2.5, spd)
 	heading -= rate * dt
 	_up_left = maxf(0.0, _up_left - dt)
-	if (spd < 3.5 or _up_left > 0.0) and absf(x) < 0.2: # nästan stilla eller nyss uppe: vänd lugnt nedför
+	if (spd < 3.5 or _up_left > 0.0) and absf(x) < 0.2 and not inp.jump: # nästan stilla eller nyss uppe: vänd lugnt nedför
 		var fall := Vector3(n.x, 0, n.z)
 		var ad := angle_difference(heading, dir_yaw(fall))
 		if fall.length() > 0.02 and absf(ad) > 0.6:
@@ -430,7 +433,7 @@ func _take_off(v: Vector3) -> void:
 	land_eta = 9.0
 	_air_peak = 0.0
 	brake = 0.0; revert_t = 0.0; slip = 0.0
-	from_rail = false
+	from_rail = false; _kept = false
 	_go(State.AIR)
 	_predict()
 	took_off.emit()
@@ -504,13 +507,27 @@ func _rotate_air(dt: float) -> void:
 		win = PI * 0.5 + 0.1
 	if free_f > 0.5:
 		flip_rate = _aim(flip, flip_rate, 0.0, TAU, t.flip_max, t.flip_help, dt)
-	if free > 0.5 and not from_rail:
+	_kept = free > 0.5 and absf(se) >= SKID_MIN and (_kept or _keeps_angle(se))
+	var keep := _kept
+	if free > 0.5 and not from_rail and not keep:
 		spin_rate = _aim(spin, spin_rate, se - spin, PI, spin_cap, t.spin_help, dt)
 	var calm_f := 1.0 if absf(flip_rate) < 0.6 and absf(fe) < 0.5 else 0.0
-	_assist_axis(true, se, win, near * free, dt)
+	if not keep:
+		_assist_axis(true, se, win, near * free, dt)
 	_assist_axis(false, fe, win, maxf(near, calm_f * 0.4) * free_f, dt)
 	spin += spin_rate * dt
 	flip += flip_rate * dt
+
+
+## Vriden bräda i avstampet utan egentlig spin: den ska hålla sin vinkel hela vägen, inte rätas upp.
+## off = vinkel mot närmaste rena landning. Riktigt små fel får landningshjälpen fortfarande städa.
+func _keeps_angle(off: float) -> bool:
+	if from_rail or absf(off) < SKID_MIN:
+		return false
+	var left := clampf(land_eta, 0.0, 3.0)
+	var total := spin + spin_rate * (1.0 - exp(-t.spin_drag * left)) / t.spin_drag
+	var lim := t.keep_angle_deg
+	return maxf(absf(total), absf(spin)) < deg_to_rad(lim)
 
 
 func _rot_step(r: float, target: float, amount: float, accel: float, dt: float) -> float:
@@ -566,11 +583,11 @@ func _predict() -> void:
 	land_n = UP
 
 
-func landing_error(n: Vector3) -> float:
+func landing_error(n: Vector3, only_tilt := false) -> float:
 	var b := Basis(cur_q)
 	var vp := velocity - n * velocity.dot(n)
 	var tilt := b.y.angle_to(n)
-	if vp.length() < 1.5:
+	if vp.length() < 1.5 or only_tilt:
 		return tilt
 	var nose := -b.z
 	nose -= n * nose.dot(n)
@@ -581,8 +598,12 @@ func landing_error(n: Vector3) -> float:
 
 
 func _land(y: float, n: Vector3) -> void:
-	var err := rad_to_deg(landing_error(n))
 	var held := grab != RiderInput.Grab.NONE
+	# landar i samma vridna vinkel som i avstampet: det blir en sladd, inte ett fel
+	var flat := velocity - n * velocity.dot(n)
+	var skid := flat.length() > 1.5 and not from_rail and (_kept or absf(spin) < deg_to_rad(t.keep_angle_deg)) \
+		and absf(_nearest(dir_yaw(-Basis(cur_q).z) - dir_yaw(flat), PI)) >= SKID_MIN
+	var err := rad_to_deg(landing_error(n, skid))
 	global_position.y = y
 	var impact := -velocity.dot(n)
 	var vp := velocity - n * velocity.dot(n)
@@ -599,6 +620,12 @@ func _land(y: float, n: Vector3) -> void:
 	var travel := dir_yaw(vp) if vp.length() > 0.8 else hn
 	switch_stance = absf(angle_difference(hn, travel)) > PI * 0.5
 	heading = wrapf(hn + (PI if switch_stance else 0.0), -PI, PI)
+	if skid:
+		var off := angle_difference(travel, heading)
+		brake_side = signf(off)
+		brake = minf(absf(off) / SKID, 1.0)
+		_brake_v = 0.0
+		heading = wrapf(heading - brake * brake_side * SKID, -PI, PI)
 	ground_n = n
 	velocity = vp
 	var q := Landing.CLEAN

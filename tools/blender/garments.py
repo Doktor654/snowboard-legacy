@@ -108,11 +108,19 @@ G = {}
 def garment(fn): G[fn.__name__] = fn; return fn
 
 
-@garment
-def tee():
-    f = top_form(.022, [(.68, .180, .244, 0), (.90, .177, .240, 0), (1.12, .174, .236, .003), (1.28, .156, .216, 0), (1.37, .11, .175, 0)], ([A - AX * .04, ON(.3), ON(.7), ON(1.02)], [.074, .078, .083, .088]))
-    v, q = build(f, (-.24, -.52, .68), (.24, .52, 1.56), .0095, [neck_cut(-.020, .086), hem_cut(.745), sleeve_cut(.268)])
-    pin = smooth(.026, .008, np.abs(neck_cut(-.020, .086)(v))) * (v[:, 2] > 1.38); return v, q, dict(pin=pin, off=0, grow=.006, bend=48, stiff=22, mass=.33, relax=18, gravity=.7, frames=28)
+HEM = dict(tee_s=.880, tee_m=.810, tee_l=.745, hoodie_s=.885, hoodie_m=.830, hoodie_l=.775, jacket_s=.880, jacket_m=.805, jacket_l=.735)  # fållens höjd: kort, normal, lång
+def sized(fn):  # samma plagg i tre längder
+    for c in 'sml': n = fn.__name__ + '_' + c; G[n] = (lambda h: lambda: fn(h))(HEM[n])
+    return fn
+
+
+@sized
+def tee(h):
+    n = smooth(.76, .88, h) * .012  # korta plagg hänger lite smalare
+    f = top_form(.022, [(h - .065, .176 - n, .240 - n, 0), (h + .12, .175 - n, .237 - n, 0), (1.14, .174, .236, .003), (1.28, .156, .216, 0), (1.37, .11, .175, 0)], ([A - AX * .04, ON(.3), ON(.7), ON(1.02)], [.074, .078, .083, .088]))
+    v, q = build(f, (-.24, -.52, h - .065), (.24, .52, 1.56), .0095, [neck_cut(-.020, .086), hem_cut(h), sleeve_cut(.268)])
+    pin = np.maximum(smooth(.026, .008, np.abs(neck_cut(-.020, .086)(v))) * (v[:, 2] > 1.38), .6 * smooth(h + .030, h + .010, v[:, 2]) * ~on_arm(left(v)))  # fållen hålls nere, annars kryper tröjan upp
+    return v, q, dict(pin=pin, off=0, grow=.006, bend=48, stiff=22, mass=.33, relax=18, gravity=.7, frames=28)
 
 
 @garment
@@ -120,17 +128,19 @@ def bandana():
     import gear; v, q, pin, B, uv = gear.bandana_form(); return v, q, dict(uv=uv, pin=pin, grow=.035, bend=2.2, relax=3, stiff=16, gravity=1.0, mass=.22, frames=26, selfc=False, coll=(B.v, B.q))
 
 
-@garment
-def hoodie():
-    f = top_form(.024, [(.76, .150, .222, 0), (.815, .152, .222, 0), (.85, .176, .240, 0), (.95, .176, .240, 0), (1.15, .172, .234, .004), (1.28, .154, .216, 0), (1.37, .11, .175, 0)], ([A - AX * .04, ON(.35), E, OF(.45), OF(.80), OF(.86), OF(1.12)], [.082, .079, .070, .068, .064, .040, .037]))
-    v, q = build(f, (-.24, -.78, .72), (.24, .78, 1.56), .0098, [neck_cut(.006, .086), hem_cut(.775), sleeve_cut(.285 + .272)]); u = u_arm(left(v)); oa = on_arm(left(v))
-    pin = np.maximum(smooth(.030, .010, np.abs(neck_cut(.006, .086)(v))) * (v[:, 2] > 1.38), np.maximum(smooth(.840, .820, v[:, 2]) * ~oa, smooth(.505, .520, u) * oa)); return v, q, dict(pin=pin, off=.004, grow=.010, bend=36, relax=6, stiff=22, gravity=.7, mass=.35, frames=28)
+@sized
+def hoodie(h):
+    k = smooth(.79, .88, h); w = lambda a, b: a + (b - a) * k  # muddens vidd: korta sitter tajtare på höften
+    f = top_form(.024, [(h - .015, w(.150, .146), w(.222, .206), 0), (h + .040, w(.152, .148), w(.222, .208), 0), (h + .080, w(.174, .168), w(.238, .230), 0), (1.15, .172, .234, .004), (1.28, .154, .216, 0), (1.37, .11, .175, 0)], ([A - AX * .04, ON(.35), E, OF(.45), OF(.80), OF(.86), OF(1.12)], [.082, .079, .070, .068, .064, .040, .037]))
+    v, q = build(f, (-.24, -.78, h - .055), (.24, .78, 1.56), .0098, [neck_cut(.006, .086), hem_cut(h), sleeve_cut(.285 + .272)]); u = u_arm(left(v)); oa = on_arm(left(v))
+    pin = np.maximum(smooth(.030, .010, np.abs(neck_cut(.006, .086)(v))) * (v[:, 2] > 1.38), np.maximum(smooth(h + .065, h + .045, v[:, 2]) * ~oa, smooth(.505, .520, u) * oa)); return v, q, dict(pin=pin, off=.004, grow=.010, bend=36, relax=6, stiff=22, gravity=.7, mass=.35, frames=28)
 
 
-@garment
-def jacket():
-    f = top_form(.040, [(.70, .190, .258, 0), (.80, .188, .256, 0), (.95, .188, .256, 0), (1.15, .186, .250, .004), (1.29, .168, .230, 0), (1.38, .12, .185, 0)], ([A - AX * .05, ON(.35), E, OF(.45), OF(.85), OF(1.12)], [.100, .096, .086, .082, .074, .066]))
-    v, q = build(f, (-.28, -.80, .68), (.28, .80, 1.58), .0100, [neck_cut(.012, .098, .17), hem_cut(.735, -.012), sleeve_cut(.285 + .290)]); u = u_arm(left(v)); oa = on_arm(left(v))
+@sized
+def jacket(h):
+    n = smooth(.78, .88, h) * .016
+    f = top_form(.040, [(h - .035, .188 - n, .256 - n, 0), (h + .15, .187 - n, .255 - n, 0), (1.15, .186, .250, .004), (1.29, .168, .230, 0), (1.38, .12, .185, 0)], ([A - AX * .05, ON(.35), E, OF(.45), OF(.85), OF(1.12)], [.100, .096, .086, .082, .074, .066]))
+    v, q = build(f, (-.28, -.80, h - .055), (.28, .80, 1.58), .0100, [neck_cut(.012, .098, .17), hem_cut(h, -.012 * (h < .78)), sleeve_cut(.285 + .290)]); u = u_arm(left(v)); oa = on_arm(left(v))
     pin = np.maximum(smooth(.050, .015, np.abs(neck_cut(.012, .098, .17)(v))) * (v[:, 2] > 1.38), smooth(.555, .570, u) * oa * .8); return v, q, dict(pin=pin, off=.016, grow=.010, bend=70, relax=5, stiff=26, gravity=.7, mass=.35, frames=28)
 
 
@@ -147,18 +157,18 @@ def pants():
 
 
 def sag_form(p):
-    fr = np.array([1., 0, 0]); a = lambda t: lerp(H, K, t); b = lambda t: lerp(K, N, t); q = left(p); d = tube_z(q, [(.620, .110, .150, .004), (.68, .146, .205, -.002), (.75, .152, .222, -.006), (.80, .142, .220, -.006), (.845, .124, .212, -.004), (.92, .124, .212, -.004)])
-    return sdf.smin(d, sdf.chain(q, [a(.45), a(.60), a(.85), K + fr * .008, b(.35), b(.72), b(1.0), b(1.0) + np.array([.004, .006, -.10])], [.108, .114, .119, .122, .124, .130, .134, .136], .02), .04)
+    fr = np.array([1., 0, 0]); a = lambda t: lerp(H, K, t); b = lambda t: lerp(K, N, t); q = left(p); d = tube_z(q, [(.600, .108, .160, .006), (.66, .142, .222, .002), (.73, .150, .238, -.006), (.78, .146, .238, -.006), (.825, .134, .231, -.004), (.90, .134, .231, -.004)])
+    return sdf.smin(d, sdf.chain(q, [a(.48), a(.62), a(.85), K + fr * .008, b(.35), b(.72), b(1.0), b(1.0) + np.array([.004, .006, -.10])], [.100, .106, .110, .113, .118, .127, .136, .142], .02), .06)
 
 
-SAG_W = lambda p: .846 + .06 * p[:, 0]  # linningen vilar på nedre delen av rumpan
+SAG_W = lambda p: .824 + .04 * p[:, 0]  # linningen hänger under rumpan
 
 
 @garment
 def sag():
     """Byxor med häng: låg midja, lågt gren och tyg som samlas över kängorna."""
     v, q = build(sag_form, (-.28, -.52, .02), (.32, .52, .95), .0104, [lambda p: SAG_W(p) - p[:, 2], lambda p: p[:, 2] - .040]); pin = smooth(-.045, -.020, v[:, 2] - SAG_W(v))
-    return v, q, dict(pin=pin, off=0, boots=True, grow=.060, bend=34, relax=3, stiff=20, mass=.42, frames=34)
+    return v, q, dict(pin=pin, off=0, boots=True, grow=.034, bend=46, relax=4, stiff=20, mass=.42, frames=34)
 
 
 def run(n):

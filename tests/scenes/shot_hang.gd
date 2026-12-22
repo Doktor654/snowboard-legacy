@@ -2,6 +2,17 @@ extends TestHarness
 ## Byxor med häng i poser och grabs, bakifrån och framifrån. --shot hang
 const P := ["ride", "tuck", "crouch", "pop", "air", "carve_heel", "deep_heel", "deep_toe", "grind", "flip", "grab_nose", "grab_tail", "grab_melon", "grab_indy_b", "grab_method_b", "grab_stalefish", "grab_seatbelt", "stoked"]
 func run() -> void:
+	if part == "min": # spelarens sparade kläder: åka, svänga, hoppa, spinna, landa
+		main.panel.visible = false
+		var look: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("user://save.json")).look
+		main.vis.apply_look(Looks.DEFAULT.merged(look, true))
+		var c := Camera3D.new(); c.fov = 34; main.add_child(c); var i := 0
+		await at(60, -6, 15.0)
+		for m: Array in [[0.0, 0.0, false, 0.5], [0.9, 0.0, false, 0.6], [-0.9, 0.0, false, 0.7], [0.0, 1.0, false, 0.4], [0.0, 0.0, true, 0.35], [0.9, 0.0, false, 0.25], [0.9, 0.0, false, 0.25], [0.0, 0.0, false, 0.6]]:
+			left(m[0], m[1]); button(JOY_BUTTON_A, m[2]); await secs(m[3])
+			var p: Vector3 = main.vis.global_position; var sd := Vector3([2.6, -2.2][i % 2], 0.9, 2.0 if i % 3 else -2.4)
+			c.look_at_from_position(p + sd, p + Vector3(0, 0.85, 0)); c.make_current(); await shot("hang_min_%d" % i); i += 1
+		left(0); return
 	if part == "spel": # i backen, bakifrån som när man åker
 		main.panel.visible = false
 		var i := 0
