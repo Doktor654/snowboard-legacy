@@ -9,7 +9,7 @@ var tuning: RideTuning
 var testing := false ## Tester läser och skriver aldrig spelarens filer
 var data := {
 	"challenges": {}, "best_score": 0, "best_combo": 0,
-	"goofy": false, "music": 0.6, "sfx": 0.9, "rumble": true, "fullscreen": true, "grain": 1.0,
+	"goofy": false, "music": 0.6, "sfx": 0.9, "rumble": true, "fullscreen": true, "grain": 1.0, "picture": "current",
 	"look": Looks.DEFAULT.duplicate(),
 }
 
