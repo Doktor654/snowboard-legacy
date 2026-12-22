@@ -11,6 +11,7 @@ func _ready() -> void:
 	DisplayServer.window_set_size(Vector2i(1280, 720))
 	var h: TestHarness = load("res://tests/scenes/shot_%s.gd" % name_.get_slice(":", 0)).new()
 	h.part = name_.get_slice(":", 1) if ":" in name_ else ""
+	h.own_pad()
 	add_child(h)
 	h.main = load("res://scenes/main.tscn").instantiate()
 	if h.has_method("before"):

@@ -1,7 +1,7 @@
 shader_type sky;
-uniform vec3 zenith : source_color = vec3(0.36, 0.48, 0.66);
-uniform vec3 mid : source_color = vec3(0.80, 0.72, 0.64);
-uniform vec3 horizon : source_color = vec3(0.97, 0.79, 0.56);
+uniform vec3 zenith : source_color = vec3(0.30, 0.46, 0.70);
+uniform vec3 mid : source_color = vec3(0.74, 0.73, 0.72);
+uniform vec3 horizon : source_color = vec3(0.98, 0.80, 0.58);
 uniform vec3 haze : source_color = vec3(0.90, 0.74, 0.57);
 float h1(float n) { return fract(sin(n) * 43758.5453); }
 float vn(float x) { float i = floor(x); float f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(h1(i), h1(i + 1.0), f); }
@@ -30,7 +30,7 @@ void sky() {
 			vec3 m = mix(vec3(0.42, 0.45, 0.58), vec3(1.0, 0.86, 0.70), lit);
 			float rock = smoothstep(0.60, 0.80, vn2(vec2(a * 60.0, y * 140.0)) + (0.05 - (hgt - y)) * 1.2);
 			m = mix(m, vec3(0.30, 0.29, 0.34), rock * 0.6);
-			c = mix(m, haze, 0.62 - fi * 0.13 + smoothstep(0.10, -0.06, y) * 0.35);
+			c = mix(m, haze, 0.52 - fi * 0.13 + smoothstep(0.10, -0.06, y) * 0.35);
 		}
 	}
 	COLOR = c;

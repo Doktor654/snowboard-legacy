@@ -118,10 +118,10 @@ func _chunk_data(i: int) -> Array:
 	return [arr, faces]
 
 
-## Ritar ett spår. a/b = föregående och nuvarande position, axis = brädans riktning i xz.
-func paint(a: Vector3, b: Vector3, axis: Vector3, half_len: float, half_wid: float, depth: float) -> void:
+## Ritar en bit spår mellan två tvärsnitt, se SnowTracks.paint
+func paint(a: Dictionary, b: Dictionary) -> void:
 	for t in tracks:
-		t.paint(a, b, axis, half_len, half_wid, depth)
+		t.paint(a, b)
 
 
 func clear_tracks() -> void:

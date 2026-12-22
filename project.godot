@@ -583,3 +583,9 @@ common/max_physics_steps_per_frame=12
 jolt_physics_3d/simulation/velocity_steps=40
 jolt_physics_3d/simulation/position_steps=14
 jolt_physics_3d/simulation/baumgarte_stabilization_factor=0.35
+
+[rendering]
+
+textures/default_filters/anisotropic_filtering_level=4
+lights_and_shadows/directional_shadow/size=8192
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality=3

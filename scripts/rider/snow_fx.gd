@@ -1,17 +1,34 @@
 class_name SnowFx
 extends Node3D
-## Spår i snön, sprut från kanten, landningsmoln, gnistor och lätta flingor i luften.
+## Spår i snön, snösprut i tre lager (fint puder, klumpar, dis), landningsmoln, gnistor och lätta flingor i luften.
+## Sprutets rörelse räknas i spray_move.gdshader och ritas av spray.gdshader.
+
+const JOINT := 0.05 ## Meter mellan spårets tvärsnitt
+const HALF := 0.62 ## Halva effektiva kanten
+## Lagren i det löpande sprutet och i landningen: antal, livstid och shadervärden
+const LAYERS := {
+	"fine": {"n": 9000, "burst_n": 3600, "life": 0.95, "move": {"size": Vector2(0.0035, 0.0085), "density": 0.95, "drag": 2.6, "gravity": 8.2, "scatter": 0.34, "lift": 0.8},
+		"draw": {"streak": 0.010, "soft": 0.02, "near_fade": Vector2(0.8, 1.9), "fill": 0.85, "glow": 1.6}},
+	"lump": {"n": 700, "burst_n": 240, "life": 0.95, "move": {"size": Vector2(0.008, 0.028), "density": 1.0, "drag": 0.5, "gravity": 10.5, "scatter": 0.30, "bounce": 0.35, "lift": 0.55},
+		"draw": {"soft": 0.012, "near_fade": Vector2(0.7, 1.5), "fill": 0.45, "glow": 0.3}},
+	"haze": {"n": 420, "burst_n": 180, "life": 1.5, "move": {"size": Vector2(0.10, 0.24), "grow": 3.0, "density": 0.27, "fade": 0.05, "drag": 3.4, "gravity": 0.5, "scatter": 0.42, "swirl": 0.32, "lift": 0.35},
+		"draw": {"soft": 0.35, "near_fade": Vector2(1.0, 3.2), "erode": 0.85, "fill": 0.72, "glow": 1.2}},
+}
 
 var rider: RiderBody
 var terrain: Terrain
 var vis: RiderVisual
-var _spray: GPUParticles3D
-var _cloud: GPUParticles3D
-var _clump: GPUParticles3D
-var _burst: GPUParticles3D
+var _jet := {} ## Löpande sprut, lagernamn -> GPUParticles3D
+var _bursts: Array[Dictionary] = [] ## Två uppsättningar, så att en ny puff inte raderar den förra
+var _burst_i := 0
+var _burst_t := 0.0
 var _spark: GPUParticles3D
 var _flakes: GPUParticles3D
-var _prev := Vector3.INF
+var _joint := {} ## Spårets senaste tvärsnitt
+var _run := 0.0 ## Meter sedan spåret började
+var _dent := 0.0 ## Djupare spår precis efter en landning
+var _last := Vector3.INF
+var _amt := 0.0
 static var _soft: Texture2D
 
 
@@ -30,11 +47,12 @@ func setup(r: RiderBody, t: Terrain, v: RiderVisual) -> void:
 		gt.fill_from = Vector2(0.5, 0.5); gt.fill_to = Vector2(1.0, 0.5)
 		gt.width = 64; gt.height = 64
 		_soft = gt
-	_spray = _emitter(2600, 0.8, 0.016, 0.030, Color(0.97, 0.98, 1.0, 1.0), 9.8, 26.0)
-	_clump = _emitter(260, 0.75, 0.04, 0.075, Color(0.93, 0.95, 1.0, 0.95), 11.0, 22.0)
-	_cloud = _emitter(170, 0.95, 0.16, 0.60, Color(0.86, 0.90, 0.99, 0.15), 2.2, 34.0)
-	_burst = _emitter(420, 0.9, 0.03, 0.13, Color(0.90, 0.93, 1.0, 0.55), 7.0, 80.0)
-	_burst.one_shot = true; _burst.explosiveness = 0.95; _burst.emitting = false
+	for i in 2:
+		_bursts.append({})
+	for k: String in ["haze", "fine", "lump"]:
+		_jet[k] = _layer(k, false)
+		for b in _bursts:
+			b[k] = _layer(k, true)
 	_spark = _emitter(120, 0.35, 0.012, 0.03, Color(1.0, 0.62, 0.22, 1.0), 9.8, 30.0)
 	((_spark.draw_pass_1 as QuadMesh).material as StandardMaterial3D).emission_enabled = true
 	((_spark.draw_pass_1 as QuadMesh).material as StandardMaterial3D).emission = Color(4.0, 1.9, 0.5)
@@ -48,7 +66,39 @@ func setup(r: RiderBody, t: Terrain, v: RiderVisual) -> void:
 	r.landed.connect(_on_land)
 	r.bailed.connect(func(_c: String) -> void: _puff(1.0))
 	r.reverted.connect(func() -> void: _puff(0.35))
-	r.teleported.connect(func() -> void: _prev = Vector3.INF)
+	r.teleported.connect(func() -> void: _joint = {}; _last = Vector3.INF; _burst_t = 0.0)
+
+
+## Ett lager snösprut
+func _layer(k: String, burst: bool) -> GPUParticles3D:
+	var c: Dictionary = LAYERS[k]
+	var p := GPUParticles3D.new()
+	p.amount = c.burst_n if burst else c.n
+	p.lifetime = c.life * (1.25 if burst else 1.0)
+	p.local_coords = false; p.fixed_fps = 0; p.interpolate = false
+	p.use_fixed_seed = true; p.seed = hash(k) + int(burst) # utan eget frö drar varje omstart ett tal ur spelets slump
+	p.visibility_aabb = AABB(Vector3(-40, -20, -40), Vector3(80, 40, 80))
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/spray_move.gdshader")
+	for n: String in c.move:
+		m.set_shader_parameter(n, c.move[n])
+	p.process_material = m
+	var q := QuadMesh.new()
+	var d := ShaderMaterial.new()
+	d.shader = load("res://shaders/spray.gdshader")
+	d.set_shader_parameter("atlas", load("res://assets/textures/spray_%s.png" % ("lump" if k == "lump" else "cloud")))
+	for n: String in c.draw:
+		d.set_shader_parameter(n, c.draw[n])
+	d.render_priority = 0 if k == "haze" else 1
+	q.material = d
+	p.draw_pass_1 = q
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.amount_ratio = 0.0
+	p.emitting = false
+	if burst:
+		p.one_shot = true; p.explosiveness = 0.88
+	add_child(p)
+	return p
 
 
 func _emitter(n: int, life: float, s0: float, s1: float, col: Color, grav: float, spread: float) -> GPUParticles3D:
@@ -80,8 +130,7 @@ func _emitter(n: int, life: float, s0: float, s1: float, col: Color, grav: float
 	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	mat.vertex_color_use_as_albedo = true
 	mat.albedo_texture = _soft
-	mat.proximity_fade_enabled = s1 > 0.2; mat.proximity_fade_distance = 0.4
-	if s1 > 0.05: # inga stora suddiga prickar mot linsen
+	if s1 > 0.031: # inga stora suddiga prickar mot linsen
 		mat.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
 		mat.distance_fade_min_distance = 1.2; mat.distance_fade_max_distance = 3.6
 	q.material = mat
@@ -92,37 +141,59 @@ func _emitter(n: int, life: float, s0: float, s1: float, col: Color, grav: float
 	return p
 
 
-func _aim(p: GPUParticles3D, pos: Vector3, dir: Vector3, board: Vector3, v0: float, v1: float) -> void:
-	p.global_position = pos
-	var m := p.process_material as ParticleProcessMaterial
-	m.direction = dir.normalized()
-	m.initial_velocity_min = v0; m.initial_velocity_max = v1
-	p.rotation.y = 0.0
-	m.emission_box_extents = Vector3(absf(board.x) * 0.62 + 0.05, 0.03, absf(board.z) * 0.62 + 0.05)
+## Brädans riktning längs snön
+func _axis() -> Vector3:
+	return -Basis(rider.cur_q).z
 
 
-func _physics_process(_dt: float) -> void:
+# ---------------------------------------------------------------- spår
+
+func _physics_process(dt: float) -> void:
 	if rider == null:
 		return
 	var p := rider.global_position
+	_dent = move_toward(_dent, 0.0, dt * 3.0)
 	if rider.state == RiderBody.State.GROUND and not rider.waiting:
-		var axis := -Basis(rider.cur_q).z
-		axis.y = 0; axis = axis.normalized()
-		if _prev != Vector3.INF and _prev.distance_to(p) < 2.0 and _prev.distance_to(p) > 0.001:
-			var e := clampf(absf(rider.lean) / 0.8, 0.0, 1.0)
-			var side := Vector3(-axis.z, 0, axis.x) * signf(rider.lean) * e * 0.09
-			var depth := clampf(0.30 + 0.45 * e + 0.35 * rider.brake + 0.5 * rider.in_powder, 0.0, 1.0)
-			terrain.paint(_prev + side, p + side, axis, 0.60, lerpf(0.135, 0.055, e), depth)
-		_prev = p
+		var e := clampf(absf(rider.lean) / 0.8, 0.0, 1.0)
+		var ax := _axis(); ax.y = 0; ax = ax.normalized()
+		var v := Vector3(rider.velocity.x, 0, rider.velocity.z)
+		var across := absf(ax.cross(v.normalized()).y) if v.length() > 0.5 else 0.0 # hur mycket brädan ligger på tvären
+		var half := clampf(lerpf(0.125, 0.05, smoothstep(0.1, 0.7, e)) + HALF * across, 0.045, 0.66)
+		var depth := clampf(0.20 + 0.50 * e + 0.30 * rider.brake + 0.55 * rider.in_powder + 0.5 * _dent, 0.0, 1.0)
+		var churn := clampf(across * 1.6 + rider.brake * 0.4 + rider.in_powder * 0.3 + _dent * 0.6, 0.0, 1.0)
+		var side := Vector3(-ax.z, 0, ax.x) * signf(rider.lean) * e * 0.10
+		_track(p + side, half, depth, signf(rider.lean) * smoothstep(0.08, 0.5, e) * (1.0 - smoothstep(0.3, 0.8, across)), churn)
 	elif rider.state == RiderBody.State.BAIL and p.y < rider.field.height(p.x, p.z) + 0.1:
-		if _prev != Vector3.INF and _prev.distance_to(p) < 2.0:
-			terrain.paint(_prev, p, Vector3(1, 0, 0), 0.35, 0.35, 0.7)
-		_prev = p
+		_track(p, 0.32, 0.65, 0.0, 1.0)
 	else:
-		_prev = Vector3.INF
+		_joint = {}
 
 
-func _process(_dt: float) -> void:
+func _track(p: Vector3, half: float, depth: float, edge: float, churn: float) -> void:
+	if _joint.is_empty() or _joint.pos.distance_to(p) > 2.0:
+		_run = 0.0
+		_joint = {"pos": p, "side": Vector3.ZERO, "half": half, "depth": 0.0, "edge": edge, "churn": churn, "along": 0.0}
+		return
+	var d: Vector3 = p - _joint.pos; d.y = 0
+	var l := d.length()
+	if l < JOINT:
+		return
+	d /= l
+	var side := Vector3(-d.z, 0, d.x)
+	if _joint.side == Vector3.ZERO:
+		_joint.side = side
+	_run += l
+	var b := {"pos": p, "side": side, "half": lerpf(_joint.half, half, 0.5), "depth": depth * smoothstep(0.0, 0.35, _run),
+		"edge": lerpf(_joint.edge, edge, 0.4), "churn": lerpf(_joint.churn, churn, 0.5), "along": _joint.along + l}
+	terrain.paint(_joint, b)
+	if b.along > 24.0: # håll talet litet så att bruset i spåret blir jämnt
+		b.along = 0.0
+	_joint = b
+
+
+# ---------------------------------------------------------------- sprut
+
+func _process(dt: float) -> void:
 	if rider == null:
 		return
 	var p := vis.global_position
@@ -131,42 +202,108 @@ func _process(_dt: float) -> void:
 		_flakes.global_position = cam.global_position - cam.global_basis.z * 9.0
 	var v := rider.velocity
 	var spd := v.length()
-	var amt := 0.0
-	var cloud := 0.0
-	if rider.state == RiderBody.State.GROUND and spd > 1.0:
+	if _last == Vector3.INF or _last.distance_to(p) > 3.0:
+		_last = p
+	var amt := 0.0; var wake := 0.0; var haze := 0.0; var lumps := 0.0
+	var ground := rider.state == RiderBody.State.GROUND
+	if ground and spd > 1.0:
+		var n := rider.ground_n
+		var ax := _axis()
+		var vd := v / spd
 		var e := clampf(absf(rider.lean) / 0.8, 0.0, 1.0)
-		var sl := clampf(absf(rider.slip) * 3.0, 0.0, 1.0)
-		amt = clampf((e * 0.55 + sl * 0.6 + rider.brake * 1.0 + rider.in_powder * 0.6) * spd / 13.0, 0.0, 1.0)
-		cloud = clampf((sl * 0.5 + rider.brake + rider.in_powder * 0.9 + maxf(e - 0.6, 0.0)) * spd / 15.0, 0.0, 1.0)
-		var axis := -Basis(rider.cur_q).z
-		var out := v.normalized().cross(Vector3.UP) * -signf(rider.lean) # snön kastas utåt i svängen
-		var dir := out * (0.5 + e) + Vector3.UP * (0.55 + 0.4 * rider.brake) + v.normalized() * (0.7 + rider.brake)
-		var sd := v.normalized().cross(Vector3.UP) * signf(rider.lean) * 0.10
-		_aim(_spray, p + sd + Vector3.UP * 0.04, dir, axis, spd * 0.18, spd * 0.52 + 0.8)
-		_aim(_clump, p + sd + Vector3.UP * 0.04, dir, axis, spd * 0.15, spd * 0.42 + 0.6)
-		_aim(_cloud, p + Vector3.UP * 0.1, dir + Vector3.UP * 0.3, axis, spd * 0.08, spd * 0.32)
-	elif rider.state == RiderBody.State.BAIL:
-		amt = clampf(spd / 14.0, 0.0, 0.6); cloud = amt * 0.45
-		_aim(_clump, p, v.normalized() + Vector3.UP, Vector3(1, 0, 1), 1.0, spd * 0.4 + 1.0)
-		_aim(_spray, p, v.normalized() + Vector3.UP, Vector3(1, 0, 1), 1.0, spd * 0.5 + 1.0)
-		_aim(_cloud, p, v.normalized() + Vector3.UP, Vector3(1, 0, 1), 0.5, spd * 0.3 + 0.5)
-	_spray.amount_ratio = maxf(amt, 0.001); _spray.emitting = amt > 0.02
-	_clump.amount_ratio = maxf(amt * amt, 0.001); _clump.emitting = amt > 0.25
-	_cloud.amount_ratio = maxf(cloud, 0.001); _cloud.emitting = cloud > 0.04
+		var m := (ax.cross(n)).normalized() # rakt ut från kanten
+		var plow := m.dot(v) # så fort kanten skrapar i sidled
+		var toside := signf(plow) if absf(plow) > 1.2 else -signf(rider.lean) # utåt i svängen
+		m *= toside if toside != 0.0 else 1.0
+		var scrape := absf(plow)
+		var cut := e * e * spd # ren carve: kanten skär och kastar mindre
+		var pow_ := rider.in_powder * spd
+		var throw := scrape * 0.62 + cut * 0.26 + pow_ * 0.16
+		amt = clampf((scrape * 0.085 + cut * 0.040 + pow_ * 0.050) * smoothstep(1.0, 5.0, spd), 0.0, 1.0)
+		haze = clampf((scrape * 0.075 + cut * 0.028 + pow_ * 0.055) * smoothstep(2.0, 9.0, spd), 0.0, 1.0)
+		lumps = clampf(scrape * 0.075 + cut * 0.034 + pow_ * 0.018 - 0.08, 0.0, 1.0)
+		wake = rider.in_powder * (1.0 - e) * (1.0 - clampf(scrape / 5.0, 0.0, 1.0)) * 0.5 # rakt i djupsnö: åt båda hållen
+		var edge := m * (-0.11 if scrape < 2.0 else 0.10) * (1.0 - wake)
+		var tail := Vector2(-1.0, 1.0) if scrape > 3.0 else Vector2(-1.0, 0.25)
+		if ax.dot(vd) < 0.0:
+			tail = Vector2(-tail.y, -tail.x)
+		var up := 0.6 + throw * (0.48 + 0.18 * rider.brake)
+		var carry := vd * spd * 0.42 - m * maxf(0.0, m.dot(vd) * spd * 0.42) * 0.4
+		_feed(_jet, p + edge, ax * HALF, tail, n, carry, m, Vector2(0.15, 0.7 + throw), Vector2(0.2, up), wake)
+	elif rider.state == RiderBody.State.BAIL and p.y < rider.field.height(p.x, p.z) + 0.6:
+		amt = clampf(spd / 14.0, 0.0, 0.7); haze = amt * 0.7; lumps = amt * 0.8
+		var n := rider.field.normal(p.x, p.z)
+		var g := Vector3(p.x, rider.field.height(p.x, p.z), p.z)
+		_feed(_jet, g, Vector3(0.4, 0, 0), Vector2(-1, 1), n, v * 0.45, Vector3.RIGHT, Vector2(0.2, spd * 0.22 + 0.5), Vector2(0.3, spd * 0.20 + 0.8), 0.5)
+	# mängden följer mjukt så att sprutet växer fram och dör ut i stället för att slås av och på
+	_amt = lerpf(_amt, amt, 1.0 - exp(-(22.0 if amt > _amt else 14.0) * dt))
+	_rate(_jet.fine, _amt if amt > 0.0 else 0.0)
+	_rate(_jet.lump, lumps if amt > 0.0 else 0.0)
+	_rate(_jet.haze, haze)
+	if _burst_t > 0.0: # molnet föds längs vägen medan åkaren glider ur det
+		_burst_t -= dt
+		for k: String in _bursts[_burst_i]:
+			_path(_bursts[_burst_i][k], p, _last)
+	if cam:
+		for k: String in LAYERS:
+			for q: GPUParticles3D in [_jet[k], _bursts[0][k], _bursts[1][k]]:
+				((q.draw_pass_1 as QuadMesh).material as ShaderMaterial).set_shader_parameter("seen_from", v * 0.8)
+	_last = p
 	var gr := rider.state == RiderBody.State.GRIND and rider.grind.rail != null and rider.grind.rail.kind == GrindRail.Kind.RAIL
 	_spark.emitting = gr
 	if gr:
 		_spark.amount_ratio = 1.0 if rider.grind.is_slide() else 0.4
-		_aim(_spark, p, -v.normalized() + Vector3.UP * 0.5, Vector3(0.2, 0, 0.2), 1.0, 4.0)
+		_spark.global_position = p
+		var m := _spark.process_material as ParticleProcessMaterial
+		m.direction = (-v.normalized() + Vector3.UP * 0.5).normalized()
+		m.initial_velocity_min = 1.0; m.initial_velocity_max = 4.0
+		m.emission_box_extents = Vector3(0.17, 0.03, 0.17)
+
+
+func _rate(p: GPUParticles3D, a: float) -> void:
+	p.amount_ratio = clampf(a, 0.001, 1.0)
+	p.emitting = a > 0.01
+
+
+func _path(p: GPUParticles3D, at: Vector3, from: Vector3) -> void:
+	p.global_position = at
+	var m := p.process_material as ShaderMaterial
+	m.set_shader_parameter("path_a", from)
+	m.set_shader_parameter("path_b", at)
+
+
+## Samma kast till alla lager. Klumpar flyger kortare, diset hänger kvar.
+func _feed(set_: Dictionary, at: Vector3, axis: Vector3, along: Vector2, n: Vector3, carry: Vector3, out: Vector3, vo: Vector2, vu: Vector2, both: float) -> void:
+	for k: String in set_:
+		var p: GPUParticles3D = set_[k]
+		_path(p, at, at + (_last - vis.global_position))
+		var f: float = {"fine": 1.0, "lump": 0.82, "haze": 0.75}[k]
+		var m := p.process_material as ShaderMaterial
+		m.set_shader_parameter("axis", axis); m.set_shader_parameter("along", along)
+		m.set_shader_parameter("ground_n", n); m.set_shader_parameter("out_dir", out)
+		m.set_shader_parameter("carry", carry * (0.8 if k == "haze" else 1.0))
+		m.set_shader_parameter("out_speed", vo * f); m.set_shader_parameter("up_speed", vu * f)
+		m.set_shader_parameter("both", both)
 
 
 func _on_land(_q: int, impact: float) -> void:
 	if impact > 2.0:
+		_dent = clampf(impact / 9.0, 0.2, 1.0)
 		_puff(clampf(impact / 10.0, 0.2, 1.0))
 
 
+## Landning, revert och fall: en krans av snö åt båda sidor om brädan
 func _puff(a: float) -> void:
+	_burst_i = 1 - _burst_i
+	_burst_t = 0.25
 	var v := rider.velocity
-	_burst.amount_ratio = a
-	_aim(_burst, rider.global_position + Vector3.UP * 0.05, Vector3.UP * 0.8 + v.normalized() * 0.7, -Basis(rider.cur_q).z, 0.8, 2.0 + 4.0 * a)
-	_burst.restart()
+	var ax := _axis()
+	var n := rider.field.normal(rider.global_position.x, rider.global_position.z)
+	ax = (ax - n * ax.dot(n)).normalized()
+	_last = vis.global_position if _last == Vector3.INF else _last
+	_feed(_bursts[_burst_i], vis.global_position, ax * HALF * 1.15, Vector2(-1, 1), n, v * 0.58, ax.cross(n), Vector2(0.4, 1.6 + 4.6 * a), Vector2(0.5, 1.5 + 3.6 * a), 0.5)
+	for k: String in _bursts[_burst_i]:
+		var p: GPUParticles3D = _bursts[_burst_i][k]
+		p.amount_ratio = lerpf(0.25, 1.0, a)
+		p.seed += 7
+		p.restart()
