@@ -2,6 +2,15 @@ extends TestHarness
 ## Byxor med häng i poser och grabs, bakifrån och framifrån. --shot hang
 const P := ["ride", "tuck", "crouch", "pop", "air", "carve_heel", "deep_heel", "deep_toe", "grind", "flip", "grab_nose", "grab_tail", "grab_melon", "grab_indy_b", "grab_method_b", "grab_stalefish", "grab_seatbelt", "stoked"]
 func run() -> void:
+	if part == "spel": # i backen, bakifrån som när man åker
+		main.panel.visible = false
+		var i := 0
+		for l: Dictionary in [{"jacket": 6, "under": 1, "pants": 2, "boxers": 0}, {"jacket": 1, "pants": 3, "boxers": 3}, {"jacket": 6, "under": 8, "pants": 5, "boxers": 4}]:
+			main.vis.apply_look(Looks.DEFAULT.merged(l.merged({"pantsfit": 1}), true))
+			await at(60, -6, 17.0); left(0.8 if i != 1 else -0.8); await secs(0.7); await shot("hang_spel_%d" % i)
+			var c := Camera3D.new(); c.fov = 38; main.add_child(c); var p: Vector3 = main.vis.global_position
+			c.look_at_from_position(p + Vector3(0.5, 1.5, 2.6), p + Vector3(0, 0.75, 0)); c.make_current(); await shot("hang_spel_%dn" % i); main.cam.make_current(); c.queue_free(); left(0); i += 1
+		return
 	main.queue_free(); await get_tree().process_frame; await get_tree().process_frame
 	var root := Node3D.new(); add_child(root); get_viewport().msaa_3d = Viewport.MSAA_4X
 	var env := WorldEnvironment.new(); env.environment = Environment.new()
