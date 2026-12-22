@@ -47,6 +47,10 @@ func travel_axis() -> float: ## Grader mellan brädan och färden, 0..90
 	return minf(a, 180.0 - a)
 
 
+func board_yaw() -> float:
+	return RiderBody.dir_yaw(-Basis(rider.cur_q).z)
+
+
 func contact() -> Vector3:
 	return rider.global_position + rider.focus
 
@@ -205,6 +209,22 @@ func _pops() -> void:
 	await until(func() -> bool: return rider.state == RiderBody.State.GROUND, 3); await secs(0.3)
 	print("  ", tricks.map(func(t: Dictionary) -> String: return "%s %d" % [t.name, t.points]))
 	check(tricks.size() == 2 and tricks[0].kind == "butter" and tricks[1].kind == "air", "butter och hopp blir två trick i samma combo")
+	# poppad på tvären utan spak: vinkeln hålls hela vägen, och tillbaka ner i en press utan ryck
+	for back: bool in [false, true]:
+		await at(62, 0, 9.0); trig(RT, 1.0); await secs(0.35); left(1)
+		await until(func() -> bool: return absf(rider.butter_angle) > 0.6, 3); left(0); await secs(0.5); button(JOY_BUTTON_A, true); await secs(0.3); button(JOY_BUTTON_A, false)
+		await until(func() -> bool: return rider.state == RiderBody.State.AIR, 0.2)
+		var a0 := travel_axis(); var a1 := a0
+		if not back: trig(RT, 0.0)
+		var y1 := 0.0
+		while rider.state == RiderBody.State.AIR:
+			a1 = travel_axis(); y1 = board_yaw(); await ticks(1)
+		var step := absf(rad_to_deg(angle_difference(y1, board_yaw())))
+		print("  på tvären ur pressen: %.0f grader i avstampet, %.0f före nedslaget, nedslaget vrider %.1f, sladd %.2f, butter %s" % [a0, a1, step, rider.brake, rider.butter or rider.swing != 0.0])
+		check(a0 > 40.0 and absf(a1 - a0) < 6.0, "vinkeln ur pressen hålls i luften")
+		check(step < 3.0, "nedslaget vrider inte brädan")
+		await secs(0.3); check(rider.butter == back, "landar i %s" % ("press" if back else "sladd")); neutral(); await secs(0.6)
+		check(travel_axis() < 8.0, "rätar ut sig efteråt")
 	# ut över en kant mitt i en press
 	var k: SnowField.Kicker = main.course.kicker_by_id["small"]
 	await at(k.lip - 12, k.x, 12.0); trig(LT, 1.0)

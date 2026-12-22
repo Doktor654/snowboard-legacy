@@ -55,6 +55,7 @@ extends Resource
 @export_range(0.0, 1.5, 0.01) var assist_time := 0.5
 @export_range(0.0, 1.0, 0.01) var assist_strength := 0.8
 @export_range(0.0, 90.0, 1.0) var assist_window_deg := 70.0
+@export_range(0.0, 120.0, 1.0) var keep_angle_deg := 60.0 ## Vriden bräda i avstampet hålls i luften så länge man inte snurrat mer än så här
 @export_range(1.0, 45.0, 1.0) var clean_deg := 20.0
 @export_range(20.0, 90.0, 1.0) var bail_deg := 55.0
 @export_range(0.0, 3.0, 0.05) var clean_boost := 0.6

@@ -51,7 +51,7 @@ def emit(rig, name, parts, W=None, shapes=None):
     V = np.concatenate([p['v'] for p in parts]); F, S, MI, UV, UT = [], [], [], [], []; mats = []; o = 0; top = name.split('_')[0] in ('tee', 'hoodie', 'jacket')
     for p in parts:
         if p['mat'] not in mats: mats.append(p['mat'])
-        q = np.asarray(p['q']); luv = p.get('luv'); u = np.asarray(p.get('uv', np.zeros((len(p['v']), 2))), float); u = u if p['mat'] in PLAIN else u / 1.6 + 2; t = tryck(np.asarray(p.get('fv', p['v']))[q], luv) if luv is not None and top else None
+        q = np.asarray(p['q']); luv = p.get('luv'); u = np.asarray(p.get('uv', np.zeros((len(p['v']), 2))), float); u = u if p['mat'] in PLAIN else u / 1.6 + 2; t = tryck(np.asarray(p['v'])[q], luv) if luv is not None and top else None
         for i, f in enumerate(q.tolist()):
             k = [j for j in range(len(f)) if f[j] not in f[:j]]
             if len(k) < 3: continue
@@ -104,25 +104,29 @@ def kropp():
     arm = dict(v=v, q=q, mat='skin', n=n, cover=np.clip(body.u_arm_(v) / .6, 0, 1), wear=np.clip(.5 + .35 * kn + .28 * pal, 0, 1), rib=nail); tailor.ao([arm], [bodyp], n=12, dist=.05); emit(rig, 'arms', [arm, mirrored(arm)])
     f = lambda p: np.maximum(body.torso(p), np.maximum(np.hypot(p[:, 0] - .01, p[:, 1]) - .182, 1.31 - p[:, 2])); v, q = sdf.mesh(f, (-.20, -.20, 1.30), (.22, .20, 1.52), .006); n = normals(v, q); k = (v[q][..., 2].mean(1) > 1.316) & (np.hypot(v[q][..., 0].mean(1) - .01, v[q][..., 1].mean(1)) < .179) & (v[q][..., 2].mean(1) < 1.522); bust = dict(v=v, q=q[k], mat='bust', n=n, wear=.5); tailor.ao([bust], [bodyp], n=12, dist=.05); emit(rig, 'bust', [bust])
     P = {}
-    for n_ in ('tee', 'hoodie', 'jacket', 'pants', 'sag'):
-        L = tailor.pants('sag') if n_ == 'sag' else tailor.TOPS[n_]()
+    TOP = [a + '_' + c for a in ('tee', 'hoodie', 'jacket') for c in 'sml']
+    for n_ in TOP + ['pants', 'sag']:
+        base = n_.split('_')[0]; L = tailor.TOPS[base](n_[-1]) if n_ in TOP else tailor.pants(n_)
         for p in L:
-            if p['mat'] == 'same': p['mat'] = {'jacket': 'jacket', 'pants': 'pants', 'sag': 'pants'}.get(n_, 'under')
+            if p['mat'] == 'same': p['mat'] = {'jacket': 'jacket', 'pants': 'pants', 'sag': 'pants'}.get(base, 'under')
         P[n_] = L
     from board import HB; from skel import STANCE, FOOT_YAW; hx, hz, _ = np.array(HB).T
     for p in P['pants'] + P['sag']:  # byxbenen ligger framför bindningarnas ryggstöd
         l = p['v'] * [1, 1, 1]; sg = np.where(l[:, 1] > 0, 1., -1.); a, b = np.cos(FOOT_YAW), np.sin(FOOT_YAW); x, y = l[:, 0], l[:, 1] * sg - STANCE; f, s = a * x + b * y, -b * x + a * y
         d = np.maximum(np.interp(l[:, 2], hz, hx) + .021 - f, 0) * smooth(.105, .075, np.abs(s)) * smooth(.34, .27, l[:, 2]); p['v'] = np.stack([x + a * d, (l[:, 1] * sg + b * d) * sg, l[:, 2]], 1)
-    box = tailor.boxers(P['sag']); P = {'boxers': box, **P}; TOP = ('tee', 'hoodie', 'jacket')
+    P['boxers'] = tailor.boxers(P['sag'])
     for n_ in P:
-        tailor.ao(P[n_], [bodyp] + ([P['pants'][0]] if n_ in TOP else [P['jacket'][0]] if n_ == 'pants' else [P['sag'][0]] if n_ == 'boxers' else []), n=14)
-        if n_ in ('sag', 'boxers'): emit(rig, n_, P[n_], tailor.hipw); continue
-        if n_ in ('tee', 'hoodie'):  # döljs under jackan: allt utom luva och halslinning
-            for i, p in enumerate(P[n_]): p['cover'] = np.where(p['cover'] < -.5, 0, 1. if not (n_ == 'tee' and i == 1) else 0.)
+        base = n_.split('_')[0]
+        ex = [bodyp] + ([P['pants'][0]] if n_ in TOP else [P['jacket_m'][0]] if n_ == 'pants' else [P['sag'][0]] if n_ == 'boxers' else [])
+        hid = [p for p in P[n_] if n_ in ('pants', 'sag') and p['cover'].min() > .9]; rest = [p for p in P[n_] if not any(p is h for h in hid)]; tailor.ao(rest, ex, n=14)
+        if hid: tailor.ao(hid, ex + rest, n=14)  # benfickor som kan döljas får inte skugga byxan
+        if n_ in ('pants', 'sag', 'boxers'): emit(rig, n_, P[n_], tailor.hipw); continue
+        if base in ('tee', 'hoodie'):  # döljs under jackan: allt utom luva och halslinning
+            for i, p in enumerate(P[n_]): p['cover'] = np.where(p['cover'] < -.5, 0, 1. if not (base == 'tee' and i == 1) else 0.)
         SH = None
-        if n_ == 'hoodie':  # huvan läggs utanpå jackan
+        if base == 'hoodie':  # huvan läggs utanpå jackan
             from gear import surf_tree
-            T = surf_tree(tailor.relaxed(P['jacket'][0]['v'], P['jacket'][0]['q'], 14), P['jacket'][0]['q']); sv = [p['v'].copy() for p in P[n_]]; hi = next(i for i, p in enumerate(P[n_]) if i and p['v'][:, 2].max() > 1.48); h = sv[hi]; hq = P[n_][hi]['q']; m_ = len(h) // 111; L = np.repeat(np.linspace(0, 1, m_), 111); dd = .008 + .010 * smooth(.25, .5, L) * smooth(1.0, .8, L); out = h.copy(); w_ = smooth(.16, .34, L)[:, None]
+            T = surf_tree(tailor.relaxed(P['jacket_m'][0]['v'], P['jacket_m'][0]['q'], 14), P['jacket_m'][0]['q']); sv = [p['v'].copy() for p in P[n_]]; hi = next(i for i, p in enumerate(P[n_]) if i and p['v'][:, 2].max() > 1.48); h = sv[hi]; hq = P[n_][hi]['q']; m_ = len(h) // 111; L = np.repeat(np.linspace(0, 1, m_), 111); dd = .008 + .010 * smooth(.25, .5, L) * smooth(1.0, .8, L); out = h.copy(); w_ = smooth(.16, .34, L)[:, None]
             # flytta ut huvan med ett utjämnat förskjutningsfält, så att formen och sömmarna är kvar
             from mathutils import Vector
             from mathutils.kdtree import KDTree
@@ -135,23 +139,18 @@ def kropp():
                 D = D + 1.3 * pu; D = (D[ni] * gw[..., None]).sum(1)
             out = h + D
             sv[hi] = out; SH = {'over': np.concatenate(sv)}
-        if n_ == 'pants':
-            for p in P[n_]: p['cover'] = np.maximum(p['cover'] if p.get('cover') is not None else 0, smooth(.875, .895, p['v'][:, 2]))  # linningen ligger alltid under en tröja
-        else:
-            am = sleeve_field(P[n_][0]['v'], P[n_][0]['q'], PIT[n_])
-            for p in P[n_]: p['W'] = body.weights(p['v'], amk=am(p['v'])); g_ = am(p['v'], -.20, .0) * (1 - am(p['v'], .0, .20)); p['ao'] = np.maximum(p['ao'], .80 * smooth(0, .5, g_)) if p.get('ao') is not None else None  # armhålan öppnar sig när armen rör sig
-        if n_ in ('jacket', 'hoodie', 'tee'):  # löst tyg under armen dras in när armen lyfts
+        am = sleeve_field(P[n_][0]['v'], P[n_][0]['q'], PIT[base])
+        for p in P[n_]: p['W'] = tailor.hipw(p['v'], amk=am(p['v'])); g_ = am(p['v'], -.20, .0) * (1 - am(p['v'], .0, .20)); p['ao'] = np.maximum(p['ao'], .80 * smooth(0, .5, g_)) if p.get('ao') is not None else None  # armhålan öppnar sig när armen rör sig
+        if base in ('jacket', 'hoodie', 'tee'):  # löst tyg under armen dras in när armen lyfts
             SH = SH or {}
             for sd, sg in (('L', 1), ('R', -1)):
                 O_ = []
                 for p in P[n_]:
-                    v = np.asarray(p['v'], float); l = body.left(v).astype(float); A_, E_, W_ = (np.asarray(x, float) for x in (tailor.A, tailor.E, tailor.W)); u = (l - A_) @ (E_ - A_) / np.linalg.norm(E_ - A_); R = .054 if n_ == 'jacket' else .050
+                    v = np.asarray(p['v'], float); l = body.left(v).astype(float); A_, E_, W_ = (np.asarray(x, float) for x in (tailor.A, tailor.E, tailor.W)); u = (l - A_) @ (E_ - A_) / np.linalg.norm(E_ - A_); R = .054 if base == 'jacket' else .050
                     c1 = A_ + (E_ - A_) * np.clip((l - A_) @ (E_ - A_) / ((E_ - A_) @ (E_ - A_)), 0, 1)[:, None]; c2 = E_ + (W_ - E_) * np.clip((l - E_) @ (W_ - E_) / ((W_ - E_) @ (W_ - E_)), 0, 1)[:, None]; r1, r2 = l - c1, l - c2; r = np.where((np.linalg.norm(r1, axis=1) < np.linalg.norm(r2, axis=1))[:, None], r1, r2); d = np.linalg.norm(r, axis=1)
                     k = (v[:, 1] * sg > 0) * am(v, -.06, .06) * smooth(.46, .36, u) * smooth(-.06, .03, u); s = r * (np.minimum(R + .12 * np.maximum(d - R, 0), d) / np.maximum(d, 1e-6) - 1)[:, None] * k[:, None]; O_.append(v + s * [1, sg, 1])
                 SH['lyft_' + sd] = np.concatenate(O_)
         emit(rig, n_, P[n_], shapes=SH)
-        if n_ in TOP:  # samma plagg med fållen uppåkt, till byxor med häng
-            lift = lambda v: tailor.upp(v, P['boxers'][0]['v'], dict(jacket=.026, hoodie=.024).get(n_, 0.)); U = [{**p, 'v': lift(p['v']), 'fv': p['v'], 'W': tailor.hipw(lift(p['v']), amk=am(p['v']))} for p in P[n_]]; D = np.concatenate([u['v'] - p['v'] for u, p in zip(U, P[n_])]); emit(rig, n_ + '_upp', U, shapes={k: s + D for k, s in SH.items()})
     for nm, mitt in (('gloves', False), ('mittens', True)):
         L = [dict(p) for p in gear.glove(mitt)]
         for p in L: p['wear'] = p.get('palm', np.full(len(p['v']), .3)); p['v'] = world('hand.L', p['v'] * [-1, 1, 1]); p['q'] = np.asarray(p['q'])[:, ::-1]
@@ -169,7 +168,7 @@ def kropp():
         for p in L: p['v'] = np.asarray(p['v']) + HEAD
         tailor.ao(L, [bodyp], n=10, dist=.05); emit(rig, nm, L, ONE('head'))
     for nm, u in (('buff', False), ('buff_up', True)):
-        p = gear.buff(u); a_ = np.arctan2(p['v'][:, 1], p['v'][:, 0] - .01); tv = np.concatenate([x['v'] for x in P['tee']]); tv = tv[(np.hypot(tv[:, 0] - .01, tv[:, 1]) < .125) & (tv[:, 2] > 1.36)]; ta = np.arctan2(tv[:, 1], tv[:, 0] - .01); bn = np.linspace(-np.pi, np.pi, 37); zc = np.array([tv[np.abs(np.angle(np.exp(1j * (ta - b)))) < .12][:, 2].max(initial=1.36) for b in bn]); p['cover'] = smooth(.004, .016, np.interp(a_, bn, zc) - p['v'][:, 2]) * (not u); print('  krage', zc.round(3)[::4])  # nederkanten göms innanför kragen
+        p = gear.buff(u); a_ = np.arctan2(p['v'][:, 1], p['v'][:, 0] - .01); tv = np.concatenate([x['v'] for x in P['tee_m']]); tv = tv[(np.hypot(tv[:, 0] - .01, tv[:, 1]) < .125) & (tv[:, 2] > 1.36)]; ta = np.arctan2(tv[:, 1], tv[:, 0] - .01); bn = np.linspace(-np.pi, np.pi, 37); zc = np.array([tv[np.abs(np.angle(np.exp(1j * (ta - b)))) < .12][:, 2].max(initial=1.36) for b in bn]); p['cover'] = smooth(.004, .016, np.interp(a_, bn, zc) - p['v'][:, 2]) * (not u); print('  krage', zc.round(3)[::4])  # nederkanten göms innanför kragen
         tailor.ao([p], [bodyp], n=12, dist=.05); emit(rig, nm, [p])
     import board
     for o in board.make(): o.parent = rig; md = o.modifiers.new('A', 'ARMATURE'); md.object = rig; vg = o.vertex_groups.new(name='root'); vg.add(list(range(len(o.data.vertices))), 1.0, 'REPLACE')

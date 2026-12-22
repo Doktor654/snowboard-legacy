@@ -251,6 +251,19 @@ MAP['j_tagged'] = W15(tags([((20, 170, 470, 880), [(262, 414, 342, 530)]), ((490
 A['j_tagged'] = (452, 470, 130, 110, 0.72, 1, g(rat('none', 'none', INK, 'none', smk=INK, logo=path('M-20,-46h40', 'none', INK, 6)), -8, 2, 6, .42))
 B['j_tagged'] = (1085, 520, 430, 350, 0.86, 0.9, g(fat('FY', -86, 0, 178, INK, None, INK, 40, 'Arial Black') + fat('FAN', 14, 142, 170, INK, None, INK, 40, 'Arial Black') + fat('FY', -86, 0, 178, PINK, None, BONE, 15, 'Arial Black') + fat('FAN', 14, 142, 170, '#35a0a0', None, BONE, 15, 'Arial Black') + ''.join(drip(x, y, 9, l, INK) for x, y, l in ((-140, 158, 40), (-30, 160, 26), (110, 158, 46))) + ''.join(path(f'M{x},{y}q8,-14 24,-16', 'none', '#fff', 8) for x, y in ((-168, -108), (-60, -112), (-142, 36), (-8, 52), (104, 36))) + g(crown(INK), -128, -152, -14, .0) + star(118, -72, 58, MUST, ex=f'stroke="{INK}" stroke-width="10" stroke-linejoin="round"') + g(smiley(INK), 118, -70, 10, .62), 0, 0, -4, .92))
 
+# ---------------- rena plagg: enfärgade med ett litet märke på vänster bröst
+def small(x, y, w, h, svg, k=.90): return (x, y, w, h, k, 1, svg)
+A['t_lslask'] = small(448, 400, 150, 60, fat('SLASK', 0, 20, 54, BONE, 136))
+A['t_lfimp'] = small(448, 400, 130, 50, g(cig(110, INK, INK), -55, 0))
+A['t_lgnag'] = small(448, 400, 120, 90, g(grin(RED), 0, 0, -3, .5))
+A['h_lhagel'] = small(448, 410, 130, 110, flake(0, 0, 44, INK, 8))
+A['h_lrat'] = small(448, 410, 120, 120, circ(0, 0, 54, BONE) + g(rat('#8a857b', RED, INK), -4, 6, 0, .36))
+A['h_lduva'] = small(448, 410, 160, 60, fat('DUVSLAG', 0, 18, 48, BONE, 150))
+A['h_lfan'] = small(448, 400, 140, 70, fat('FAN', 0, 24, 64, INK, 120))
+A['j_lslask'] = small(452, 470, 130, 50, rect(-60, -22, 120, 44, RED, 3) + fat('SLASK', 0, 15, 38, BONE, 104))
+A['j_lhagel'] = small(452, 470, 110, 110, flake(0, 0, 44, BONE, 8))
+A['j_lgnag'] = small(452, 470, 130, 50, rect(-60, -22, 120, 44, INK, 3) + fat('GNAG', 0, 15, 38, MUST, 96))
+
 def fold(im):
     """Tyget veckar sig mest i kanterna: ge de yttre bokstäverna mer plats och mitten lite mindre."""
     A = np.asarray(im).astype(np.float32); A[..., :3] *= A[..., 3:] / 255; w = A.shape[1]; x = np.linspace(-1, 1, w); s = np.clip((x * (1.15 - .15 * x * x) + 1) / 2 * (w - 1), 0, w - 1); i = s.astype(int); f = (s - i)[None, :, None]
@@ -264,4 +277,4 @@ def jobs(out_dir):
     return J
 def rects():
     """Rutorna så som de ska stå i scripts/rider/looks.gd."""
-    return {i: {n: 'Vector4(%.3f, %.3f, %.3f, %.3f)' % (D[i][0] / 1000, 1.8 - D[i][1] / 1000, D[i][2] * D[i][4] * XS * D[i][5] / 1000, D[i][3] * D[i][4] / 1000) for n, D in (('a', A), ('b', B)) if i in D} for i in MAP}
+    return {i: {n: 'Vector4(%.3f, %.3f, %.3f, %.3f)' % (D[i][0] / 1000, 1.8 - D[i][1] / 1000, D[i][2] * D[i][4] * XS * D[i][5] / 1000, D[i][3] * D[i][4] / 1000) for n, D in (('a', A), ('b', B)) if i in D} for i in {**MAP, **A}}
