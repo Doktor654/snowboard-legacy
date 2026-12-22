@@ -94,13 +94,13 @@ def export(name):
 def kropp():
     rig = armature(); bk = sdf.mesh(body.body, (-.20, -.80, .10), (.24, .80, 1.60), .016); bodyp = dict(v=bk[0], q=bk[1])
     # armar och händer
-    f = lambda p: np.maximum(sdf.smin(body.arm(f32(p)), body.hand_w(p), .012), .16 - body.u_arm_(p)); v, q = sdf.mesh(f, (-.09, .28, .82), (.16, .80, 1.36), .0040); n = normals(v, q); h = local('hand.L', v) * [-1, 1, 1]; pal = smooth(-.2, .6, n @ NP['hand.L'][:3, 2]) * smooth(-.01, .03, h[:, 1])
-    m = bpy.data.meshes.new('a'); m.from_pydata(v.tolist(), [], q.tolist()); o = bpy.data.objects.new('a', m); bpy.context.scene.collection.objects.link(o); d = o.modifiers.new('d', 'DECIMATE'); d.ratio = .42; e = o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh(); e.calc_loop_triangles(); v = np.array([x.co[:] for x in e.vertices]); q = np.array([[*t.vertices, t.vertices[2]] for t in e.loop_triangles]); bpy.data.objects.remove(o); v = v + -sdf.grad(f, v, .001) * np.clip(f(f32(v)), -.002, .002)[:, None]
+    f = lambda p: np.maximum(sdf.smin(body.arm(f32(p)), body.hand_w(p), .012), .16 - body.u_arm_(p)); v, q = sdf.mesh(f, (-.09, .28, .82), (.16, .80, 1.36), .0032); n = normals(v, q); h = local('hand.L', v) * [-1, 1, 1]; pal = smooth(-.2, .6, n @ NP['hand.L'][:3, 2]) * smooth(-.01, .03, h[:, 1])
+    m = bpy.data.meshes.new('a'); m.from_pydata(v.tolist(), [], q.tolist()); o = bpy.data.objects.new('a', m); bpy.context.scene.collection.objects.link(o); d = o.modifiers.new('d', 'DECIMATE'); d.ratio = .30; e = o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh(); e.calc_loop_triangles(); v = np.array([x.co[:] for x in e.vertices]); q = np.array([[*t.vertices, t.vertices[2]] for t in e.loop_triangles]); bpy.data.objects.remove(o); v = v + -sdf.grad(f, v, .001) * np.clip(f(f32(v)), -.002, .002)[:, None]
     n = normals(v, q); h = local('hand.L', v) * [-1, 1, 1]; pal = smooth(-.2, .6, n @ NP['hand.L'][:3, 2]) * smooth(-.01, .03, h[:, 1]); kn = np.zeros(len(v)); nail = np.zeros(len(v))
-    for x, y, a, b, c, r in body.FING:
-        k0 = np.array([x, y, 0]); k1 = k0 + body.FB[0] * a; k2 = k1 + body.FB[1] * b; k3 = k2 + body.FB[2] * c; bk_ = np.array([0, .88, -.48]); bk_ = un(np.cross(body.FB[2], np.cross([0, 0, -1.], body.FB[2])))
+    for i_ in range(4):
+        (k0, k1, k2, k3), D_ = body.leder(i_); bk_ = un(np.cross(D_[2], np.cross([0, 0, -1.], D_[2])))
         for k in (k0 - [0, 0, .012], k1 - [0, .002, .008], k2 - [0, .002, .008]): kn = np.maximum(kn, np.exp(-(np.linalg.norm(h - k, axis=1) / .008) ** 2))
-        nail = np.maximum(nail, smooth(.0072, .0058, np.linalg.norm((h - (k3 + bk_ * .0055 - body.FB[2] * .001)) / [1, 1.1, 1.1], axis=1)))
+        nail = np.maximum(nail, smooth(.0072, .0058, np.linalg.norm((h - (k3 + bk_ * .0055 - D_[2] * .001)) / [1, 1.1, 1.1], axis=1)))
     arm = dict(v=v, q=q, mat='skin', n=n, cover=np.clip(body.u_arm_(v) / .6, 0, 1), wear=np.clip(.5 + .35 * kn + .28 * pal, 0, 1), rib=nail); tailor.ao([arm], [bodyp], n=12, dist=.05); emit(rig, 'arms', [arm, mirrored(arm)])
     f = lambda p: np.maximum(body.torso(p), np.maximum(np.hypot(p[:, 0] - .01, p[:, 1]) - .182, 1.31 - p[:, 2])); v, q = sdf.mesh(f, (-.20, -.20, 1.30), (.22, .20, 1.52), .006); n = normals(v, q); k = (v[q][..., 2].mean(1) > 1.316) & (np.hypot(v[q][..., 0].mean(1) - .01, v[q][..., 1].mean(1)) < .179) & (v[q][..., 2].mean(1) < 1.522); bust = dict(v=v, q=q[k], mat='bust', n=n, wear=.5); tailor.ao([bust], [bodyp], n=12, dist=.05); emit(rig, 'bust', [bust])
     P = {}
@@ -182,8 +182,9 @@ def huvud_(rig, P, bodyp):
     N = list(face.PEOPLE); tv = np.concatenate([x['v'] for x in P['tee_m']]); tv = tv[(np.hypot(tv[:, 0] - .01, tv[:, 1]) < .125) & (tv[:, 2] > 1.36)]; ta = np.arctan2(tv[:, 1], tv[:, 0] - .01); bn = np.linspace(-np.pi, np.pi, 37); zc = np.array([tv[np.abs(np.angle(np.exp(1j * (ta - b)))) < .12][:, 2].max(initial=1.36) for b in bn]); print('  krage', zc.round(3)[::4])
     for nm, u in (('buff', False), ('buff_up', True), ('tube', 'tub'), ('bala', 'oga'), ('robber', 'ran'), ('bala_down', 'haka')):
         hu = isinstance(u, str); p = gear.huva(u) if hu else gear.buff(u); SH = None
-        if hu: SH = {'f%d' % i: face.warp(face.person(n), p['v']) + HEAD for i, n in enumerate(N)}; p['v'] = p['v'] + HEAD
-        a_ = np.arctan2(p['v'][:, 1], p['v'][:, 0] - .01); p['cover'] = smooth(.004, .016, np.interp(a_, bn, zc) - p['v'][:, 2]) * (u is not True)  # nederkanten göms innanför kragen
+        if hu: SH = {'f%d' % i: face.warp(face.person(n), p['v']) + HEAD for i, n in enumerate(N)}; SH['hat'] = p['v'] + p['tryckt'] + HEAD; p['v'] = p['v'] + HEAD
+        if u is True: SH = {'over': p['v'] + gear.krage(p['v'] - HEAD, [(x['v'] - HEAD, x['q']) for x in P['jacket_m']])}
+        a_ = np.arctan2(p['v'][:, 1], p['v'][:, 0] - .01); p['cover'] = smooth(.004, .016, np.interp(a_, bn, zc) - p['v'][:, 2]) * (smooth(1.15, 1.45, np.abs(a_)) if u is True else 1)  # nederkanten göms innanför kragen, men duken hänger utanpå fram
         tailor.ao([p], [bodyp], n=12, dist=.05); emit(rig, nm, [p], None, SH)
 
 
@@ -235,7 +236,7 @@ def har(pick=None):
         for h in L:
             v = h['v']; d, n = B.dist(v); t = gear.tilt(v, gear.HA, gear.HC); r = np.hypot(t[:, 0] / .1045, t[:, 1] / .090); be = t[:, 2] + .022; ca = t[:, 2] + .012
             lim = np.clip(.0026 + np.clip(-be, 0, .2) * .55, .0026, 1); new = v - n * np.maximum(d - lim, 0)[:, None] * smooth(.075, .02, -be)[:, None]; SV.append(new + HEAD); S1.append(gear.strap_press(v, RE[0]) + HEAD); S2.append(gear.strap_press(v, RE[1]) + HEAD)
-            fall = gear.HEM(np.arctan2(v[:, 1], v[:, 0])) - v[:, 2]; S3.append(v - n * np.maximum(d - .0075 - np.clip(fall, 0, .2) * .5, 0)[:, None] * smooth(.10, .03, fall)[:, None] + HEAD)  # det som sticker ut under huvan
+            fall = gear.HEM(np.arctan2(v[:, 1], v[:, 0])) - v[:, 2]; S3.append(v - n * np.maximum(d - .0075 - np.clip(fall, 0, .2) * .5, 0)[:, None] * smooth(.055, .012, fall)[:, None] + HEAD)  # det som sticker ut under huvan
             w = smooth(-.10, .02, v[:, 2]); w = np.maximum(w, .0); c = np.clip(h['col'][:, :1], 0, 1)
             O.append(dict(v=v + HEAD, q=h['q'], mat='tie' if h.get('tie') else ('hair_a' if h.get('alpha') else 'hair'), uv=h['uv'], uv2=np.stack([be, ca], 1), n=h['n'], rgba=np.concatenate([c, h.get('tipk', np.zeros(len(v)))[:, None], (smooth(.030, .050, v[:, 0]) * smooth(.152, .146, v[:, 2]))[:, None], np.clip(.5 + fall * 12, 0, 1)[:, None]], 1), W={'head': w, 'neck': (1 - w) * .5, 'chest': (1 - w) * .5}))
         v0_ = np.concatenate([p['v'] for p in O]); SH = {'hat': np.concatenate(SV)}

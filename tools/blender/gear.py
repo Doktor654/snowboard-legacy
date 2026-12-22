@@ -123,7 +123,7 @@ def beanie(slouch=0.0):
     t = lambda v: tilt(v, HA, HC); Y = Yta(skalle(), t); el = np.r_[np.linspace(4, 84, 21), 88, 90]; K = Kupol(Y, np.linspace(-.024, .018, 9), el, .018); a = K.a[None]; e = np.degrees(K.el)[:, None]; z = K.z[:, None]
     off = np.interp(e, [0, 12, 30, 55, 75, 90], [.0062, .0088, .0125, .0170, .0205, .0225]) + .0008 * smooth(-.02, .018, z)
     if slouch: off = off + slouch * smooth(0, 34, e) * smooth(92, 55, e) * (.34 - .30 * np.cos(a)) - slouch * .20 * smooth(60, 90, e)
-    P = K.at(off); s = smooth(8, 90, e) ** 1.2; P[..., 0] -= (.007 + slouch * 2.25) * s; P[..., 2] += slouch * (.40 * bump(P[..., 0], -.015, .05) - 1.75 * smooth(-.030, -.140, P[..., 0])) * smooth(4, 50, e)
+    P = K.at(off); s = smooth(8, 90, e) ** 1.2; P[..., 0] -= (.007 + slouch * 2.05) * s; P[..., 2] += slouch * (.40 * bump(P[..., 0], -.015, .05) - 1.75 * smooth(-.030, -.140, P[..., 0]) * (1 - .55 * smooth(66, 88, e))) * smooth(4, 50, e)
     v = P.reshape(-1, 3); n = normals(v, K.q); w = np.broadcast_to(smooth(0, 25, e), K.R.shape).reshape(-1); aa = np.tile(K.a, len(K.z)); wv = sdf.value_noise(v * [1, 1, 1.6], 26, 3)
     v = v + n * ((.0011 + slouch * .055) * np.sin(v[:, 2] * 150 + 3.0 * wv + .8 * np.cos(aa)) * w + .0016 * sdf.fbm(v, 26, 2, 5) * w - .0014 * smooth(66, 86, np.broadcast_to(e, K.R.shape).reshape(-1)) * (.5 + .5 * np.cos(aa * 8)))[:, None]; v[-K.n - 1:] = v[-K.n - 1:].mean(0)
     uv = np.stack([aa / (2 * np.pi) * .58, np.repeat(K.L / K.L[-1] * .1925, K.n + 1)], 1)
@@ -252,6 +252,19 @@ def bandana_form():
 
 
 # ---------------------------------------------------------------- tyg för hals och ansikte. Alla delar samma tryckyta: x runt huvudet (nacke-panna-nacke 0-.58 m), y uppåt (kant 0, mun .137, ögon .198, hjässa .36)
+def krage(v, J, luft=.007):
+    """Hur duken ska flyttas för att få plats innanför en öppen jackkrage. J = jackans (v, q) i huvudets rum."""
+    from mathutils import Vector
+    from mathutils.kdtree import KDTree
+    T = Yta(J).t; c = np.array([-.010, 0]); d = v[:, :2] - c; r = np.hypot(d[:, 0], d[:, 1]); a = d / r[:, None]; mv = np.zeros(len(v))
+    for i in range(len(v)):
+        h = T.ray_cast(Vector((*(c + a[i] * .045), v[i, 2])), Vector((*a[i], 0)), .12)
+        if h[0] is not None: mv[i] = max(0., r[i] - (.045 + h[3] - luft))
+    K = KDTree(len(v)); [K.insert(p, i) for i, p in enumerate(v)]; K.balance(); N = [[(x[1], np.exp(-(x[2] / .014) ** 2)) for x in K.find_n(p, 40)] for p in v]; ix = np.array([[x[0] for x in n] for n in N]); w = np.array([[x[1] for x in n] for n in N]); m = mv
+    for _ in range(6): m = np.maximum((m[ix] * w).sum(1) / w.sum(1), mv)
+    m = (m[ix] * w).sum(1) / w.sum(1); return np.c_[-a * np.minimum(m, r - .050)[:, None], 0 * m]
+
+
 def varv(th, y, q):
     """Hörnvis tryckyta som inte smetas ut över skarven i nacken."""
     q = np.asarray(q); a = np.asarray(th)[q]; a = np.where((a.max(1) - a.min(1) > np.pi)[:, None] & (a < 0), a + 2 * np.pi, a); return np.stack([(a / (2 * np.pi) + .5) * .58, np.asarray(y)[q]], -1) / 1.6 + 2
@@ -298,24 +311,24 @@ def huva(kind):
     near = smooth(.016, .001, sd); base = np.maximum(H + (S - H) * near, raw); wv = sdf.value_noise((P * [1, 1, .8]).reshape(-1, 3), 24, 12).reshape(S.shape); nk = smooth(.012, -.030, z); ears = np.exp(-((np.abs(th) - 1.62) / .20) ** 2 - ((z - .086) / .020) ** 2)
     fold = .0026 * nk * np.sin(z * 260 + 2.4 * wv + 1.1 * np.cos(th * 2)) + .0009 * np.sin(z * 120 + 4 * wv + 3 * np.abs(th)) * (1 - nk) * (1 - near) * smooth(60, 20, e); off = .0024 + .0014 * (1 - near) * smooth(70, 0, e) + .0028 * ears + fold + .0022 * nk + np.interp(e, [0, 25, 60, 90], [0, .0012, .0050, .0085]) + .0012 * np.sin(z * 95 + 3.2 * wv + 1.3 * np.cos(th)) * smooth(0, 30, e) * smooth(90, 70, e) + .0013 * np.sin(z * 210 - 5 * np.abs(th) + 4 * wv) * np.exp(-((np.abs(th) - 1.0) / .35) ** 2 - ((z - .02) / .03) ** 2)
     if kind == 'tub': off = off - .0002 + .0010 * np.sin(z * 170 + 3 * wv + 2 * np.cos(th * 2)) * smooth(.086, .06, z)
-    P = K.O + K.D * (base + off)[..., None]; P[..., 0] -= .006 * smooth(20, 90, e); v = P.reshape(-1, 3); q = K.q; t_ = th.reshape(-1).copy(); t_[K.a.size - 1::K.a.size] = 0; j_ = np.tile(np.arange(K.n + 1), len(K.z)); t_ = np.where(j_ == K.n, 0., t_); hoj = np.where(np.arange(len(K.z)) < 53, K.z + .095, 0); L = K.L; top = L[53:] - L[52] + .110 + .095; hoj[53:] = top; h_ = np.repeat(hoj, K.n + 1); q = np.where(q % (K.n + 1) == K.n, q - K.n, q)  # sluten ring
+    P = K.O + K.D * (base + off)[..., None]; P[..., 0] -= .006 * smooth(20, 90, e); hk = smooth(-.050, -.030, tilt(P.reshape(-1, 3), HA, HC)[:, 2]).reshape(S.shape); tr = ((K.O + K.D * (np.minimum(raw, base) + np.minimum(off, .0014))[..., None] - P) * hk[..., None]).reshape(-1, 3); v = P.reshape(-1, 3); q = K.q; t_ = th.reshape(-1).copy(); t_[K.a.size - 1::K.a.size] = 0; j_ = np.tile(np.arange(K.n + 1), len(K.z)); t_ = np.where(j_ == K.n, 0., t_); hoj = np.where(np.arange(len(K.z)) < 53, K.z + .095, 0); L = K.L; top = L[53:] - L[52] + .110 + .095; hoj[53:] = top; h_ = np.repeat(hoj, K.n + 1); q = np.where(q % (K.n + 1) == K.n, q - K.n, q)  # sluten ring
     cut = sd.reshape(-1).copy(); hz = v[:, 2] - HEM(t_); cut = np.minimum(cut, hz)
     if kind == 'tub': cut = np.minimum(cut, np.where(np.repeat(np.arange(len(K.z)), K.n + 1) < 53, TUB(t_) - v[:, 2], -1))
     if kind == 'hal': cut = cut * 0 + 1
-    v, q, X = klipp(v, q, cut, dict(th=t_, h=h_, s=np.where(P[..., 2] > .10, np.abs(P[..., 1]), np.where(np.abs(th) > 1.6, np.abs(P[..., 1]), .06)).reshape(-1) + .06 * smooth(.150, .143, P[..., 2]).reshape(-1) * (P[..., 0] > 0).reshape(-1), l=K.L.repeat(K.n + 1))); n = normals(v, q); T = Yta([(v, q)]); rims = []
+    v, q, X = klipp(v, q, cut, dict(th=t_, h=h_, s=np.where(P[..., 2] > .10, np.abs(P[..., 1]), np.where(np.abs(th) > 1.6, np.abs(P[..., 1]), .06)).reshape(-1) + .06 * smooth(.150, .143, P[..., 2]).reshape(-1) * (P[..., 0] > 0).reshape(-1), l=K.L.repeat(K.n + 1), x=tr[:, 0], y=tr[:, 1], z=tr[:, 2])); n = normals(v, q); T = Yta([(v, q)]); rims = []
     if kind != 'hal':
         for c, r, p in HAL.get(kind, []):  # stickad kant runt öppningen
             u = np.linspace(0, 2 * np.pi, 65 if r[0] < .04 else 97)[:-1]; cs, sn = np.cos(u), np.sin(u); yy = c[0] + r[0] * np.sign(cs) * np.abs(cs) ** (2 / p); zz = c[1] + r[1] * np.sign(sn) * np.abs(sn) ** (2 / p); L_ = np.r_[0, np.cumsum(np.hypot(np.diff(np.r_[yy, yy[0]]), np.diff(np.r_[zz, zz[0]])))]; g = np.linspace(0, L_[-1], len(u), endpoint=False); yy, zz = np.interp(g, L_, np.r_[yy, yy[0]]), np.interp(g, L_, np.r_[zz, zz[0]])
             a_ = np.arctan2(yy, .090); D = Yta([(P.reshape(-1, 3), K.q)]); x = D.out(np.stack([0 * yy, yy, zz], 1), np.tile([1., 0, 0], (len(yy), 1))); C = np.stack([x, yy, zz], 1)
-            for _ in range(3 if kind != 'haka' else 14): C = .5 * C + .25 * (np.roll(C, 1, 0) + np.roll(C, -1, 0))
-            C[:, 0] = np.maximum(C[:, 0], x + .0004) if kind != 'haka' else C[:, 0]
-            rims.append((C, .0030 if kind != 'haka' else .0040, np.stack([np.ones(len(C)), .7 * np.sign(yy) * (np.abs(yy) > .03), 0 * yy], 1)))
+            for _ in range(3 if kind != 'haka' else 5): C = .5 * C + .25 * (np.roll(C, 1, 0) + np.roll(C, -1, 0))
+            C[:, 0] = np.where(np.abs(yy) < .046, np.maximum(C[:, 0], x + .0004), C[:, 0])
+            rims.append((C, .0030 if kind != 'haka' else .0042, np.stack([np.ones(len(C)), .7 * np.sign(yy) * (np.abs(yy) > .03), 0 * yy], 1)))
         for f, r in ((HEM, .0030),) + (((TUB, .0022),) if kind == 'tub' else ()):
             zz = f(K.a[:-1]); C = np.array([[np.interp(zz[j], K.z[:53], P[:53, j, i]) for i in range(3)] for j in range(K.n)]); rims.append((C, r, un(C * [1, 1, 0] + [.01, 0, 0])))
-    V, Q, TH, HH, RI, SO = [v], [q], [X['th']], [X['h']], [np.zeros(len(v))], [np.stack([np.minimum(X['s'], .03) if kind != 'tub' else 0 * X['s'] + .03, X['l']], 1)]; o = len(v)
+    V, Q, TH, HH, RI, SO = [v], [q], [X['th']], [X['h']], [np.zeros(len(v))], [np.stack([np.minimum(X['s'], .03) if kind != 'tub' else 0 * X['s'] + .03, X['l']], 1)]; o = len(v); DV = [np.stack([X['x'], X['y'], X['z']], 1)]
     for C, r, up in rims:
-        tv, tq = tube(C, r, 8, up=up, closed=True); V.append(tv); Q.append(tq + o); o += len(tv); TH.append(np.arctan2(tv[:, 1], tv[:, 0])); HH.append(tv[:, 2] + .095); RI.append(np.ones(len(tv))); SO.append(np.tile([.03, 0.], (len(tv), 1)))
-    TH, HH, Q = np.concatenate(TH), np.concatenate(HH), np.concatenate(Q); _S[kind] = dict(v=np.concatenate(V), q=Q, luv=varv(TH, HH, Q), rib=np.concatenate(RI), uv2=np.concatenate(SO), mat='buff'); return huva(kind)
+        tv, tq = tube(C, r, 8, up=up, closed=True); V.append(tv); Q.append(tq + o); o += len(tv); TH.append(np.arctan2(tv[:, 1], tv[:, 0])); HH.append(tv[:, 2] + .095); DV.append(DV[0][np.argmin(((tv[:, None] - v[None]) ** 2).sum(-1), 1)]); RI.append(np.ones(len(tv))); SO.append(np.tile([.03, 0.], (len(tv), 1)))
+    TH, HH, Q = np.concatenate(TH), np.concatenate(HH), np.concatenate(Q); _S[kind] = dict(v=np.concatenate(V), tryckt=np.concatenate(DV), q=Q, luv=varv(TH, HH, Q), rib=np.concatenate(RI), uv2=np.concatenate(SO), mat='buff'); return huva(kind)
 
 
 def buff(up=False):

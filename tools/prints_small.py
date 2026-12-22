@@ -2,7 +2,8 @@
 Byxor 1600 x 900: höger ben fram x 10-370 (mitt 190), vänster fram 410-780 (mitt 595), baksidor 820-1190 och 1220-1590. Benfickor ytterst y 100-300, knän y 420.
 Huvud 580 x 580: x går runt och möts i pannan (0 = 580), nacke 290. Mössans kant y 215-275, kulle 390-580. Kepsens kulle 390-580, skärm x 220-380 y 0-130.
 Vantar 320 x 220: vänster mitt 60, höger mitt 260, plan handrygg y 90-172, resten är fingrar och mudd.
-Båge 540 x 70: runt linsen y 0-40 (upptill är ytan spegelvänd, se top), sidostycken x 0-85 y 16-63 (speglade på höger sida: ingen text där). Rem 300 x 50: syns x 12-95, 132-176 och 190-285."""
+Båge 540 x 70: runt linsen y 0-40 (upptill är ytan spegelvänd, se top), sidostycken x 0-85 y 16-63 (speglade på höger sida: ingen text där). Rem 300 x 50: syns x 12-95, 132-176 och 190-285.
+Buff och huvor 580 x 400: x runt huvudet med pannan mitt i (290) och nacken i skarven, ögon y 202, näsa 232, mun 263, haka 300, hals och krage nedanför, hjässan drar ihop sig över y 80. Samma karta på alla plagg för ansiktet."""
 import os
 from prints_art import *
 F = ('<defs>' + ''.join(f'<filter id="{i}" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="{b}" numOctaves="3" seed="{s}" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="{k}" xChannelSelector="R" yChannelSelector="G"/></filter>' for i, b, s, k in (('sr', .11, 3, 1.8), ('sm', .06, 5, 3)))
@@ -348,11 +349,50 @@ def x_gnag():
 def x_fan():
     return rect(0, 0, 1000, 120, '#e9e4da') + strew(lambda i: heart(RED if i % 2 else INK, .95), 32, 19, 47, 9) + band(INK, ['FAN VAD KALLT'], BONE, RED, n=6, w=140)
 
-PX = {'x': (1000, 120, 4000, 480), 'p': (1600, 900, 2400, 1350), 'g': (320, 220, 1280, 880), 'b': (580, 580, 1200, 1200), 'c': (580, 580, 1200, 1200)}
+# ---------------- buffar och huvor
+MH = 4.4  # maskans höjd
+def rows_(G, h=91): return knit(G, 0, 0, KW, MH, dict(b=BONE, r='#b32a22', m=MUST, k=INK, g='#2f7f5c', o=ORNG))
+def m_ran():  # stickad med kontrast: ränder på halsen, snällt ord i pannan
+    G = {}; word(G, 'SNÄLL', 60, 27, NK, 'b')
+    for r in (71, 72, 76, 77, 81, 82): ring(G, NK, r, 'r')
+    for r in (74, 79): ring(G, NK, r, 'bb..')
+    return rows_(G)
+def m_slask():  # ren, bara en liten invävd lapp
+    tab = lambda w=44: label(w, 17, RED, fat('SLASK', 0, 6.2, 16, BONE, w - 10)); return g(tab(), 372, 292, -4) + g(tab(), 0, 270) + g(tab(), 580, 270)
+def m_hagel():
+    o = ''.join(rect(0, y, 580, h, c) for y, h, c in ((322, 7, '#c4922a'), (333, 7, ORNG), (344, 7, '#5a2f1c'))) + ''.join(rect(0, y, 580, h, c) for y, h, c in ((108, 5, '#c4922a'), (116, 5, ORNG), (124, 5, '#5a2f1c')))
+    return o + g(ell(0, 0, 30, 15, '#5a2f1c') + ell(0, 0, 27.5, 12.6, BONE) + fat('HAGEL', 0, 6, 16, RED, 40), 382, 288, -3) + ''.join(g(fat('HAGEL', 0, 0, 15, '#5a2f1c', 44), x, 276) for x in (0, 580))
+def m_rand():  # mormors restgarn
+    G = {}; P = 'bb....rrrr....mm....bb....gggg....'
+    for r in range(91):
+        c = P[r % len(P)]
+        if c != '.': ring(G, NK, r, c)
+        if P[(r - 1) % len(P)] == P[(r + 2) % len(P)] == '.' and P[r % len(P)] == '.': ring(G, NK, r, 'b...')
+    return rows_(G)
+def m_check(): return checker(0, 0, 580, 400, 40, BONE)
+def m_pais():  # snusnäsduk med råttsvansar i stället för blad
+    P = '#1b1517'
+    def drop(k, r, f=1):  # droppe som slutar i en svans
+        o = path('M0,34C-26,34 -34,6 -18,-14C-6,-30 14,-32 26,-52C32,-22 34,34 0,34Z', BONE) + path('M0,26C-18,26 -24,6 -12,-8C-3,-19 8,-20 18,-30C22,-8 22,26 0,26Z', P) + path('M0,18C-10,18 -13,6 -7,-1C-1,-8 6,-8 11,-13C13,2 11,18 0,18Z', BONE) + circ(1, 7, 4.2, RED) + path('M26,-52C30,-66 18,-74 10,-66C4,-59 14,-54 16,-60', 'none', BONE, 3.4)
+        o += ''.join(circ(round(math.cos(a) * 41 - 1, 1), round(math.sin(a) * 41 + 3, 1), 2.3, BONE) for a in [math.radians(d) for d in range(10, 230, 22)]); return g(o, 0, 0, r, k * f, k)
+    ros = lambda k: g(star(0, 0, 22, BONE, .55, 8) + circ(0, 0, 8.5, P) + circ(0, 0, 4, RED), 0, 0, 0, k); o = ''
+    for j, y in enumerate((60, 128, 196, 264, 332)):
+        for i in range(-1, 7):
+            x = i * 96.67 + (48 if j % 2 else 0) + 48; o += g(drop(.62, 20 if (i + j) % 2 else 200, 1 if j % 2 else -1), round(x, 1), y) + g(ros(.52), round(x + 48, 1), y + 6) + flake(round(x + 48, 1), y - 28, 9, BONE, 1.8) + circ(round(x + 20, 1), y + 35, 2.2, BONE) + circ(round(x + 28, 1), y + 35, 2.2, BONE)
+    return o + rect(0, 366, 580, 4, BONE) + ''.join(ell(x * 14.5 + 7, 381, 5, 7, BONE) + ell(x * 14.5 + 7, 381, 2, 4, P) for x in range(40)) + rect(0, 391, 580, 3, BONE)
+def m_leo(): return leo(580, 400, 1.25, 8)
+def m_flam(): return g(''.join(flames(0, 404, 580, h, c, 9, 12) for h, c in ((225, '#b3231c'), (182, ORNG), (136, '#f3c234'), (84, '#f6ebc6'))), 0, 0, 0, 1, 1, 'sm')
+def m_grin(): return g(grin(), 290, 262, 0, .60) + g(tag('HE HE', 0, 0, 24, BONE, 4, 5), 8, 300) + g(tag('HE HE', 0, 0, 24, BONE, 4, 5), 588, 300)
+def m_tape():
+    T = lambda x, y, w, h, r, c, i: g(tape(0, 0, w, h, r, c, i), x, y); o = T(290, 262, 150, 34, 24, '#c3c7c9', 3) + T(290, 262, 156, 34, -21, '#d3d6d7', 5) + g(tag('TYST', 0, 0, 23, INK, 4, 4), 292, 272, -21)
+    return o + T(410, 318, 190, 26, 8, '#b4b8ba', 8) + T(170, 330, 180, 26, -7, '#c3c7c9', 9) + T(290, 128, 210, 28, -4, '#c3c7c9', 11) + T(120, 214, 90, 24, 62, '#b4b8ba', 12) + T(470, 190, 110, 24, -48, '#d3d6d7', 13) + ''.join(T(x, 262, 120, 30, 3, '#b4b8ba', 14) for x in (0, 580))
+
+
+PX = {'m': (580, 400, 1740, 1200), 'x': (1000, 120, 4000, 480), 'p': (1600, 900, 2400, 1350), 'g': (320, 220, 1280, 880), 'b': (580, 580, 1200, 1200), 'c': (580, 580, 1200, 1200)}
 def jobs(out_dir):
     o = []
     for n, f in list(globals().items()):
-        if n[1:2] != '_' or n[0] not in 'pgbcfx' or not callable(f): continue
+        if n[1:2] != '_' or n[0] not in 'pgbcfxm' or not callable(f): continue
         reset(); s = f(); p = lambda e: os.path.join(out_dir, n + e)
         if n[0] == 'f': o += [(p('_map.png'), F + s[0], 540, 70, 2160, 280, None), (p('_strap_map.png'), F + s[1], 300, 50, 1800, 300, None)]
         else: o.append((p('_map.png'), F + s, *PX[n[0]], None))
