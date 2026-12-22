@@ -1,9 +1,63 @@
 class_name Atmosphere
 extends Node3D
-## Sol, himmel, dimma och bildfilter
+## Sol, himmel, dimma och bildfilter. Hur bilden ser ut väljs i inställningarna, se LOOKS.
 
 const SUN := Vector3(-21, 128, 0) ## Solens vinkel i grader
+const EXTRA_GRAIN := 0.0425 ## kornet som läggs till när inställningen går över 10
+
+## Grunden: utseendet från runda 2. De andra skriver bara över det som skiljer.
+## Nycklarna env_ hör till Environment, sky_ till sky.gdshader och post_ till post.gdshader.
+const BASE := {
+	"name": "Current", "sun": Color("ffd9a0"), "sun_energy": 1.9,
+	"env_ambient_light_color": Color("7f9bd0"), "env_ambient_light_energy": 0.78,
+	"env_tonemap_mode": Environment.TONE_MAPPER_FILMIC, "env_tonemap_white": 2.3, "env_tonemap_exposure": 1.0,
+	"env_fog_light_color": Color("e6c096"), "env_fog_light_energy": 0.95, "env_fog_density": 0.88,
+	"env_fog_depth_begin": 30.0, "env_fog_depth_end": 620.0, "env_fog_depth_curve": 0.9, "env_fog_sun_scatter": 0.18,
+	"env_glow_intensity": 0.55, "env_glow_bloom": 0.0, "env_glow_hdr_threshold": 1.05,
+	"sky_zenith": Color(0.30, 0.46, 0.70), "sky_mid": Color(0.74, 0.73, 0.72), "sky_horizon": Color(0.98, 0.80, 0.58),
+	"sky_haze": Color(0.90, 0.74, 0.57), "sky_haze_amount": 1.0, "sky_sun_glow": Vector3(1.0, 0.72, 0.38),
+	"sky_cloud": Vector3(1.0, 0.86, 0.70), "sky_clouds": 0.55,
+	"sky_peak_lit": Vector3(1.0, 0.86, 0.70), "sky_peak_shade": Vector3(0.42, 0.45, 0.58),
+	"post_sharpen": 0.8, "post_saturation": 0.90, "post_contrast": 0.35, "post_dark": Vector3(0.10, 0.12, 0.17),
+	"post_light": Vector3(1.0, 0.955, 0.86), "post_tint": 0.27, "post_vignette": 0.42, "post_grain": 0.0425,
+}
+const LOOKS := {
+	"current": {},
+	"clean": { # dagsljus utan filter
+		"name": "Clean", "sun": Color("fff0d2"), "env_ambient_light_color": Color("9bb3d2"), "env_ambient_light_energy": 0.80,
+		"env_fog_light_color": Color("c9d6e6"), "env_fog_depth_begin": 60.0, "env_fog_depth_end": 640.0, "env_fog_depth_curve": 1.7, "env_fog_density": 0.96, "env_fog_sun_scatter": 0.05,
+		"sky_zenith": Color(0.24, 0.44, 0.74), "sky_mid": Color(0.60, 0.74, 0.88), "sky_horizon": Color(0.86, 0.90, 0.93), "sky_haze": Color(0.78, 0.84, 0.91), "sky_haze_amount": 0.75,
+		"sky_sun_glow": Vector3(1.0, 0.86, 0.62), "sky_cloud": Vector3(0.95, 0.96, 1.0), "sky_clouds": 0.6, "sky_peak_lit": Vector3(0.95, 0.94, 0.95), "sky_peak_shade": Vector3(0.36, 0.46, 0.64),
+		"post_saturation": 1.04, "post_contrast": 0.22, "post_tint": 0.0, "post_vignette": 0.0, "post_grain": 0.0,
+	},
+	"punchy": { # spelomslag från tidigt 2000-tal: varm sol, knallblå skuggor
+		"name": "Punchy", "sun": Color("ffe6a6"), "sun_energy": 2.0, "env_ambient_light_color": Color("6596de"), "env_ambient_light_energy": 0.84,
+		"env_fog_light_color": Color("8fb8f0"), "env_fog_depth_begin": 60.0, "env_fog_depth_end": 640.0, "env_fog_depth_curve": 1.8, "env_fog_density": 0.95, "env_fog_sun_scatter": 0.25,
+		"sky_zenith": Color(0.05, 0.24, 0.72), "sky_mid": Color(0.26, 0.58, 0.94), "sky_horizon": Color(0.98, 0.84, 0.60), "sky_haze": Color(0.60, 0.76, 0.96), "sky_haze_amount": 0.65,
+		"sky_cloud": Vector3(1.0, 0.95, 0.86), "sky_clouds": 0.8, "sky_peak_lit": Vector3(1.0, 0.90, 0.74), "sky_peak_shade": Vector3(0.16, 0.30, 0.66),
+		"post_saturation": 1.30, "post_contrast": 0.55, "post_dark": Vector3(0.0, 0.04, 0.12), "post_light": Vector3(1.0, 1.0, 0.98), "post_tint": 0.30, "post_vignette": 0.12, "post_grain": 0.0,
+	},
+	"tape": { # videokamera 2001: grönkall, urblekt, lyfta svärtor
+		"name": "Skate tape", "sun": Color("fff0cc"), "sun_energy": 2.0, "env_ambient_light_color": Color("86aab4"), "env_ambient_light_energy": 0.80,
+		"env_fog_light_color": Color("bccac4"), "env_fog_depth_begin": 50.0, "env_fog_depth_end": 620.0, "env_fog_depth_curve": 1.5, "env_fog_density": 0.95, "env_fog_sun_scatter": 0.05,
+		"sky_zenith": Color(0.38, 0.54, 0.62), "sky_mid": Color(0.62, 0.72, 0.73), "sky_horizon": Color(0.82, 0.86, 0.80), "sky_haze": Color(0.72, 0.78, 0.75), "sky_haze_amount": 0.8,
+		"sky_sun_glow": Vector3(0.9, 0.88, 0.62), "sky_cloud": Vector3(0.88, 0.94, 0.88), "sky_clouds": 0.5, "sky_peak_lit": Vector3(0.88, 0.92, 0.86), "sky_peak_shade": Vector3(0.36, 0.45, 0.48),
+		"post_saturation": 0.72, "post_contrast": 0.70, "post_dark": Vector3(0.14, 0.20, 0.19), "post_light": Vector3(0.96, 1.0, 0.91), "post_tint": 0.36, "post_vignette": 0.25, "post_grain": 0.028,
+	},
+	"bluebird": { # kall klar morgon, inga moln
+		"name": "Bluebird", "sun": Color("fcf4e8"), "sun_energy": 1.9, "env_ambient_light_color": Color("689fe6"), "env_ambient_light_energy": 0.84,
+		"env_fog_light_color": Color("a9caf0"), "env_fog_depth_begin": 70.0, "env_fog_depth_end": 640.0, "env_fog_depth_curve": 2.0, "env_fog_density": 0.96, "env_fog_sun_scatter": 0.0,
+		"sky_zenith": Color(0.04, 0.21, 0.58), "sky_mid": Color(0.22, 0.52, 0.88), "sky_horizon": Color(0.68, 0.85, 0.98), "sky_haze": Color(0.66, 0.80, 0.95), "sky_haze_amount": 0.6,
+		"sky_sun_glow": Vector3(0.85, 0.92, 1.0), "sky_clouds": 0.0, "sky_peak_lit": Vector3(0.90, 0.95, 1.0), "sky_peak_shade": Vector3(0.24, 0.40, 0.68),
+		"post_saturation": 1.0, "post_contrast": 0.30, "post_dark": Vector3(0.0, 0.05, 0.12), "post_light": Vector3(0.92, 0.98, 1.0), "post_tint": 0.18, "post_vignette": 0.0, "post_grain": 0.0,
+	},
+}
+
+var sun: DirectionalLight3D
+var env: Environment
+var sky: ShaderMaterial
 var post: ColorRect
+var look := {}
 
 
 ## Riktningen mot solen, för snöns egna skuggor
@@ -12,10 +66,8 @@ static func sun_dir() -> Vector3:
 
 
 func _ready() -> void:
-	var sun := DirectionalLight3D.new()
+	sun = DirectionalLight3D.new()
 	sun.rotation_degrees = SUN
-	sun.light_color = Color("ffd9a0")
-	sun.light_energy = 1.9
 	sun.light_angular_distance = 0.0 # halvskuggor blir korniga och hoppar mellan skuggkartorna
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 150.0
@@ -25,42 +77,28 @@ func _ready() -> void:
 	sun.directional_shadow_split_3 = 0.42
 	sun.shadow_blur = 2.2
 	add_child(sun)
-	var e := Environment.new()
-	var sky := Sky.new()
-	var sm := ShaderMaterial.new()
-	sm.shader = load("res://shaders/sky.gdshader")
-	sky.sky_material = sm
-	sky.radiance_size = Sky.RADIANCE_SIZE_128
-	e.background_mode = Environment.BG_SKY
-	e.sky = sky
-	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	e.ambient_light_color = Color("7f9bd0")
-	e.ambient_light_energy = 0.78
-	e.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
-	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	e.tonemap_white = 2.3
-	e.fog_enabled = true
-	e.fog_mode = Environment.FOG_MODE_DEPTH
-	e.fog_light_color = Color("e6c096")
-	e.fog_light_energy = 0.95
-	e.fog_density = 0.88
-	e.fog_depth_begin = 30.0
-	e.fog_depth_end = 620.0
-	e.fog_depth_curve = 0.9
-	e.fog_sky_affect = 0.0
-	e.fog_sun_scatter = 0.18
-	e.glow_enabled = true
-	e.glow_intensity = 0.55
-	e.glow_bloom = 0.04
-	e.glow_hdr_threshold = 1.05
-	e.ssao_enabled = true
-	e.ssao_radius = 0.8
-	e.ssao_intensity = 1.6
+	env = Environment.new()
+	var s := Sky.new()
+	sky = ShaderMaterial.new()
+	sky.shader = load("res://shaders/sky.gdshader")
+	s.sky_material = sky
+	s.radiance_size = Sky.RADIANCE_SIZE_128
+	env.background_mode = Environment.BG_SKY
+	env.sky = s
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	env.fog_enabled = true
+	env.fog_mode = Environment.FOG_MODE_DEPTH
+	env.fog_sky_affect = 0.0
+	env.glow_enabled = true
+	env.ssao_enabled = true
+	env.ssao_radius = 0.8
+	env.ssao_intensity = 1.6
 	var we := WorldEnvironment.new()
-	we.environment = e
+	we.environment = env
 	add_child(we)
 	var cl := CanvasLayer.new()
-	cl.layer = 5
+	cl.layer = 5 # under HUD och menyer, så att deras färger aldrig ändras
 	add_child(cl)
 	post = ColorRect.new()
 	post.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -69,10 +107,38 @@ func _ready() -> void:
 	pm.shader = load("res://shaders/post.gdshader")
 	post.material = pm
 	cl.add_child(post)
-	set_grain(Game.data.grain)
+	set_look(Game.data.picture)
 	get_viewport().scaling_3d_scale = 1.0
 	get_viewport().msaa_3d = Viewport.MSAA_4X
+	get_viewport().use_debanding = true # himlen är en mjuk övertoning, och de flesta lookerna saknar korn som döljer stegen
 
 
+## Byter utseende direkt. Okänt namn (gammal eller ändrad sparfil) ger Current.
+func set_look(id: String) -> void:
+	apply(BASE.merged(LOOKS.get(id, {}), true))
+
+
+func apply(l: Dictionary) -> void:
+	look = l
+	sun.light_color = l.sun
+	sun.light_energy = l.sun_energy
+	for k: String in l:
+		if k.begins_with("env_"): env.set(k.trim_prefix("env_"), l[k])
+		elif k.begins_with("sky_"): sky.set_shader_parameter(k.trim_prefix("sky_"), l[k])
+		elif k.begins_with("post_"): (post.material as ShaderMaterial).set_shader_parameter(k.trim_prefix("post_"), l[k])
+	set_grain(Game.data.grain)
+
+
+## 1.0 är lookens eget korn, 0 är inget. Över 1.0 läggs korn till även på en look som saknar det.
 func set_grain(v: float) -> void:
-	(post.material as ShaderMaterial).set_shader_parameter("amount", v)
+	(post.material as ShaderMaterial).set_shader_parameter("grain", look.post_grain * minf(v, 1.0) + maxf(v - 1.0, 0.0) * EXTRA_GRAIN)
+
+
+## Nästa eller föregående look i listan
+static func step_look(id: String, d: int) -> String:
+	var k := LOOKS.keys()
+	return k[posmod(maxi(k.find(id), 0) + d, k.size())]
+
+
+static func look_name(id: String) -> String:
+	return BASE.merged(LOOKS.get(id, {}), true).name

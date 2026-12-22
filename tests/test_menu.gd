@@ -167,6 +167,22 @@ func locker(m: Menu) -> void:
 	Game.data.goofy = g; Game.data.music = 0.0
 	await tap(JOY_BUTTON_DPAD_DOWN); await tap(JOY_BUTTON_DPAD_RIGHT); await tap(JOY_BUTTON_DPAD_RIGHT)
 	check(is_equal_approx(Game.data.music, 0.2), "två tryck är två volymsteg (%.1f)" % Game.data.music)
+	for i in 3: await tap(JOY_BUTTON_DPAD_DOWN)
+	check(focus().contains("Look") and focus().contains("Current"), "looken är Current från start (%s)" % focus())
+	var a: Atmosphere = main.atmo
+	var pm: ShaderMaterial = a.post.material
+	Game.data.grain = 1.0; a.set_grain(1.0)
+	var fog := a.env.fog_light_color; var g0: float = pm.get_shader_parameter("grain")
+	await tap(JOY_BUTTON_DPAD_RIGHT)
+	check(Game.data.picture == "clean" and focus().contains("Clean") and a.env.fog_light_color != fog and pm.get_shader_parameter("grain") == 0.0, "höger byter look direkt (%s)" % focus())
+	await tap(JOY_BUTTON_DPAD_DOWN); await tap(JOY_BUTTON_DPAD_RIGHT)
+	check(focus().begins_with("Grain") and pm.get_shader_parameter("grain") > 0.0, "korn går att lägga på en look utan korn (%s)" % focus())
+	await tap(JOY_BUTTON_DPAD_LEFT); await tap(JOY_BUTTON_DPAD_UP); await tap(JOY_BUTTON_DPAD_LEFT)
+	check(Game.data.picture == "current" and a.env.fog_light_color == fog and is_equal_approx(pm.get_shader_parameter("grain"), g0), "vänster går tillbaka till samma bild (%s)" % focus())
+	await tap(JOY_BUTTON_DPAD_LEFT); await tap(JOY_BUTTON_DPAD_RIGHT)
+	check(Game.data.picture == "current", "listan går runt")
+	a.set_look("finns inte")
+	check(a.look.name == "Current", "okänd look i sparfilen ger Current")
 	await tap(JOY_BUTTON_B)
 	check(get_tree().paused and focus() == "Settings", "B till pausmenyn (%s)" % focus())
 	await tap(JOY_BUTTON_B)

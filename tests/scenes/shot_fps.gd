@@ -1,5 +1,5 @@
 extends TestHarness
-## Mäter bildtakten i 1920x1080 utan vsync medan boten åker banan. Kör utan --fixed-fps.
+## Mäter bildtakten i 1920x1080 utan vsync medan boten åker banan. Kör utan --fixed-fps. fps:punchy mäter en viss look.
 const C := preload("res://tests/test_course.gd")
 var t: Array[float] = []
 var last := 0
@@ -33,6 +33,7 @@ func run() -> void:
 	DisplayServer.window_set_size(Vector2i(1920, 1080))
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	main.panel.visible = false
+	if part != "": main.atmo.set_look(part)
 	rider.bailed.connect(func(c: String) -> void: print("  bail: %s s%.1f x%.1f främmande inmatning hittills %s" % [c, -rider.global_position.z, rider.global_position.x, foreign]))
 	await secs(2.0)
 	t.clear(); rel.clear(); yaw.clear(); wh.clear()
