@@ -9,7 +9,7 @@ var tuning: RideTuning
 var testing := false ## Tester läser och skriver aldrig spelarens filer
 var data := {
 	"challenges": {}, "best_score": 0, "best_combo": 0,
-	"goofy": false, "music": 0.6, "sfx": 0.9, "rumble": true, "fullscreen": true, "grain": 1.0, "picture": "current",
+	"goofy": false, "music": 0.6, "sfx": 0.9, "rumble": true, "fullscreen": true, "grain": 1.0, "picture": "punchy",
 	"look": Looks.DEFAULT.duplicate(),
 }
 
@@ -76,6 +76,8 @@ func _load() -> void:
 			look.erase("hatcol")
 		parsed.look = Looks.DEFAULT.merged(look, true)
 		data.merge(parsed, true)
+		if not Atmosphere.LOOKS.has(data.picture): # "current" var standard innan Punchy valdes
+			data.picture = Atmosphere.DEFAULT
 		for k: String in data.look:
 			data.look[k] = int(data.look[k])
 

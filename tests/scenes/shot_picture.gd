@@ -123,7 +123,7 @@ func soft() -> void:
 	get_viewport().texture_mipmap_bias = -0.5; await frames(5); await shot("s_mip"); get_viewport().texture_mipmap_bias = 0.0
 	get_viewport().msaa_3d = Viewport.MSAA_8X; await frames(5); await shot("s_msaa8"); get_viewport().msaa_3d = Viewport.MSAA_4X
 	atmo.sun.shadow_blur = 1.0; await frames(5); await shot("s_shadow"); atmo.sun.shadow_blur = 2.2
-	atmo.set_look("current"); await frames(5); await shot("s_sharp")
+	atmo.set_look("classic"); await frames(5); await shot("s_sharp")
 	done.emit()
 
 
@@ -147,7 +147,7 @@ func fps() -> void:
 
 ## Inställningarna och garderoben i två looker: bara världen bakom får ändras
 func menu() -> void:
-	for id: String in ["current", "punchy"]:
+	for id: String in ["classic", "punchy"]:
 		Game.data.picture = id; atmo.set_look(id)
 		main.menu.open_pause(); main.menu._settings(); main.menu._list.get_child(4).grab_focus()
 		await frames(5); await shot("p_menu_" + id)

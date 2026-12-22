@@ -8,7 +8,7 @@ const EXTRA_GRAIN := 0.0425 ## kornet som läggs till när inställningen går �
 ## Grunden: utseendet från runda 2. De andra skriver bara över det som skiljer.
 ## Nycklarna env_ hör till Environment, sky_ till sky.gdshader och post_ till post.gdshader.
 const BASE := {
-	"name": "Current", "sun": Color("ffd9a0"), "sun_energy": 1.9,
+	"name": "Classic", "sun": Color("ffd9a0"), "sun_energy": 1.9,
 	"env_ambient_light_color": Color("7f9bd0"), "env_ambient_light_energy": 0.78,
 	"env_tonemap_mode": Environment.TONE_MAPPER_FILMIC, "env_tonemap_white": 2.3, "env_tonemap_exposure": 1.0,
 	"env_fog_light_color": Color("e6c096"), "env_fog_light_energy": 0.95, "env_fog_density": 0.88,
@@ -21,21 +21,22 @@ const BASE := {
 	"post_sharpen": 0.8, "post_saturation": 0.90, "post_contrast": 0.35, "post_dark": Vector3(0.10, 0.12, 0.17),
 	"post_light": Vector3(1.0, 0.955, 0.86), "post_tint": 0.27, "post_vignette": 0.42, "post_grain": 0.0425,
 }
+const DEFAULT := "punchy"
 const LOOKS := {
-	"current": {},
-	"clean": { # dagsljus utan filter
-		"name": "Clean", "sun": Color("fff0d2"), "env_ambient_light_color": Color("9bb3d2"), "env_ambient_light_energy": 0.80,
-		"env_fog_light_color": Color("c9d6e6"), "env_fog_depth_begin": 60.0, "env_fog_depth_end": 640.0, "env_fog_depth_curve": 1.7, "env_fog_density": 0.96, "env_fog_sun_scatter": 0.05,
-		"sky_zenith": Color(0.24, 0.44, 0.74), "sky_mid": Color(0.60, 0.74, 0.88), "sky_horizon": Color(0.86, 0.90, 0.93), "sky_haze": Color(0.78, 0.84, 0.91), "sky_haze_amount": 0.75,
-		"sky_sun_glow": Vector3(1.0, 0.86, 0.62), "sky_cloud": Vector3(0.95, 0.96, 1.0), "sky_clouds": 0.6, "sky_peak_lit": Vector3(0.95, 0.94, 0.95), "sky_peak_shade": Vector3(0.36, 0.46, 0.64),
-		"post_saturation": 1.04, "post_contrast": 0.22, "post_tint": 0.0, "post_vignette": 0.0, "post_grain": 0.0,
-	},
 	"punchy": { # spelomslag från tidigt 2000-tal: varm sol, knallblå skuggor
 		"name": "Punchy", "sun": Color("ffe6a6"), "sun_energy": 2.0, "env_ambient_light_color": Color("6596de"), "env_ambient_light_energy": 0.84,
 		"env_fog_light_color": Color("8fb8f0"), "env_fog_depth_begin": 60.0, "env_fog_depth_end": 640.0, "env_fog_depth_curve": 1.8, "env_fog_density": 0.95, "env_fog_sun_scatter": 0.25,
 		"sky_zenith": Color(0.05, 0.24, 0.72), "sky_mid": Color(0.26, 0.58, 0.94), "sky_horizon": Color(0.98, 0.84, 0.60), "sky_haze": Color(0.60, 0.76, 0.96), "sky_haze_amount": 0.65,
 		"sky_cloud": Vector3(1.0, 0.95, 0.86), "sky_clouds": 0.8, "sky_peak_lit": Vector3(1.0, 0.90, 0.74), "sky_peak_shade": Vector3(0.16, 0.30, 0.66),
 		"post_saturation": 1.30, "post_contrast": 0.55, "post_dark": Vector3(0.0, 0.04, 0.12), "post_light": Vector3(1.0, 1.0, 0.98), "post_tint": 0.30, "post_vignette": 0.12, "post_grain": 0.0,
+	},
+	"classic": {},
+	"clean": { # dagsljus utan filter
+		"name": "Clean", "sun": Color("fff0d2"), "env_ambient_light_color": Color("9bb3d2"), "env_ambient_light_energy": 0.80,
+		"env_fog_light_color": Color("c9d6e6"), "env_fog_depth_begin": 60.0, "env_fog_depth_end": 640.0, "env_fog_depth_curve": 1.7, "env_fog_density": 0.96, "env_fog_sun_scatter": 0.05,
+		"sky_zenith": Color(0.24, 0.44, 0.74), "sky_mid": Color(0.60, 0.74, 0.88), "sky_horizon": Color(0.86, 0.90, 0.93), "sky_haze": Color(0.78, 0.84, 0.91), "sky_haze_amount": 0.75,
+		"sky_sun_glow": Vector3(1.0, 0.86, 0.62), "sky_cloud": Vector3(0.95, 0.96, 1.0), "sky_clouds": 0.6, "sky_peak_lit": Vector3(0.95, 0.94, 0.95), "sky_peak_shade": Vector3(0.36, 0.46, 0.64),
+		"post_saturation": 1.04, "post_contrast": 0.22, "post_tint": 0.0, "post_vignette": 0.0, "post_grain": 0.0,
 	},
 	"tape": { # videokamera 2001: grönkall, urblekt, lyfta svärtor
 		"name": "Skate tape", "sun": Color("fff0cc"), "sun_energy": 2.0, "env_ambient_light_color": Color("86aab4"), "env_ambient_light_energy": 0.80,
@@ -113,9 +114,9 @@ func _ready() -> void:
 	get_viewport().use_debanding = true # himlen är en mjuk övertoning, och de flesta lookerna saknar korn som döljer stegen
 
 
-## Byter utseende direkt. Okänt namn (gammal eller ändrad sparfil) ger Current.
+## Byter utseende direkt. Okänt namn (gammal eller ändrad sparfil) ger standardlooken.
 func set_look(id: String) -> void:
-	apply(BASE.merged(LOOKS.get(id, {}), true))
+	apply(BASE.merged(LOOKS.get(id, LOOKS[DEFAULT]), true))
 
 
 func apply(l: Dictionary) -> void:
@@ -141,4 +142,4 @@ static func step_look(id: String, d: int) -> String:
 
 
 static func look_name(id: String) -> String:
-	return BASE.merged(LOOKS.get(id, {}), true).name
+	return BASE.merged(LOOKS.get(id, LOOKS[DEFAULT]), true).name
