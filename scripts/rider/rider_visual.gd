@@ -312,7 +312,7 @@ func _connect() -> void:
 func _targets() -> Dictionary:
 	var g := {}
 	if force_pose != "":
-		return {force_pose: 1.0} if force_flex.y == 0.0 else {force_pose: smoothstep(-0.1, 1.0, force_flex.y), "ride": 1.0 - smoothstep(-0.1, 1.0, force_flex.y)}
+		return {force_pose: 1.0} if force_flex.y == 0.0 else {force_pose: press_weight(force_flex.y), "ride": 1.0 - press_weight(force_flex.y)}
 	var lead_l := rider.switch_stance == bool(Game.data.goofy) # vänster fot främst
 	var sx := "" if lead_l else "_sw"
 	match rider.state:
@@ -366,7 +366,13 @@ func _targets() -> Dictionary:
 
 ## Vikten över änden som är nere. L sitter vid modellens nos (minus z).
 func _press_pose(g: Dictionary, lead_l: bool, sx: String) -> void:
-	_mix(g, ("nose_press" if (_model_end() < 0.0) == lead_l else "tail_press") + sx, smoothstep(-0.1, 1.0, rider.flex) if rider.butter or rider.state == RiderBody.State.AIR else 0.0)
+	_mix(g, ("nose_press" if (_model_end() < 0.0) == lead_l else "tail_press") + sx, press_weight(rider.flex) if rider.butter or rider.state == RiderBody.State.AIR else 0.0)
+
+
+## Kroppen går före: höften är över änden innan brädan är färdigböjd
+static func press_weight(f: float) -> float:
+	f *= 1.3
+	return 0.5 * (smoothstep(0.0, 1.0, f) + clampf(f, 0.0, 1.0))
 
 
 ## Pressad ände i modellens rum: -1 = nosen (minus z)
