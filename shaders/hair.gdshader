@@ -7,7 +7,9 @@ uniform vec3 tip = vec3(0.26, 0.145, 0.065);
 uniform float gain = 1.85;
 uniform int hat = 0;
 uniform bool goggles = false; // luggen göms bakom glaset
+uniform bool hood = false; // huva över håret: COLOR.a > 0.5 är det som hänger ut nedanför
 void fragment() {
+	if (hood && COLOR.a < 0.5) { discard; }
 	if ((hat == 1 && UV2.x > 0.0) || (hat == 2 && 1.0 - UV2.y > 0.0)) { discard; }
 	if (goggles && COLOR.b > 0.5) { discard; }
 	vec4 t = texture(tex, UV);
