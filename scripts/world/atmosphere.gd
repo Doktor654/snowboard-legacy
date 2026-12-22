@@ -61,10 +61,6 @@ var post: ColorRect
 var look := {}
 var rider: RiderBody ## Vid en krasch försvinner färgen tills hen är på benen igen
 var numb := 0.0
-var lines := false ## Tecknade fartstreck, sätts av Comic
-var rush := 0.0
-var _rush_t := 0.0
-var _mid := Vector2(0.5, 0.5)
 
 
 ## Riktningen mot solen, för snöns egna skuggor
@@ -128,25 +124,6 @@ func _process(dt: float) -> void:
 	numb = move_toward(numb, 1.0 if down else 0.0, dt / (0.10 if down else 0.9))
 	if numb != was:
 		(post.material as ShaderMaterial).set_shader_parameter("numb", smoothstep(0.0, 1.0, numb))
-	_speed_lines(dt, down)
-
-
-func _speed_lines(dt: float, down: bool) -> void:
-	var v := rider.velocity
-	var want := 0.0 if down or not lines else clampf((v.length() - rider.t.lines_from) / maxf(rider.t.lines_full - rider.t.lines_from, 0.5), 0.0, 1.0)
-	var was := rush
-	rush = move_toward(rush, want, dt * (1.5 if want > rush else 4.0))
-	if rush == 0.0 and was == 0.0:
-		return
-	var pm := post.material as ShaderMaterial
-	_rush_t = fmod(_rush_t + dt * (1.6 + 1.2 * rush), 9700.0)
-	var cam := get_viewport().get_camera_3d()
-	if cam and v.length() > 1.0:
-		var p := cam.global_position + v.normalized() * 60.0
-		if not cam.is_position_behind(p):
-			var m := cam.unproject_position(p) / get_viewport().get_visible_rect().size
-			_mid = _mid.lerp(m.clamp(Vector2(0.35, 0.35), Vector2(0.65, 0.6)), 1.0 - exp(-6.0 * dt))
-	pm.set_shader_parameter("rush", rush); pm.set_shader_parameter("rush_t", _rush_t); pm.set_shader_parameter("rush_mid", _mid)
 
 
 ## Byter utseende direkt. Okänt namn (gammal eller ändrad sparfil) ger standardlooken.
