@@ -96,11 +96,13 @@ func _process(dt: float) -> void:
 	g.wind = clampf(v * v * 0.55, 0.03, 0.8)
 	if rider.state == RiderBody.State.GROUND:
 		var e := clampf(absf(rider.lean) / 0.75, 0.0, 1.0)
-		var s := clampf(absf(rider.slip) * 2.6 + rider.brake * 1.1 + rider.revert_t * 0.5, 0.0, 1.0)
+		var s := clampf(absf(rider.slip) * 2.6 + rider.brake * 1.1 + rider.revert_t * 0.5 + (rider.flex * (0.28 + 0.4 * absf(sin(rider.swing))) if rider.butter else 0.0), 0.0, 1.0)
 		var m := smoothstep(0.02, 0.35, v)
 		g.glide = m * (0.40 - 0.18 * e) * (1.0 + 0.5 * rider.in_powder)
 		g.carve = m * smoothstep(0.18, 0.9, e) * (1.0 - s * 0.6) * 0.62
 		g.skid = m * smoothstep(0.22, 0.9, s) * 0.75
+		if rider.butter and rider.flex > 0.3 and v > 0.08 and Engine.get_process_frames() % 6 == 0: # änden som skrapar känns svagt
+			Game.rumble(0.10 * rider.flex, 0.0, 0.12)
 	elif rider.state == RiderBody.State.AIR:
 		g.wind = clampf(0.25 + v * 0.45, 0.0, 0.9)
 	elif rider.state == RiderBody.State.GRIND and rider.grind.rail:

@@ -10,6 +10,7 @@ const SHIN := 0.40
 const UARM := 0.285
 const FARM := 0.265
 const GRABS: Array[String] = ["nose", "tail", "melon", "indy", "method", "mute", "stalefish", "seatbelt"]
+const BOARD_MATS: Array[String] = ["board_top", "board_base", "board_edge", "binding"]
 const SIDES: Array[String] = ["L", "R"]
 
 var rider: RiderBody
@@ -18,6 +19,7 @@ var parts := {} ## namn i modellen -> MeshInstance3D, alla på samma skelett
 var mats := {}
 var force_pose := "" ## För bildscenarier och garderoben
 var force_wind := 0.0
+var force_flex := Vector2.ZERO ## x = pressad ände i modellen (-1 = nosen, minus z), y = hur djupt
 
 static var _lib := {} ## namn -> [PackedVector4 rotationer, höftposition]
 static var _meta := {}
@@ -27,6 +29,11 @@ var _w := {} ## posnamn -> vikt
 var _rot: Array[Quaternion] = []
 var _hips := Vector3.ZERO
 var _foot := {} ## vristens målposition och rotation i brädans rum
+var _foot_rest := {}
+var _curve := PackedVector3Array() ## Brädans böjning just nu, tom = rak
+var _arch := 0.0
+var _press := 0.0 ## Hur mycket kroppen lagt sig över änden
+var _lead := 0.0 ## Axlarna går före i buttersnurren
 var _sink := 0.0 ## knäfjädring, negativt = ihoptryckt
 var _sink_v := 0.0
 var _hit := 0.0 ## landningsstöt som väntar på att gå in i knäna
@@ -105,6 +112,7 @@ func _ready() -> void:
 	_rag_rot = _rot.duplicate()
 	for s in SIDES:
 		_foot[s] = skel.get_bone_global_rest(_b["foot_" + s])
+	_foot_rest = _foot.duplicate()
 	_setup_materials()
 	apply_look(Game.data.look)
 	if rider:
@@ -165,7 +173,8 @@ func _setup_materials() -> void:
 						if n != "tie" and n != "lash":
 							mt.set_shader_parameter("tex", load(TEX + ("strands.png" if n.ends_with("_a") else "hair.png")))
 					_:
-						mt.shader = cloth
+						mt.shader = load("res://shaders/board.gdshader") if n in BOARD_MATS else cloth
+						if n == "binding": mt.set_shader_parameter("stiff", true)
 						var s: Array = spec.get(n, ["ff00ff", 0.8, 0.0, 0.0])
 						for k: Array in [["tint", Color(s[0])], ["rough", s[1]], ["metal", s[2]], ["flutter", s[3]]]:
 							mt.set_shader_parameter(k[0], k[1])
@@ -295,13 +304,14 @@ func _connect() -> void:
 func _targets() -> Dictionary:
 	var g := {}
 	if force_pose != "":
-		return {force_pose: 1.0}
+		return {force_pose: 1.0} if force_flex.y == 0.0 else {force_pose: smoothstep(-0.1, 1.0, force_flex.y), "ride": 1.0 - smoothstep(-0.1, 1.0, force_flex.y)}
 	var lead_l := rider.switch_stance == bool(Game.data.goofy) # vänster fot främst
 	var sx := "" if lead_l else "_sw"
 	match rider.state:
 		RiderBody.State.GROUND:
 			if rider.waiting:
 				g["idle" + sx] = 1.0
+				_press_pose(g, lead_l, sx)
 				return g
 			var ln := clampf(rider.lean / deg_to_rad(rider.t.lean_max_deg), -1.2, 1.2)
 			var toe := (ln > 0.0) == lead_l
@@ -317,6 +327,7 @@ func _targets() -> Dictionary:
 			_mix(g, "crouch" + sx, rider.crouch)
 			_mix(g, "land" + sx, _land * 0.8)
 			_mix(g, "wobble" + sx, _wobble * (0.6 + 0.4 * sin(_t * 9.0)))
+			_press_pose(g, lead_l, sx)
 			_mix(g, "getup" + sx, smoothstep(0.25, 0.9, rider.recover))
 		RiderBody.State.AIR:
 			g["air" + sx] = 1.0
@@ -333,6 +344,7 @@ func _targets() -> Dictionary:
 					g[n + ("_a" if (tw < 0.0) == lead_l else "_b") + sx] = absf(tw)
 			elif rider.land_eta < 0.35: # sträck ut benen och möt snön
 				_mix(g, "ride" + sx, (0.35 - rider.land_eta) / 0.35 * 0.7)
+				_press_pose(g, lead_l, sx)
 		RiderBody.State.GRIND:
 			var sl := absf(sin(rider.grind.turn))
 			g["grind" + sx] = 1.0 - sl
@@ -342,6 +354,35 @@ func _targets() -> Dictionary:
 		RiderBody.State.BAIL:
 			g["getup" + sx] = 1.0
 	return g
+
+
+## Vikten över änden som är nere. L sitter vid modellens nos (minus z).
+func _press_pose(g: Dictionary, lead_l: bool, sx: String) -> void:
+	_mix(g, ("nose_press" if (_model_end() < 0.0) == lead_l else "tail_press") + sx, smoothstep(-0.1, 1.0, rider.flex) if rider.butter or rider.state == RiderBody.State.AIR else 0.0)
+
+
+## Pressad ände i modellens rum: -1 = nosen (minus z)
+func _model_end() -> float:
+	return force_flex.x if rider == null else rider.press_end * (1.0 if Game.data.goofy else -1.0)
+
+
+## Böjer brädan och flyttar fästena för fötterna dit bindningarna hamnar
+func _bend_board() -> void:
+	var f := force_flex.y if rider == null else lerpf(rider.prev_flex, rider.flex, Engine.get_physics_interpolation_fraction())
+	var on := absf(f) > 0.0005
+	if not on and _curve.is_empty():
+		return
+	_curve = BoardFlex.table(_model_end(), f, deg_to_rad(Game.tuning.butter_bend)) if on else PackedVector3Array()
+	for n in BOARD_MATS:
+		_mat(n, "bent", on)
+		if on: _mat(n, "curve", _curve)
+	for s in SIDES:
+		_foot[s] = foot_board(s) * (_foot_rest[s] as Transform3D)
+
+
+## Från rak till böjd bräda vid en bindning
+func foot_board(s: String) -> Transform3D:
+	return Transform3D.IDENTITY if _curve.is_empty() else BoardFlex.xf(_curve, -BoardFlex.STANCE if s == "L" else BoardFlex.STANCE)
 
 
 func _mix(g: Dictionary, n: String, w: float) -> void:
@@ -377,6 +418,7 @@ func _process(dt: float) -> void:
 		else:
 			sum += _w[n]
 	_blend(sum, dt)
+	_bend_board()
 	if rider and force_pose == "":
 		_place(dt)
 		_springs(dt)
@@ -458,6 +500,8 @@ func _place(dt: float) -> void:
 	_dip_go = lerpf(_dip_go, minf(dip, 0.3), 1.0 - exp(-40.0 * dt))
 	_dip = lerpf(_dip, _dip_go, 1.0 - exp(-40.0 * dt))
 	pos.y += _dip
+	_arch = lerpf(_arch, -BoardFlex.low(_curve) if rider.state == RiderBody.State.GROUND else 0.0, 1.0 - exp(-24.0 * dt))
+	pos += up0 * _arch
 	var air := rider.state == RiderBody.State.AIR
 	var goal := minf(clampf(rider.air_time / 0.18, 0.0, 1.0), clampf(rider.land_eta / 0.22, 0.0, 1.0)) if air else 0.0
 	_pivot = lerpf(_pivot, goal, 1.0 - exp(-14.0 * dt))
@@ -508,6 +552,11 @@ func _springs(dt: float) -> void:
 	_add("spine", Vector3.UP, _wind * 0.30)
 	_add("chest", Vector3.UP, _wind * 0.50)
 	_add("head", Vector3.UP, -_wind * 0.45)
+	_lead = lerpf(_lead, rider.swing_v if rider.butter else 0.0, 1.0 - exp(-9.0 * dt))
+	_press = lerpf(_press, clampf(rider.flex, 0.0, 1.0) if rider.butter else 0.0, 1.0 - exp(-14.0 * dt))
+	_hips.y -= rider.crouch * 0.10 * _press
+	_add("spine", Vector3.UP, _lead * 0.035)
+	_add("chest", Vector3.UP, _lead * 0.055)
 	_add("chest", Vector3.UP, _twist * 0.9)
 	_add("spine", Vector3.UP, _twist * 0.5)
 	_add("head", Vector3.UP, -_twist * 0.9)
@@ -576,6 +625,7 @@ func _grab_target(dt: float) -> void:
 			_grab_w = 0.0; _grab_go = 0.0
 		_grab_hand = hand
 		_grab_pt = Vector3(m.point[0], m.point[1], m.point[2] if lead_l else -m.point[2])
+		if not _curve.is_empty(): _grab_pt = BoardFlex.xf(_curve, _grab_pt.z) * _grab_pt
 	_grab_go = lerpf(_grab_go, 1.0 if on else 0.0, 1.0 - exp(-rider.t.grab_speed * 1.9 * dt))
 	_grab_w = lerpf(_grab_w, _grab_go, 1.0 - exp(-rider.t.grab_speed * 1.9 * dt))
 
@@ -658,6 +708,10 @@ func _build_ragdoll() -> void:
 
 
 func _start_ragdoll() -> void:
+	var keep := _rot.duplicate()
+	if not _curve.is_empty(): # fysiken har en rak bräda: fötterna börjar där, bilden glider över
+		_foot = _foot_rest.duplicate()
+		_feet()
 	# exakt den pose som syntes på senaste bilden, flyttad till fysikens läge just nu
 	var g := global_transform
 	g.origin += rider.global_position - rider.prev_pos.lerp(rider.global_position, Engine.get_physics_interpolation_fraction())
@@ -669,6 +723,7 @@ func _start_ragdoll() -> void:
 	var flat := Vector3(v.x, 0, v.z)
 	var tumble := Vector3.UP.cross(flat).limit_length(20.0) * 4.0 if rider.bail_ground else Vector3.ZERO
 	_rag.start(pose, v, spin.limit_length(14.0), tumble)
+	_rot = keep
 	_anim_rot = _rot.duplicate(); _anim_hips = _hips
 
 

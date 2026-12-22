@@ -16,7 +16,7 @@ animationer med Python i Blender, texturer, ljud och musik med Python.
 | Vänster spak | sväng, fram = tuck, bak = broms | spin och flip | balans |
 | A | håll och släpp = ollie | | hoppa av |
 | Höger spak | titta runt | grab, släpp före landning | |
-| LT / RT | | tweaka graben | vrid brädan (boardslide) |
+| LT / RT | butter: tryck ner svansen / nosen, spaken snurrar, A poppar ur | tweaka graben | vrid brädan (boardslide) |
 | B | revert till switch | | |
 | Back / Y | sätt marker / tillbaka till marker | | |
 | Start | paus, utmaningar, garderob, inställningar | | |
@@ -43,6 +43,8 @@ Tryck **F1** i spelet, dra i värdet och spara. Panelen sparar för dig. Standar
 | Kraschar för lätt | `bail_deg` upp |
 | Rails för svåra | `balance_fall`, `balance_wobble` ner |
 | Missar rails | `snap_side`, `snap_height` upp |
+| Butters för mjuka / för stela | `butter_bend` ner / upp = hur mycket brädan böjs, `butter_press` = hur snabbt |
+| Butters snurrar för trögt / för lite pop | `butter_spin`, `butter_spin_accel` / `butter_pop` upp |
 | Kameran för nära / för stel | `cam_distance` upp / `cam_follow` ner |
 
 ## Verktyg

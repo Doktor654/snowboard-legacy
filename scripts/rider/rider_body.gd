@@ -15,6 +15,8 @@ signal reverted
 signal bumped(strength: float)
 signal grind_started(rail: GrindRail)
 signal grind_ended(rail: GrindRail, fell: bool)
+signal butter_started
+signal butter_ended(popped: bool)
 signal grab_started(grab: RiderInput.Grab)
 signal grab_ended(grab: RiderInput.Grab)
 signal teleported
@@ -77,6 +79,28 @@ var grab: RiderInput.Grab = RiderInput.Grab.NONE
 var grab_time := 0.0
 var tweak := 0.0
 
+# butter: ena änden trycks ner, andra lyfter
+var butter := false
+var butter_nose := true ## RT = änden i färdriktningen när pressen började
+var press_end := 1.0 ## Änden som är nere: 1 = brädans nos, -1 = svansen
+var flex := 0.0 ## Hur böjd brädan är, 0..1. Lite under noll när den fjädrar tillbaka
+var swing := 0.0 ## Brädans vridning kring änden, utöver färdriktningen
+var swing_v := 0.0
+var butter_angle := 0.0 ## All vridning i den här buttern
+var butter_turns := 0 ## Halva varv, räknas när buttern slutar
+var butter_left := 0.0 ## Resten av vridningen, följer med ut i luften
+var butter_hold := false ## Började stillastående: glider inte iväg förrän man släpper
+var focus := Vector3.ZERO ## Från åkarens mitt till änden som bär, för kameran och spåret
+var prev_focus := Vector3.ZERO
+var prev_flex := 0.0
+var _flex_v := 0.0
+var _lever := 0.0 ## Meter från mitten till änden som bär, med press_ends tecken
+var _lever_v := 0.0
+var _goal := 0.0
+var _press_dir := 1.0
+var _trig_used := false ## Avtryckaren har just tweakat en grab eller vridit brädan på ett rail
+var _trig_time := 0.0
+
 # bail
 var bail_left := 0.0
 var ragdoll: Ragdoll ## Styr var åkaren är under en bail
@@ -137,6 +161,9 @@ func place(pos: Vector3, yaw: float, sw := false) -> void:
 	cur_q = _ground_q()
 	prev_q = cur_q; prev_pos = global_position; prev_recover = recover
 	yaw_rate = 0.0; wind = 0.0; _lean_v = 0.0; _brake_v = 0.0; _ease = 0.0; _up_left = 0.0
+	_drop_butter()
+	flex = 0.0; prev_flex = 0.0; _flex_v = 0.0; _goal = 0.0; focus = Vector3.ZERO; prev_focus = Vector3.ZERO
+	cur_q = _ground_q(); prev_q = cur_q
 	_last_yaw = _board_yaw()
 	teleported.emit()
 
@@ -156,7 +183,10 @@ func step(dt: float) -> void:
 	prev_pos = global_position
 	prev_q = cur_q
 	prev_recover = recover
+	prev_flex = flex
+	prev_focus = focus
 	inp.poll(dt)
+	_trigger_step(dt)
 	time_in_state += dt
 	_press_buf += dt; _release_buf += dt; _coyote += dt
 	if recover > 0.0 and state == State.GROUND and velocity.length() > 0.1: # skjut ifrån mjukt, eller bromsa ner efter smällen
@@ -170,6 +200,7 @@ func step(dt: float) -> void:
 		State.AIR: _air(dt)
 		State.GRIND: _grind(dt)
 		State.BAIL: _bail(dt)
+	_flex_step(dt)
 	if state == State.GROUND:
 		var by := _board_yaw()
 		if time_in_state > 0.0:
@@ -212,7 +243,7 @@ func _tilt(n: Vector3) -> Quaternion:
 
 ## Dit nosen faktiskt pekar, med sladd och pågående revert
 func _board_yaw() -> float:
-	return nose_yaw() + brake * brake_side * deg_to_rad(72.0) + smoothstep(0.0, 1.0, revert_t) * PI * revert_dir
+	return nose_yaw() + brake * brake_side * deg_to_rad(72.0) + smoothstep(0.0, 1.0, revert_t) * PI * revert_dir + swing
 
 
 func _ground_q() -> Quaternion:
@@ -222,6 +253,9 @@ func _ground_q() -> Quaternion:
 # ---------------------------------------------------------------- mark
 
 func _ground(dt: float) -> void:
+	if (waiting or butter_hold) and (butter or _press_want() != 0.0): # press på stället
+		_butter_still(dt)
+		return
 	if waiting:
 		if inp.steer.length() > 0.3 or inp.jump_pressed:
 			waiting = false
@@ -236,9 +270,13 @@ func _ground(dt: float) -> void:
 	var x := signf(inp.steer.x) * pow(absf(inp.steer.x), t.steer_curve)
 	if state != State.GROUND:
 		return
+	_butter_step(dt)
+	var press := clampf(flex * 2.0, 0.0, 1.0) if butter else 0.0
+	x *= lerpf(1.0, t.butter_steer * (1.0 - _swing_want()), press)
 	steer_s = lerpf(steer_s, x, 1.0 - exp(-t.steer_response * dt))
-	var want_tuck := clampf((-inp.steer.y - 0.35) / 0.5, 0.0, 1.0) * (1.0 - absf(x) * 0.5)
+	var want_tuck := clampf((-inp.steer.y - 0.35) / 0.5, 0.0, 1.0) * (1.0 - absf(x) * 0.5) * (1.0 - press)
 	var want_brake := clampf((inp.steer.y - 0.35) / 0.5, 0.0, 1.0) if spd > 0.8 else 0.0
+	want_brake *= 1.0 - press
 	tuck = lerpf(tuck, want_tuck, 1.0 - exp(-7.0 * dt))
 	if brake < 0.05 and absf(steer_s) > 0.1:
 		brake_side = -signf(steer_s)
@@ -251,14 +289,14 @@ func _ground(dt: float) -> void:
 	rate *= lerpf(1.0, t.charge_steer, charge) * (1.0 - 0.35 * tuck) * smoothstep(-0.5, 2.5, spd)
 	heading -= rate * dt
 	_up_left = maxf(0.0, _up_left - dt)
-	if (spd < 3.5 or _up_left > 0.0) and absf(x) < 0.2: # nästan stilla eller nyss uppe: vänd lugnt nedför
+	if (spd < 3.5 or _up_left > 0.0) and absf(x) < 0.2 and not butter: # nästan stilla eller nyss uppe: vänd lugnt nedför
 		var fall := Vector3(n.x, 0, n.z)
 		var ad := angle_difference(heading, dir_yaw(fall))
 		if fall.length() > 0.02 and absf(ad) > 0.6:
 			heading += ad * (1.0 - exp(-1.6 * dt))
 	heading = wrapf(heading, -PI, PI)
 	revert_t = move_toward(revert_t, 0.0, dt / t.revert_time)
-	if inp.revert_pressed and revert_t <= 0.0:
+	if inp.revert_pressed and revert_t <= 0.0 and not butter:
 		switch_stance = not switch_stance
 		revert_t = 1.0
 		revert_dir = signf(steer_s) if absf(steer_s) > 0.1 else 1.0
@@ -289,7 +327,7 @@ func _ground(dt: float) -> void:
 	in_powder = smoothstep(0.0, 7.0, off)
 	var d := lerpf(t.drag, t.drag_tuck, maxf(tuck, charge * 0.7)) + t.powder_drag * in_powder
 	var ss := sin(slip)
-	var loss := t.friction + d * spd * spd + t.scrub * ss * ss * spd * 2.0 + t.brake_decel * brake
+	var loss := t.friction + d * spd * spd + t.scrub * ss * ss * spd * 2.0 + t.brake_decel * brake + t.butter_drag * press * (1.0 + absf(sin(swing)))
 	if spd < 4.0 and inp.steer.y < -0.3:
 		a += t.push_accel
 	var ns := spd + a * dt
@@ -395,8 +433,12 @@ func _charge_step(dt: float) -> void:
 
 
 func _pop() -> void:
+	waiting = false
+	var spring := t.butter_pop * clampf(flex, 0.0, 1.0) if butter else 0.0
+	if butter:
+		_end_butter(true)
 	var lip := _coyote > 0.0 or field.lip_ahead(global_position, velocity.normalized(), speed() * t.lip_window)
-	var p := lerpf(t.pop_min, t.pop_max, _release_charge) * (t.lip_pop if lip else 1.0)
+	var p := lerpf(t.pop_min, t.pop_max, _release_charge) * (t.lip_pop if lip else 1.0) + spring
 	_release_buf = 9.0
 	var n := ground_n if state == State.GROUND else UP
 	velocity += (n * 0.35 + UP * 0.65).normalized() * p
@@ -429,7 +471,7 @@ func _take_off(v: Vector3) -> void:
 	air_time = 0.0
 	land_eta = 9.0
 	_air_peak = 0.0
-	brake = 0.0; revert_t = 0.0; slip = 0.0
+	brake = 0.0; revert_t = 0.0; slip = 0.0; swing = 0.0
 	from_rail = false
 	_go(State.AIR)
 	_predict()
@@ -463,6 +505,9 @@ func _air(dt: float) -> void:
 
 	velocity.y -= t.air_gravity * dt
 	_rotate_air(dt)
+	if butter and (air_time > 0.3 or _press_want() == 0.0): # små gupp bryter inte pressen, men en kant gör det
+		_end_butter(true)
+	_orbit(spin_rate * dt)
 	_grab_step(dt)
 	_rail_magnet(dt)
 	_move(dt)
@@ -597,8 +642,17 @@ func _land(y: float, n: Vector3) -> void:
 	var nose := -Basis(cur_q).z
 	var hn := dir_yaw(nose)
 	var travel := dir_yaw(vp) if vp.length() > 0.8 else hn
-	switch_stance = absf(angle_difference(hn, travel)) > PI * 0.5
-	heading = wrapf(hn + (PI if switch_stance else 0.0), -PI, PI)
+	if butter or _press_want() != 0.0: # rakt ner i en press: farten behåller sin riktning och snurren fortsätter kring änden
+		if butter:
+			butter_angle += spin
+		else:
+			switch_stance = absf(angle_difference(hn, travel)) > PI * 0.5
+		heading = wrapf(travel, -PI, PI)
+		swing = angle_difference(nose_yaw(), hn)
+		swing_v = spin_rate * (1.0 if butter else 0.6)
+	else:
+		switch_stance = absf(angle_difference(hn, travel)) > PI * 0.5
+		heading = wrapf(hn + (PI if switch_stance else 0.0), -PI, PI)
 	ground_n = n
 	velocity = vp
 	var q := Landing.CLEAN
@@ -632,6 +686,145 @@ func _end_grab() -> void:
 		var g := grab
 		grab = RiderInput.Grab.NONE
 		grab_ended.emit(g)
+
+
+# ---------------------------------------------------------------- butter
+
+## Tecken = vilken avtryckare, storlek = hur djupt. Noll när avtryckaren nyss gjorde något annat.
+func _press_want() -> float:
+	if (_trig_used and _trig_time < 0.25) or recover > 0.3:
+		return 0.0
+	return signf(inp.tweak) * clampf((absf(inp.tweak) - 0.08) / 0.87, 0.0, 1.0)
+
+
+## En avtryckare som tweakar en grab eller vrider på ett rail blir ingen butter av misstag. Hålls den
+## kvar en stund efteråt är det menat, och då räcker det att landa.
+func _trigger_step(dt: float) -> void:
+	if absf(inp.tweak) < 0.2:
+		_trig_used = false; _trig_time = 0.0
+	elif grab != RiderInput.Grab.NONE or state == State.GRIND or state == State.BAIL:
+		_trig_used = true; _trig_time = 0.0
+	else:
+		_trig_time += dt
+
+
+## Hur mycket spaken vill snurra, 0..1. Lite spak är sväng, mer är snurr.
+func _swing_want() -> float:
+	return clampf((absf(inp.steer.x) - 0.45) / 0.45, 0.0, 1.0)
+
+
+func _butter_step(dt: float) -> void:
+	var want := _press_want()
+	if butter and (want == 0.0 or (want > 0.0) != butter_nose):
+		_end_butter(false)
+	elif not butter and want != 0.0:
+		butter = true
+		butter_nose = want > 0.0
+		_press_dir = (1.0 if butter_nose else -1.0) * (-1.0 if switch_stance else 1.0)
+		butter_hold = waiting or speed() < 1.2
+		butter_angle = 0.0
+		butter_started.emit()
+	if butter:
+		var a := _swing_want() * smoothstep(0.08, 0.4, flex)
+		if a > 0.0:
+			var goal := -signf(inp.steer.x) * a * t.butter_spin
+			swing_v = move_toward(swing_v, goal, t.butter_spin_accel * (1.6 if goal * swing_v < 0.0 else 1.0) * dt)
+		else: # tappar snurren och lägger sig gärna längs färden
+			var e := _nearest(swing, PI)
+			swing_v -= (swing_v * 4.0 + (e * 16.0 if absf(e) < 0.7 else 0.0)) * dt
+		butter_angle += swing_v * dt
+	else: # nedsatt: resten av vridningen rätas ut
+		swing_v -= (140.0 * swing + 23.66 * swing_v) * dt
+		if absf(swing) + absf(swing_v) < 0.0005:
+			swing = 0.0; swing_v = 0.0
+	if swing_v != 0.0:
+		_orbit(swing_v * dt)
+		swing += swing_v * dt
+
+
+## Änden i snön ligger stilla, så mitten går runt den när brädan vrids
+func _orbit(angle: float) -> void:
+	if absf(_lever) < 0.004 or angle == 0.0:
+		return
+	var yaw := _board_yaw() if state == State.GROUND else air_yaw + spin - angle
+	var shift := (yaw_dir(yaw) - yaw_dir(yaw + angle)) * _lever
+	if move_and_collide(shift, true) == null:
+		global_position += shift
+
+
+func _butter_still(dt: float) -> void:
+	_charge_step(dt)
+	if state != State.GROUND:
+		return
+	velocity *= exp(-7.0 * dt)
+	var k := exp(-8.0 * dt)
+	steer_s *= k; lean *= k; _lean_v = 0.0; tuck *= k; brake *= k; _brake_v = 0.0
+	revert_t = move_toward(revert_t, 0.0, dt / t.revert_time)
+	_butter_step(dt)
+	_ground_move(dt)
+
+
+## Sätter ner brädan åt närmaste håll, eller släpper den upp i luften.
+func _end_butter(popped_: bool) -> void:
+	butter = false
+	var n := 0.0
+	if popped_ or state != State.GROUND:
+		n = signf(butter_angle) * floorf((absf(butter_angle) + 0.9) / PI)
+		butter_left = butter_angle - n * PI
+		swing_v = 0.0
+	else:
+		var coast := swing_v / 11.83 # så långt glider snurren innan den tar slut
+		n = roundf((swing + coast) / PI)
+		var rest := swing - n * PI
+		butter_angle -= rest
+		var k := 1.0 - smoothstep(1.5, 4.5, speed()) # nästan stilla: åk dit brädan pekar
+		heading = wrapf(heading + (rest + coast) * k, -PI, PI)
+		swing = rest - (rest + coast) * k
+		butter_left = 0.0
+		if absf(butter_angle) > 0.5:
+			waiting = false
+	butter_turns = int(roundf(absf(butter_angle - butter_left) / PI))
+	if int(absf(n)) % 2 == 1:
+		switch_stance = not switch_stance
+		if popped_:
+			swing -= n * PI
+	butter_hold = false
+	butter_ended.emit(popped_)
+
+
+func _drop_butter() -> void:
+	butter = false; butter_hold = false
+	swing = 0.0; swing_v = 0.0; _lever = 0.0; _lever_v = 0.0; butter_angle = 0.0; butter_left = 0.0
+
+
+func _flex_step(dt: float) -> void:
+	var goal := 0.0
+	var way := _press_dir
+	if butter:
+		goal = absf(_press_want())
+	elif state == State.AIR and land_eta < 0.3 and air_time > 0.2 and grab == RiderInput.Grab.NONE and _press_want() != 0.0:
+		# änden sträcks ner strax före landningen, så att den möter snön först
+		goal = absf(_press_want()) * 0.4 * smoothstep(0.3, 0.05, land_eta)
+		var ahead := absf(angle_difference(air_yaw + spin, dir_yaw(velocity))) < PI * 0.5
+		way = signf(_press_want()) * (1.0 if ahead else -1.0)
+	var soft := goal > 0.0
+	if soft and way != press_end:
+		if flex > 0.0:
+			goal = -0.4 # först upp med den här änden, sedan ner med den andra
+		else:
+			press_end = way; flex = -flex; prev_flex = -prev_flex; _flex_v = -_flex_v
+	_goal = goal if soft else lerpf(_goal, 0.0, 1.0 - exp(-32.0 * dt)) # släpper på några hundradelar, inte tvärt
+	var w := t.butter_press if soft else t.butter_snap
+	_flex_v += (w * w * (_goal - flex) - 2.0 * (1.0 if soft else 0.42) * w * _flex_v) * dt
+	flex = clampf(flex + _flex_v * dt, -0.35, 1.1)
+	if not soft and absf(flex) + absf(_flex_v) * 0.05 < 0.001:
+		flex = 0.0; _flex_v = 0.0
+	var arm := press_end * BoardFlex.CONTACT * clampf(flex * 2.5, 0.0, 1.0) if butter else 0.0
+	_lever_v += (196.0 * (arm - _lever) - 28.0 * _lever_v) * dt
+	_lever += _lever_v * dt
+	if arm == 0.0 and absf(_lever) + absf(_lever_v) < 0.0005:
+		_lever = 0.0; _lever_v = 0.0
+	focus = -Basis(cur_q).z * _lever
 
 
 # ---------------------------------------------------------------- rails
@@ -702,6 +895,7 @@ func _leave_rail(fell: bool) -> void:
 
 func do_bail(cause: String) -> void:
 	_end_grab()
+	_drop_butter()
 	bail_from = _hit_v if _hit_v != Vector3.INF else velocity
 	_hit_v = Vector3.INF
 	bail_ground = state == State.GROUND or state == State.AIR and land_eta < 0.05

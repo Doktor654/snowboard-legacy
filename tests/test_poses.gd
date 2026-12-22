@@ -7,12 +7,16 @@ func run() -> void:
 	for n: String in RiderVisual._lib:
 		var src: Array = RiderVisual._lib[n]
 		for i in vis._rot.size(): vis._rot[i] = (src[0][i] as Quaternion).normalized()
-		vis._hips = src[1]; vis._feet()
+		vis._hips = src[1]
+		vis.force_flex = Vector2(-1.0 if n in ["nose_press", "tail_press_sw"] else 1.0, 1.0 if "_press" in n else 0.0)
+		vis.rider = null; vis._bend_board(); vis.rider = rider
+		vis._feet()
 		var q := vis.body_rotations()
 		for j: String in JointLimits.JOINTS:
 			var d: Array = JointLimits.JOINTS[j]
-			var m := JointLimits.measure(j, q[d[0]], q[d[1]])
-			var e := JointLimits.excess(j, q[d[0]], q[d[1]])
+			var pa: Quaternion = q[d[0]] if d[0] != "board" else vis.foot_board(j.right(1)).basis.get_rotation_quaternion()
+			var m := JointLimits.measure(j, pa, q[d[1]])
+			var e := JointLimits.excess(j, pa, q[d[1]])
 			if not range_.has(j): range_[j] = [999.0, -999.0, 0.0, "", ""]
 			if m.x < range_[j][0]: range_[j][0] = m.x
 			if m.x > range_[j][1]: range_[j][1] = m.x; range_[j][3] = n

@@ -8,6 +8,8 @@ signal combo_banked(total: int, tricks: Array)
 signal combo_lost(total: int)
 
 const COMBO_WINDOW := 2.0
+const BUTTER_MIN := 0.3 ## Sekunder på fullt tryck innan det räknas som ett trick
+const BUTTER_MAX := 3.0 ## Längre än så ger inget mer
 const REPEAT := [1.0, 0.75, 0.5, 0.35, 0.25]
 
 var rider: RiderBody
@@ -23,6 +25,8 @@ var _air := {}
 var _grind := {}
 var _pending_grind := {}
 var _revert_ok := true
+var _butter := {}
+var _lead := 0.0 ## Vridning ur en butter som hör till hoppet efter
 
 
 func setup(r: RiderBody, c: Course) -> void:
@@ -32,8 +36,10 @@ func setup(r: RiderBody, c: Course) -> void:
 	r.grind_started.connect(_on_grind)
 	r.grind_ended.connect(_on_grind_end)
 	r.bailed.connect(func(_x: String) -> void: lose())
+	r.butter_started.connect(func() -> void: _butter = {"kind": "butter", "nose": r.butter_nose, "switch": r.switch_stance, "time": 0.0, "press": 0.0})
+	r.butter_ended.connect(_on_butter_end)
 	r.reverted.connect(_on_revert)
-	r.teleported.connect(func() -> void: _air = {}; _grind = {}; _pending_grind = {}; live_name = "")
+	r.teleported.connect(func() -> void: _air = {}; _grind = {}; _pending_grind = {}; _butter = {}; _lead = 0.0; live_name = "")
 
 
 func reset_run() -> void:
@@ -48,7 +54,7 @@ func multiplier() -> int:
 
 func lose() -> void:
 	var lost := combo_points * multiplier()
-	_air = {}; _grind = {}; _pending_grind = {}; live_name = ""
+	_air = {}; _grind = {}; _pending_grind = {}; _butter = {}; _lead = 0.0; live_name = ""
 	var had := combo.size() > 0
 	_clear_combo()
 	if had:
@@ -78,7 +84,9 @@ func _new_air() -> Dictionary:
 			var kk: SnowField.Kicker = course.kicker_by_id[k]
 			if absf(s - kk.lip) < 2.5 and absf(rider.global_position.x - kk.x) < kk.width + 1.5:
 				id = k
-	return {"kicker": id, "switch": rider.switch_stance, "grabs": {}, "tweaked": {}, "from_rail": rider.from_rail}
+	var lead := _lead
+	_lead = 0.0
+	return {"kicker": id, "lead": lead, "switch": rider.switch_stance, "grabs": {}, "tweaked": {}, "from_rail": rider.from_rail}
 
 
 func _on_air() -> void:
@@ -97,7 +105,7 @@ func _physics_process(dt: float) -> void:
 				_air.grabs[n] = _air.grabs.get(n, 0.0) + dt
 				if absf(rider.tweak) > 0.5:
 					_air.tweaked[n] = _air.tweaked.get(n, 0.0) + dt
-			live_name = _air_name(_air_info(0.6))
+			live_name = _air_name(_air_info(0.6)) if not rider.butter else _butter_name(_butter, _butter_spin(0.6))
 		RiderBody.State.GRIND:
 			if _grind.is_empty():
 				return
@@ -105,6 +113,8 @@ func _physics_process(dt: float) -> void:
 			live_name = _grind_name(_grind)
 		RiderBody.State.GROUND:
 			live_name = ""
+			if _butter_tick(dt): # en press håller liv i combon, men inte hur länge som helst
+				return
 			if combo.size():
 				combo_left -= dt
 				if combo_left <= 0.0:
@@ -113,7 +123,7 @@ func _physics_process(dt: float) -> void:
 
 func _air_info(slack: float) -> Dictionary:
 	var info := _air.duplicate(true)
-	info.spin = int(floor((absf(rider.spin) + slack) / PI)) * 180
+	info.spin = int(floor((absf(rider.spin + _air.get("lead", 0.0)) + slack) / PI)) * 180
 	info.flips = int(floor((absf(rider.flip) + slack * 1.4) / TAU))
 	info.back = rider.flip > 0.0
 	for g: String in _air.grabs:
@@ -175,6 +185,49 @@ func _on_land(q: RiderBody.Landing, _impact: float) -> void:
 		trick_landed.emit({"kind": "rail_exit", "name": "", "grind": pg, "quality": q, "points": 0})
 	if i.name != "":
 		_add(i)
+
+
+# ---------------------------------------------------------------- butter
+
+## Räknar tiden änden är nere. Att stå still och trycka ger ingenting, bara snurren gör det.
+func _butter_tick(dt: float) -> bool:
+	if _butter.is_empty() or not rider.butter:
+		return false
+	var alive := rider.speed() > 1.5 or absf(rider.swing_v) > 1.0
+	if alive and rider.flex > 0.2:
+		_butter.time += dt
+		if rider.speed() > 1.5:
+			_butter.press += dt * clampf(rider.flex, 0.0, 1.0)
+	var turns := _butter_spin(0.6)
+	if turns > 0 or _butter.press > 0.15:
+		live_name = _butter_name(_butter, turns)
+	return alive and _butter.time < BUTTER_MAX
+
+
+func _butter_spin(slack: float) -> int:
+	return int(floor((absf(rider.butter_angle) + slack) / PI)) * 180
+
+
+static func _butter_name(b: Dictionary, turns: int) -> String:
+	return ("Switch " if b.switch else "") + ("Nose Butter" if b.nose else "Tail Butter") + (" %d" % turns if turns >= 180 else "")
+
+
+func _on_butter_end(_popped: bool) -> void:
+	var b := _butter
+	_butter = {}
+	if b.is_empty():
+		return
+	b.spin = rider.butter_turns * 180
+	if rider.state == RiderBody.State.AIR and not _air.is_empty():
+		_air.lead = rider.butter_left
+	else:
+		_lead = rider.butter_left
+	if b.spin < 180 and b.press < BUTTER_MIN:
+		return
+	var turns: float = b.spin / 180.0
+	b.name = _butter_name(b, b.spin)
+	b.points = (30.0 + 110.0 * minf(b.press, BUTTER_MAX) + turns * 60.0 + turns * turns * 12.0) * (1.2 if b.switch else 1.0)
+	_add(b)
 
 
 func _on_grind(r: GrindRail) -> void:

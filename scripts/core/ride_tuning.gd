@@ -81,6 +81,16 @@ extends Resource
 @export_range(0.5, 5.0, 0.05) var balance_bail_rate := 2.05 ## Tippar man fortare än så blir det bail
 @export_range(1.0, 20.0, 0.1) var rail_turn_speed := 9.0
 
+@export_group("Butter")
+@export_range(0.0, 100.0, 1.0) var butter_bend := 70.0 ## Hur mycket brädan böjs på fullt tryck, grader
+@export_range(3.0, 25.0, 0.5) var butter_press := 11.0 ## Hur snabbt änden trycks ner
+@export_range(5.0, 40.0, 0.5) var butter_snap := 19.0 ## Hur snabbt brädan fjädrar tillbaka
+@export_range(0.0, 14.0, 0.1) var butter_spin := 6.5 ## Snabbaste snurren kring änden, rad/s
+@export_range(2.0, 50.0, 0.5) var butter_spin_accel := 20.0
+@export_range(0.0, 5.0, 0.1) var butter_pop := 1.1 ## Extra pop ur en fullt böjd bräda
+@export_range(0.0, 5.0, 0.05) var butter_drag := 0.6 ## Fart som en press kostar
+@export_range(0.0, 1.0, 0.01) var butter_steer := 0.6 ## Sväng med lite spak under pressen
+
 @export_group("Kamera")
 @export_range(2.0, 12.0, 0.1) var cam_distance := 4.7
 @export_range(0.3, 5.0, 0.05) var cam_height := 1.55

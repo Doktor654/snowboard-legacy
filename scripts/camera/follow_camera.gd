@@ -53,6 +53,7 @@ func _process(dt: float) -> void:
 		return
 	_time += dt
 	var p := rider.prev_pos.lerp(rider.global_position, Engine.get_physics_interpolation_fraction())
+	p += rider.prev_focus.lerp(rider.focus, Engine.get_physics_interpolation_fraction()) # i en butter bär änden, inte mitten
 	var v := rider.velocity
 	var flat := Vector2(v.x, v.z).length()
 	if flat > 1.5 and rider.state != RiderBody.State.BAIL:

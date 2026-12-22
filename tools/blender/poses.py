@@ -48,8 +48,22 @@ for n, (a, b, _, _) in JOINTS.items():
     CEN[n] = rel
 
 
+# ---------------------------------------------------------------- böjd bräda i en press, samma kurva som scripts/rider/board_flex.gd
+BEND = 70; FLAT = {s: (np.eye(3), O0['foot.' + s]) for s in 'LR'}; FEET = dict(FLAT)
+
+
+def press_feet(end, deg=BEND, flex=1.0):
+    """end: 1 = nosen (+Y) pressas, -1 = svansen. Ger brädans vridning vid varje fot och vristens plats."""
+    def turn(u): x = np.clip((u - .62) / .62, -1, 1); return .5 * (1 + x + np.sin(x * np.pi) / np.pi)
+    o = {}
+    for s, sg in (('L', 1), ('R', -1)):
+        d1 = -.265 * sg * end; d = np.linspace(-.425, d1, 200); a = flex * deg * D * (turn((d[1:] + d[:-1]) / 2 + .785) - turn(.36)); st = np.diff(d); y = -.425 + (np.cos(a) * st).sum(); z = (np.sin(a) * st).sum()
+        R = rot('X', -end * flex * deg * (turn(d1 + .785) - turn(.36))); o[s] = (R, np.array([0, -y * end, z]) + R @ (O0['foot.' + s] - [0, .265 * sg, 0]))
+    return o
+
+
 def measure(n, M):
-    a, b, _, _ = JOINTS[n]; P = M[a] if a != 'board' else B0; q = quat(CEN[n].T @ np.swapaxes(P, -1, -2) @ M[b]); q = q * np.sign(q[..., 3:] + 1e-12); t = 2 * np.arctan2(q[..., 1], q[..., 3]); sw = np.sqrt(q[..., 3] ** 2 + q[..., 1] ** 2); return 2 * np.arccos(np.clip(sw, 0, 1)) / D, np.abs((t + np.pi) % (2 * np.pi) - np.pi) / D
+    a, b, _, _ = JOINTS[n]; P = M[a] if a != 'board' else FEET[n[-1]][0] @ B0; q = quat(CEN[n].T @ np.swapaxes(P, -1, -2) @ M[b]); q = q * np.sign(q[..., 3:] + 1e-12); t = 2 * np.arctan2(q[..., 1], q[..., 3]); sw = np.sqrt(q[..., 3] ** 2 + q[..., 1] ** 2); return 2 * np.arccos(np.clip(sw, 0, 1)) / D, np.abs((t + np.pi) % (2 * np.pi) - np.pi) / D
 
 
 # ---------------------------------------------------------------- kropp ur parametrar
@@ -65,8 +79,8 @@ def fk(T, hand=None):
     look = rot('Z', g('ly')) @ rot('Y', g('lp')) @ rot('X', g('lr')); rl = quat(np.swapaxes(cr, -1, -2) @ look); rl = rl * np.sign(rl[..., 3:] + 1e-12); an = 2 * np.arccos(np.clip(rl[..., 3:], -1, 1)); hv = un(rl[..., :3]) * an * .45 / D; nr = cr @ rotv(hv)
     P['neck'] = f(O0['neck']); M['neck'] = nr @ R0['neck']; P['head'] = P['neck'] + vec(nr, O0['head'] - O0['neck']); M['head'] = look @ R0['head']; P['top'] = P['head'] + vec(look, [0, 0, .10])
     for s, sg in (('L', 1), ('R', -1)):
-        a = p + vec(hr, O0['thigh.' + s] - O0['hips']); t = O0['foot.' + s]; pole = np.stack([np.cos(g('kn' + s) * D), sg * np.sin(g('kn' + s) * D), 0 * a[:, 0]], -1); k, e = two(a, np.broadcast_to(t, a.shape), THIGH, SHIN, pole)
-        P['thigh.' + s] = a; P['shin.' + s] = k; P['foot.' + s] = np.broadcast_to(t, a.shape); M['thigh.' + s] = fr(k - a, e); M['shin.' + s] = fr(t - k, e); M['foot.' + s] = np.broadcast_to(R0['foot.' + s], (B, 3, 3))
+        a = p + vec(hr, O0['thigh.' + s] - O0['hips']); t = FEET[s][1]; pole = np.stack([np.cos(g('kn' + s) * D), sg * np.sin(g('kn' + s) * D), 0 * a[:, 0]], -1); k, e = two(a, np.broadcast_to(t, a.shape), THIGH, SHIN, pole)
+        P['thigh.' + s] = a; P['shin.' + s] = k; P['foot.' + s] = np.broadcast_to(t, a.shape); M['thigh.' + s] = fr(k - a, e); M['shin.' + s] = fr(t - k, e); M['foot.' + s] = np.broadcast_to(FEET[s][0] @ R0['foot.' + s], (B, 3, 3))
         cl = cr @ rot('Z', sg * g('fw' + s)) @ rot('X', sg * g('up' + s)); s0 = f(O0['shoulder.' + s]); ua = s0 + vec(cl, O0['uarm.' + s] - O0['shoulder.' + s]); P['shoulder.' + s] = s0; M['shoulder.' + s] = cl @ R0['shoulder.' + s]; P['uarm.' + s] = ua
         locked = hand is not None and hand[0] == s
         w = np.broadcast_to(hand[2], a.shape) if locked else np.stack([g('ax' + s), g('ay' + s), g('az' + s)], -1)
@@ -136,6 +150,9 @@ P_ = {
  'land': dict(p=(-.15, 0, .48), h=(8, 34, 0), c=(12, 16, 0), l=(66, 0, 0), L=(.32, .50, .62), R=(.10, -.56, .70), f=.3),
  'wobble': dict(p=(-.09, .04, .64), h=(12, 8, 0), c=(14, 0, 10), l=(58, 8, 0), L=(.02, .60, 1.30), R=(.26, -.54, 1.06), swL=50, swR=50, upL=12, f=.05),
  'getup': dict(p=(-.13, -.08, .46), h=(6, 36, 0), c=(8, 20, -12), l=(36, 6, 0), L=(.34, .34, .56), R=(.38, -.46, .22), f=.1),
+ # press: höften över änden som ligger mot snön, andra benet långt. press = vilken ände (1 = nos, -1 = svans)
+ 'nose_press': dict(press=1, p=(-.09, .60, .60), h=(20, 14, -16), c=(18, 10, -4), l=(82, -4, 0), L=(.16, 1.14, .66), R=(-.16, -.06, 1.22), swR=40, upR=12, kn=30, f=.3),
+ 'tail_press': dict(press=-1, p=(-.09, -.60, .60), h=(2, 12, 18), c=(6, 8, 10), l=(74, 2, 0), L=(.10, -.02, 1.24), R=(-.02, -1.14, .66), swL=40, upL=12, kn=30, f=.3),
  'stoked': dict(p=(-.045, 0, .82), h=(8, 6, 0), c=(8, 2, 0), l=(40, -4, 0), L=(.16, .30, 1.66), R=(.10, -.38, .86), upL=22, swL=30, f=1.0),
 }
 GX = BW + .006; GZ = .062
@@ -166,7 +183,7 @@ def fingers(f):  # 0 = öppen, 1 = knuten näve (grader för knoge, led, tumme)
 
 
 def make(name, spec, grab=None):
-    T0, W, s = vec_of(spec); hand = None
+    T0, W, s = vec_of(spec); hand = None; FEET.update(press_feet(s['press']) if 'press' in s else FLAT)
     if grab: h, pt, (sx, sy) = grab; y, z = edge(sx, sy); H = fr(y[None], z[None])[0]; hand = (h, H, np.array(pt) - H @ (GRIP * [1, 1, 1]))
     T, c = solve(T0, W, hand); M, P = fk(T[None], hand); M = {k: v[0] for k, v in M.items()}; worst = max(max(a - l[2], b - l[3]) for n, l in JOINTS.items() for a, b in [[float(v[0]) for v in measure(n, {k: v[None] for k, v in M.items()})]])
     err = max(float(P['gap.' + S][0]) for S in 'LR'); f = {S: (.80 if grab and grab[0] == S else s['f']) for S in 'LR'}

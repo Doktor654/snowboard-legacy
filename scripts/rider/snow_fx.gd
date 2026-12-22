@@ -162,7 +162,12 @@ func _physics_process(dt: float) -> void:
 		var depth := clampf(0.20 + 0.50 * e + 0.30 * rider.brake + 0.55 * rider.in_powder + 0.5 * _dent, 0.0, 1.0)
 		var churn := clampf(across * 1.6 + rider.brake * 0.4 + rider.in_powder * 0.3 + _dent * 0.6, 0.0, 1.0)
 		var side := Vector3(-ax.z, 0, ax.x) * signf(rider.lean) * e * 0.10
-		_track(p + side, half, depth, signf(rider.lean) * smoothstep(0.08, 0.5, e) * (1.0 - smoothstep(0.3, 0.8, across)), churn)
+		var press := clampf(rider.flex, 0.0, 1.0) if rider.butter else 0.0
+		if press > 0.0: # bara änden som bär ritar spår: smalt och djupt
+			half = lerpf(half, 0.055 + 0.12 * across, smoothstep(0.0, 0.4, press))
+			depth = clampf(depth + 0.3 * press, 0.0, 1.0)
+			churn = clampf(churn * (1.0 - 0.6 * press) + 0.15 * press, 0.0, 1.0)
+		_track(p + side + rider.focus, half, depth, signf(rider.lean) * smoothstep(0.08, 0.5, e) * (1.0 - smoothstep(0.3, 0.8, across)), churn)
 	elif rider.state == RiderBody.State.BAIL and p.y < rider.field.height(p.x, p.z) + 0.1:
 		_track(p, 0.32, 0.65, 0.0, 1.0)
 	else:
@@ -229,7 +234,16 @@ func _process(dt: float) -> void:
 			tail = Vector2(-tail.y, -tail.x)
 		var up := 0.6 + throw * (0.48 + 0.18 * rider.brake)
 		var carry := vd * spd * 0.42 - m * maxf(0.0, m.dot(vd) * spd * 0.42) * 0.4
-		_feed(_jet, p + edge, ax * HALF, tail, n, carry, m, Vector2(0.15, 0.7 + throw), Vector2(0.2, up), wake)
+		var press := clampf(rider.flex, 0.0, 1.0) if rider.butter else 0.0
+		var reach := ax * HALF
+		if press > 0.0: # sprutet kommer bara från änden som ligger mot snön
+			var less := lerpf(1.0, 0.30, press)
+			amt = clampf(amt * less + 0.10 * press * smoothstep(1.0, 10.0, spd), 0.0, 1.0)
+			haze = haze * less + 0.03 * press * smoothstep(3.0, 12.0, spd); lumps *= less
+			edge = edge * (1.0 - press) + rider.focus
+			reach *= lerpf(1.0, 0.22, press); tail = tail.lerp(Vector2(-1.0, 1.0), press)
+			wake = lerpf(wake, 0.5, press); up *= lerpf(1.0, 0.6, press); throw = throw * lerpf(1.0, 0.55, press) + 0.5 * press
+		_feed(_jet, p + edge, reach, tail, n, carry, m, Vector2(0.15, 0.7 + throw), Vector2(0.2, up), wake)
 	elif rider.state == RiderBody.State.BAIL and p.y < rider.field.height(p.x, p.z) + 0.6:
 		amt = clampf(spd / 14.0, 0.0, 0.7); haze = amt * 0.7; lumps = amt * 0.8
 		var n := rider.field.normal(p.x, p.z)

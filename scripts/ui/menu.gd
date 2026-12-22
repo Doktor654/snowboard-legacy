@@ -218,7 +218,7 @@ func _overview() -> void:
 	cg.add_theme_constant_override("h_separation", 22); cg.add_theme_constant_override("v_separation", 0)
 	v.add_child(cg)
 	for a: Array in [["Left stick", "Turn, spin, flip, balance"], ["A", "Hold and let go to ollie"], ["Stick up / down", "Tuck / brake"], ["B", "Revert to switch"],
-			["Right stick in air", "Grab, let go to land"], ["LT / RT", "Tweak a grab, turn on a rail"], ["Back", "Set session marker"], ["Y", "Back to marker"],
+			["Right stick in air", "Grab, let go to land"], ["RT / LT on snow", "Butter: nose / tail, stick spins"], ["LT / RT", "Tweak a grab, turn on a rail"], ["Back", "Set session marker"], ["Y", "Back to marker"],
 			["Right stick on snow", "Look around"], ["Start / F1", "Pause / tuning panel"]]:
 		cg.add_child(Style.label(a[0], 21, Style.RED)); cg.add_child(Style.label(a[1], 17, Style.INK, Style.pen()))
 	v.add_child(Style.label("Best run %s     Best combo %s" % [Hud.num(int(Game.data.best_score)), Hud.num(int(Game.data.best_combo))], 28, Style.PURPLE))
