@@ -41,21 +41,27 @@ def sleeve_field(v, q, pit):
     return at
 
 
+def tryck(P, luv):
+    """Plan yta för trycken på bröst och rygg, så att vecken inte trycker ihop bokstäver. Ärmarna behåller sin."""
+    m = luv.mean(1) * 1.6; bak = m[:, :1] > .72; t = np.stack([np.where(bak, 1.08 - 1.5 * P[..., 1], .36 + 1.5 * P[..., 1]), P[..., 2] + .10], -1) / 1.6; return np.where((m[:, 1] > .80)[:, None, None], t, luv)
+
+
 def emit(rig, name, parts, W=None, shapes=None):
     """Slår ihop delar till ett objekt. COLOR = skuggning, täckning, slitage/hudton, ribb. W(v) -> viktfält."""
-    V = np.concatenate([p['v'] for p in parts]); F, S, MI, UV = [], [], [], []; mats = []; o = 0
+    V = np.concatenate([p['v'] for p in parts]); F, S, MI, UV, UT = [], [], [], [], []; mats = []; o = 0
     for p in parts:
         if p['mat'] not in mats: mats.append(p['mat'])
-        q = np.asarray(p['q']); luv = p.get('luv'); u = np.asarray(p.get('uv', np.zeros((len(p['v']), 2))), float); u = u if p['mat'] in PLAIN else u / 1.6 + 2
+        q = np.asarray(p['q']); luv = p.get('luv'); u = np.asarray(p.get('uv', np.zeros((len(p['v']), 2))), float); u = u if p['mat'] in PLAIN else u / 1.6 + 2; t = tryck(p['v'][q], luv) if luv is not None and name in ('tee', 'hoodie', 'jacket') else None
         for i, f in enumerate(q.tolist()):
             k = [j for j in range(len(f)) if f[j] not in f[:j]]
             if len(k) < 3: continue
-            F.append([f[j] + o for j in k]); MI.append(mats.index(p['mat'])); UV += [luv[i, j] if luv is not None else u[f[j]] for j in k]
+            F.append([f[j] + o for j in k]); MI.append(mats.index(p['mat'])); UV += [luv[i, j] if luv is not None else u[f[j]] for j in k]; UT += [t[i, j] if t is not None else u[f[j]] for j in k]
         o += len(p['v'])
     me = bpy.data.meshes.new(name); me.from_pydata(V.tolist(), [], F); me.shade_smooth(); me.polygons.foreach_set('material_index', np.array(MI, np.int32))
     for m in mats: me.materials.append(bpy.data.materials.get(m) or bpy.data.materials.new(m))
     li = np.empty(len(me.loops), int); me.loops.foreach_get('vertex_index', li); g = lambda k, d: np.concatenate([np.broadcast_to(np.asarray(p[k], float) if p.get(k) is not None else d, (len(p['v']), *np.shape(d))) for p in parts])
     me.uv_layers.new(name='UV').data.foreach_set('uv', np.array(UV, np.float32).ravel()); me.uv_layers.new(name='UV2').data.foreach_set('uv', g('uv2', np.array([.03, 0.]))[li].astype(np.float32).ravel())
+    if name in ('tee', 'hoodie', 'jacket'): me.uv_layers.new(name='UV3').data.foreach_set('uv', np.array(UT, np.float32).ravel())
     col = np.stack([g('ao', np.array(1.)), g('cover', np.array(0.)), g('wear', np.array(.5)), g('rib', np.array(0.))], 1) if parts[0].get('rgba') is None else np.concatenate([p['rgba'] for p in parts]); a = me.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT'); a.data.foreach_set('color', np.clip(col, 0, 1).astype(np.float32).ravel()); me.color_attributes.active_color = a
     if any(p.get('n') is not None for p in parts): me.normals_split_custom_set_from_vertices(np.concatenate([p['n'] if p.get('n') is not None else normals(p['v'], p['q']) for p in parts]).tolist())
     ob = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(ob); ob.parent = rig; ob.modifiers.new('A', 'ARMATURE').object = rig

@@ -32,7 +32,10 @@ uniform vec4 rect_a = vec4(0.0); // mitt och storlek i meter
 uniform sampler2D print_b : source_color, filter_linear_mipmap_anisotropic, repeat_disable, hint_default_transparent;
 uniform vec4 rect_b = vec4(0.0);
 
+varying vec2 flat_m; // plan yta för trycken på bröst och rygg, i meter
+
 void vertex() {
+	flat_m = vec2(CUSTOM0.x, 1.0 - CUSTOM0.y) * 1.6;
 	float w = flutter * wind * (1.0 - COLOR.a);
 	VERTEX += NORMAL * w * (sin(TIME * 31.0 + VERTEX.y * 21.0 + VERTEX.x * 9.0) + 0.6 * sin(TIME * 47.0 + VERTEX.z * 27.0));
 }
@@ -67,8 +70,8 @@ void fragment() {
 			c = mix(c, mp.rgb, mp.a * (map_back ? smoothstep(0.65, 0.35, COLOR.b) : 1.0));
 		}
 		// tryck, lite krackelerat på vecken
-		vec4 p = decal(print_a, rect_a, m);
-		vec4 pb = decal(print_b, rect_b, m);
+		vec4 p = decal(print_a, rect_a, flat_m);
+		vec4 pb = decal(print_b, rect_b, flat_m);
 		p = mix(p, pb, step(p.a, pb.a));
 		float crack = smoothstep(0.30, 0.46, w2.g + 0.35 * (1.0 - abs(COLOR.b - 0.5) * 2.0));
 		c = mix(c, p.rgb, p.a * mix(1.0, crack, worn) * (1.0 - rb));

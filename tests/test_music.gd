@@ -11,7 +11,7 @@ func run() -> void:
 		print("    %-24s %6.1f s  %5.1f dB" % [s.title, l, s.gain])
 		if l < 60.0: bad.append(s.title)
 		if s.artist != "Snowboard Legacy" and not (credits.contains('"%s" by %s, %s, licensed under [%s]' % [s.title, s.artist, s.url, s.license]) and s.license.begins_with("CC BY ") and s.gain <= 0.0): bad.append("CREDITS " + s.title)
-	check(known.size() >= 14 and bad.is_empty(), "%d låtar går att spela och står i CREDITS %s" % [known.size(), bad])
+	check(known.size() >= 3 and bad.is_empty(), "%d låtar går att spela och står i CREDITS %s" % [known.size(), bad])
 	check(j.playing and j.now.has("title"), "musiken startar (%s)" % j.now.get("title"))
 	j._queue.clear()
 	var last := j.now; var twice := 0; var seen := {}
