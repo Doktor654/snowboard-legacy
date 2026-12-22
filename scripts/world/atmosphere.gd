@@ -59,6 +59,8 @@ var env: Environment
 var sky: ShaderMaterial
 var post: ColorRect
 var look := {}
+var rider: RiderBody ## Vid en krasch försvinner färgen tills hen är på benen igen
+var numb := 0.0
 
 
 ## Riktningen mot solen, för snöns egna skuggor
@@ -112,6 +114,16 @@ func _ready() -> void:
 	get_viewport().scaling_3d_scale = 1.0
 	get_viewport().msaa_3d = Viewport.MSAA_4X
 	get_viewport().use_debanding = true # himlen är en mjuk övertoning, och de flesta lookerna saknar korn som döljer stegen
+
+
+func _process(dt: float) -> void:
+	if rider == null:
+		return
+	var down := rider.state == RiderBody.State.BAIL
+	var was := numb
+	numb = move_toward(numb, 1.0 if down else 0.0, dt / (0.10 if down else 0.9))
+	if numb != was:
+		(post.material as ShaderMaterial).set_shader_parameter("numb", smoothstep(0.0, 1.0, numb))
 
 
 ## Byter utseende direkt. Okänt namn (gammal eller ändrad sparfil) ger standardlooken.

@@ -9,6 +9,7 @@ uniform vec3 light = vec3(1.0, 0.955, 0.86); // färgen vitt dras mot
 uniform float tint = 0.27;
 uniform float vignette = 0.42;
 uniform float grain = 0.0425;
+uniform float numb = 0.0; // 1 = just kraschat, färgen är borta
 float h(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 
 // Skärpa som anpassar sig: svag där kontrasten redan är hög, och den får knappt gå utanför grannarnas
@@ -33,6 +34,10 @@ void fragment() {
 	float sat = saturation > 1.0 ? 1.0 + (saturation - 1.0) * (1.0 - 0.75 * chroma) : saturation; // det som redan är färgstarkt höjs minst
 	c = clamp(mix(vec3(l), c, sat), 0.0, 1.0);
 	c = mix(c, c * c * (3.0 - 2.0 * c), contrast);
+	if (numb > 0.0) {
+		float k = dot(c, vec3(0.299, 0.587, 0.114)); k = mix(k, k * k * (3.0 - 2.0 * k), 0.5);
+		c = mix(c, mix(vec3(k), c, 0.07), numb);
+	}
 	c = mix(c, mix(dark, light, c), tint);
 	float g = h(floor(FRAGCOORD.xy) + fract(TIME * 7.13) * 91.0) - 0.5;
 	c += g * grain * (1.0 - 0.55 * l);

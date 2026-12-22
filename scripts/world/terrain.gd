@@ -140,5 +140,9 @@ func clear_tracks() -> void:
 
 
 func show_paint(on: bool) -> void:
+	set_snow("paint", 1.0 if on else 0.0)
+
+
+func set_snow(key: String, v: float) -> void:
 	for m in _mats:
-		m.set_shader_parameter("paint", 1.0 if on else 0.0)
+		m.set_shader_parameter(key, v)

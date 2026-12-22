@@ -15,6 +15,7 @@ var menu: Menu
 var hud: Hud
 var session: Session
 var graffiti: Graffiti
+var comic: Comic
 
 
 func _ready() -> void:
@@ -38,6 +39,10 @@ func _ready() -> void:
 	add_child(fx)
 	fx.setup(rider, terrain, vis)
 	if session:
+		atmo.rider = rider
+		comic = Comic.new()
+		add_child(comic)
+		comic.setup(rider, vis, atmo, terrain)
 		graffiti = Graffiti.new()
 		add_child(graffiti)
 		graffiti.setup(rider, terrain, session.tracker, fx)
@@ -57,6 +62,7 @@ func _ready() -> void:
 		menu.hud = hud
 		menu.setup(session, sound, atmo)
 		menu.graffiti = graffiti
+		menu.comic = comic
 		menu.look_changed.connect(func() -> void: vis.apply_look(Game.data.look))
 		var flag := MarkerFlag.new()
 		add_child(flag)

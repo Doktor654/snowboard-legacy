@@ -8,6 +8,7 @@ uniform sampler2D wind_tex : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D broken_tex : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D paint_map : filter_linear, repeat_disable, hint_default_transparent; // sprayfärg, förmultiplicerad
 uniform float paint = 1.0;
+uniform float toon = 0.0; // raster i skuggorna, sätts av Comic
 uniform vec4 track_rect;
 uniform vec3 sun_dir = vec3(0.7357, 0.3584, -0.5748); // mot solen
 uniform vec3 snow_color : source_color = vec3(0.80, 0.825, 0.875);
@@ -17,6 +18,7 @@ const float SPAN = 0.30; // meter mellan svart och vitt i höjdkanalen
 varying vec3 wp;
 varying float groom;
 varying vec4 facet; // glittrets lutning i vyrymd, styrka i w
+varying float raster; // ljusfläckarna mellan prickarna i skuggan
 varying float dull; // 1 = täckt av sprayfärg, som inte blänker som snö
 varying float shade; // skugga från spårens egna kanter
 
@@ -107,6 +109,13 @@ void fragment() {
 	AO = clamp(1.0 - pit * 0.42 - valley * 0.22 + max(h, 0.0) * 2.0, 0.0, 1.0);
 	AO_LIGHT_AFFECT = 0.25;
 
+	raster = 0.0;
+	if (toon > 0.0 && dist < 50.0) {
+		vec2 rg = mat2(vec2(0.7071, 0.7071), vec2(-0.7071, 0.7071)) * wp.xz / (0.055 * exp2(floor(log2(max(dist, 2.0) / 3.0))));
+		float ra = clamp(dist * 0.022, 0.06, 0.5);
+		raster = smoothstep(-ra, ra, length(fract(rg) - 0.5) - 0.40) * (1.0 - smoothstep(18.0, 50.0, dist)) * toon;
+	}
+
 	// glitter: små iskristaller med egen lutning. Rutan växer med avståndet, och varje glimt ritas som en rund
 	// prick på en dryg bildpunkt oavsett hur platt man ser snön
 	float size = exp2(ceil(log2(max(foot * 2.4, 0.009))));
@@ -127,6 +136,7 @@ void light() {
 	float lit = ATTENUATION * shade;
 	vec3 scatter = mix(vec3(1.0, 0.74, 0.60), vec3(1.0), smoothstep(0.0, 0.42, w));
 	DIFFUSE_LIGHT += w * scatter * lit * LIGHT_COLOR / PI;
+	DIFFUSE_LIGHT += raster * (1.0 - ATTENUATION) * vec3(0.10, 0.20, 0.42);
 	vec3 hv = normalize(LIGHT + VIEW);
 	float day = lit * clamp(nl * 4.0, 0.0, 1.0);
 	// blänk i skaren när man tittar mot solen

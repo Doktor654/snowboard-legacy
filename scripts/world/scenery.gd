@@ -40,6 +40,11 @@ static func material(n: String) -> Material:
 	return m
 
 
+static func set_toon(on: bool) -> void:
+	for n: String in _mats:
+		_mats[n].shader = load("res://shaders/prop_toon.gdshader" if on else "res://shaders/prop.gdshader")
+
+
 static func free_shared() -> void:
 	_mats = {}
 
