@@ -315,11 +315,31 @@ def f_drip():
     fr = slime(-4, 545, 37, SLIME, '#1f3012', 6, 14, 9, 26, -1) + ''.join(ell(x, 36, 1.6, 3.4, '#dcf3ad') for x in range(8, 540, 15)) + g(circ(0, 0, 9, SLIME, 'stroke="#1f3012" stroke-width="2"') + circ(-3.4, -1, 2, '#1f3012') + circ(3.4, -1, 2, '#1f3012') + line('M-4,4.6Q0,2 4,4.6', '#1f3012', 1.6), 44, 52, 0, 1)
     w = fat('GIFTIG', 0, 16, 25, BONE, 74, st='#150e20', sw=5); return fr, slime(-4, 305, 10, SLIME, '#1f3012', 3, 11, 4, 13) + ''.join(ell(x, 8, 1.5, 3, '#dcf3ad') for x in range(6, 300, 11)) + strap3(w, bolt(0, 6, .3, MUST, INK, 5), w)
 
-PX = {'p': (1600, 900, 2400, 1350), 'g': (320, 220, 1280, 880), 'b': (580, 580, 1200, 1200), 'c': (580, 580, 1200, 1200)}
+# ---------------- kalsonger 1000 x 120: runt om, mitt fram 500, mitt bak 0 = 1000. Resår y 1-35, tyget syns ungefär y 35-70
+def band(bg, words, c, edge=None, size=25, n=8, w=92):
+    s = rect(-60, 0, 1120, 35.5, bg) + (rect(-60, 3, 1120, 2.6, edge) + rect(-60, 30.4, 1120, 2.6, edge) if edge else '')
+    return s + ''.join(fat(words[i % len(words)], i * 1000 / n, 18 + size * .39, size, c, w) for i in range(n + 1))
+def strew(f, dx, dy, y0=46, seed=1):  # motiv i förskjutna rader runt om
+    R = random.Random(seed); n = round(1000 / dx); return ''.join(g(f(i + j), (i + .5 * (j % 2)) * 1000 / n, y0 + j * dy, R.uniform(-24, 24)) for j in range(int(80 / dy) + 1) for i in range(-1, n + 1))
+def heart(c, k=1): return path(f'M0,{8 * k}C{-15 * k},{-2 * k} {-7 * k},{-12 * k} 0,{-4 * k}C{7 * k},{-12 * k} {15 * k},{-2 * k} 0,{8 * k}Z', c)
+def x_slask():
+    w = 1000 / 24; return rect(0, 0, 1000, 120, '#b9301f') + ''.join(rect(i * w, 34, w * .42, 86, '#1d2c4d', ex='opacity=".75"') + rect(i * w + w * .68, 34, 2.4, 86, BONE, ex='opacity=".85"') for i in range(24)) + ''.join(rect(0, y, 1000, 13, '#1d2c4d', ex='opacity=".6"') + rect(0, y + 21, 1000, 2.2, BONE, ex='opacity=".8"') for y in (40, 74, 108)) + band('#ece7da', ['SLASK'], '#b9301f', '#1d2c4d')
+def x_hagel():
+    return rect(0, 0, 1000, 120, '#ddd6c4') + strew(lambda i: circ(0, 0, 6.5, '#8fb6c6', 'stroke="#1a1919" stroke-width="1.6"') + circ(-2, -2, 1.7, '#ffffff') if i % 3 else flake(0, 0, 9, INK, 1.8), 34, 19, 47) + band(INK, ['HAGEL', 'SKYDDAR INGET'], MUST, MUST)
+def x_beer():
+    return rect(0, 0, 1000, 120, '#e4dcc6') + strew(lambda i: rect(-7, -12, 14, 24, '#2f6b48', 2.5, 'stroke="#1a1919" stroke-width="1.6"') + rect(-7, -5, 14, 9, BONE) + rect(-5, -13.5, 10, 3, '#c9cdd0', 1, 'stroke="#1a1919" stroke-width="1"') + fat('3,5', 0, 2.8, 8, RED), 40, 30, 52, 4) + band('#23523a', ['FOLKÖL', 'KLASS II'], BONE, MUST)
+def x_fimp():
+    return rect(0, 0, 1000, 120, '#86b4c6') + strew(lambda i: g(cig(90), -13, 0, 0, .30), 42, 20, 48, 7) + band('#e07f9b', ['SISTA', 'FIMPEN'], INK, BONE)
+def x_gnag():
+    return rect(0, 0, 1000, 120, '#c98f3a') + leo(1000, 120, .62, 11) + band(PINK, ['GNAG'], INK, INK)
+def x_fan():
+    return rect(0, 0, 1000, 120, '#e9e4da') + strew(lambda i: heart(RED if i % 2 else INK, .95), 32, 19, 47, 9) + band(INK, ['FAN VAD KALLT'], BONE, RED, n=6, w=140)
+
+PX = {'x': (1000, 120, 4000, 480), 'p': (1600, 900, 2400, 1350), 'g': (320, 220, 1280, 880), 'b': (580, 580, 1200, 1200), 'c': (580, 580, 1200, 1200)}
 def jobs(out_dir):
     o = []
     for n, f in list(globals().items()):
-        if n[1:2] != '_' or n[0] not in 'pgbcf' or not callable(f): continue
+        if n[1:2] != '_' or n[0] not in 'pgbcfx' or not callable(f): continue
         reset(); s = f(); p = lambda e: os.path.join(out_dir, n + e)
         if n[0] == 'f': o += [(p('_map.png'), F + s[0], 540, 70, 2160, 280, None), (p('_strap_map.png'), F + s[1], 300, 50, 1800, 300, None)]
         else: o.append((p('_map.png'), F + s, *PX[n[0]], None))

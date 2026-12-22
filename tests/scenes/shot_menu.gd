@@ -26,6 +26,7 @@ func run() -> void:
 	await pic("m_rider")
 	m._locker_tab(1); await pic("m_clothes")
 	await pic("m_turned", 0.1, 3.3)
+	Game.data.look.pantsfit = 1; Game.data.look.jacket = 6; Game.data.look.boxers = 1; (m._list.get_child(5) as Chooser).grab_focus(); (m._list.get_child(5) as Chooser).step(1); await pic("m_boxers", 0.8)
 	m._locker_tab(2); (m._list.get_child(5) as Chooser).grab_focus(); (m._list.get_child(5) as Chooser).step(2); await pic("m_head", 0.8, 0.5)
 	m._locker_tab(3); (m._list.get_child(1) as Chooser).step(3); await pic("m_board")
 	m._name.slap(-3); await pic("m_slap", 0.03)

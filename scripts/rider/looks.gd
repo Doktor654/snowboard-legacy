@@ -3,17 +3,17 @@ extends RefCounted
 ## Allt man kan välja på åkaren. Allt är öppet från start.
 
 const TITLES := {"face": "Face", "skin": "Skin", "hair": "Hair", "haircol": "Hair color", "beard": "Beard",
-	"under": "Shirt", "jacket": "Jacket", "pants": "Pants", "gloves": "Gloves",
+	"under": "Shirt", "jacket": "Jacket", "pants": "Pants", "pantsfit": "Pants fit", "boxers": "Boxers with sagging pants", "gloves": "Gloves",
 	"hat": "Hat", "hatfit": "Hat fit", "goggles": "Goggles", "frame": "Frame", "lens": "Lens", "buff": "Buff", "buffcol": "Buff color", "board": "Board"}
 ## Flikar i garderoben
-const TABS := [["Rider", ["face", "skin", "hair", "haircol", "beard"]], ["Clothes", ["under", "jacket", "pants", "gloves"]],
+const TABS := [["Rider", ["face", "skin", "hair", "haircol", "beard"]], ["Clothes", ["under", "jacket", "pants", "pantsfit", "boxers", "gloves"]],
 	["Head", ["hat", "hatfit", "goggles", "frame", "lens", "buff", "buffcol"]], ["Board", ["board"]]]
-const DEFAULT := {"face": 0, "skin": 1, "hair": 1, "haircol": 1, "beard": 0, "under": 7, "jacket": 0, "pants": 0, "gloves": 1,
+const DEFAULT := {"face": 0, "skin": 1, "hair": 1, "haircol": 1, "beard": 0, "under": 7, "jacket": 0, "pants": 0, "pantsfit": 0, "boxers": 0, "gloves": 1,
 	"hat": 1, "hatfit": 0, "goggles": 1, "frame": 0, "lens": 0, "buff": 0, "buffcol": 0, "board": 0}
 ## Tryck ritas av tools/make_prints.py: <id>_map täcker hela plagget, <id>_a och <id>_b är skarpa tryck i egna rutor
 const PRINTS := "res://assets/textures/wear/"
 ## Var plaggens ytor ligger i meter: x, y, bredd, höjd
-const MAP := {"under": Vector4(0, 0, 1.6, 1.8), "jacket": Vector4(0, 0, 1.6, 1.8), "pants": Vector4(0, 0, 1.6, 0.9), "hat": Vector4(3.2, 3.2, 0.58, 0.58),
+const MAP := {"under": Vector4(0, 0, 1.6, 1.8), "jacket": Vector4(0, 0, 1.6, 1.8), "pants": Vector4(0, 0, 1.6, 0.9), "boxers": Vector4(3.2, 3.2, 1.0, 0.12), "hat": Vector4(3.2, 3.2, 0.58, 0.58),
 	"glove": Vector4(3.24, 3.17, 0.32, 0.22), "frame": Vector4(3.2, 3.17, 0.54, 0.07), "strap": Vector4(3.2, 3.175, 0.3, 0.05)}
 # mitt och storlek i meter för trycken
 const FRONT := Vector4(0.36, 1.31, 0.30, 0.30)
@@ -47,6 +47,9 @@ const ITEMS := { # col = linjära värden
 		{"name": "Plogbil hi-vis", "color": "e0701a", "id": "j_plog", "a": Vector4(0.452, 1.330, 0.135, 0.068), "b": Vector4(1.085, 1.320, 0.503, 0.302)}, {"name": "Tagged bone", "color": "ddd4c0", "id": "j_tagged", "a": Vector4(0.452, 1.330, 0.140, 0.079), "b": Vector4(1.085, 1.280, 0.499, 0.301)}, {"name": "No jacket", "color": ""}],
 	"pants": [{"name": "Pin charcoal", "color": "3a3835", "id": "p_pins"}, {"name": "Painter sand", "color": "b59d72", "id": "p_painter"}, {"name": "Patched denim", "color": "5c6f86", "id": "p_denim"},
 		{"name": "Red tartan", "color": "8a2a22", "id": "p_tartan"}, {"name": "Rat camo", "color": "565a38", "id": "p_camo"}, {"name": "Checker side", "color": "1f1f21", "id": "p_checker"}],
+	"pantsfit": [{"name": "Regular"}, {"name": "Sagging"}],
+	"boxers": [{"name": "Slask plaid", "color": "b9301f", "id": "x_slask"}, {"name": "Hagel ball boxers", "color": "ddd6c4", "id": "x_hagel"}, {"name": "Folköl boxers", "color": "e4dcc6", "id": "x_beer"},
+		{"name": "Last smoke boxers", "color": "86b4c6", "id": "x_fimp"}, {"name": "Gnag leopard", "color": "c98f3a", "id": "x_gnag"}, {"name": "Fan vad kallt hearts", "color": "e9e4da", "id": "x_fan"}],
 	"gloves": [{"name": "Bare hands", "mesh": ""}, {"name": "Slas kigt gloves", "mesh": "gloves", "color": "26231f", "id": "g_letters"}, {"name": "Work gloves", "mesh": "gloves", "color": "b98a4c", "id": "g_work"},
 		{"name": "Checker gloves", "mesh": "gloves", "color": "d8d0bc", "id": "g_checker"}, {"name": "Flame mittens", "mesh": "mittens", "color": "211f1f", "id": "g_flame"},
 		{"name": "Grandma mittens", "mesh": "mittens", "color": "9a2c22", "id": "g_knit", "knit": true}, {"name": "Tape mittens", "mesh": "mittens", "color": "c19a4e", "id": "g_tape"}],

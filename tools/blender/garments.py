@@ -147,11 +147,11 @@ def pants():
 
 
 def sag_form(p):
-    fr = np.array([1., 0, 0]); a = lambda t: lerp(H, K, t); b = lambda t: lerp(K, N, t); q = left(p); d = tube_z(q, [(.640, .110, .150, .004), (.70, .146, .205, -.002), (.78, .152, .216, -.008), (.90, .148, .206, -.010)])
-    return sdf.smin(d, sdf.chain(q, [a(.30), a(.55), a(.85), K + fr * .008, b(.35), b(.72), b(1.0), b(1.0) + np.array([.004, .006, -.10])], [.128, .130, .128, .126, .124, .126, .128, .130], .02), .05)
+    fr = np.array([1., 0, 0]); a = lambda t: lerp(H, K, t); b = lambda t: lerp(K, N, t); q = left(p); d = tube_z(q, [(.620, .110, .150, .004), (.68, .146, .205, -.002), (.75, .152, .222, -.006), (.80, .142, .220, -.006), (.845, .124, .212, -.004), (.92, .124, .212, -.004)])
+    return sdf.smin(d, sdf.chain(q, [a(.45), a(.60), a(.85), K + fr * .008, b(.35), b(.72), b(1.0), b(1.0) + np.array([.004, .006, -.10])], [.108, .114, .119, .122, .124, .130, .134, .136], .02), .04)
 
 
-SAG_W = lambda p: .826 + .20 * p[:, 0]  # linningen: lägre bak
+SAG_W = lambda p: .846 + .06 * p[:, 0]  # linningen vilar på nedre delen av rumpan
 
 
 @garment

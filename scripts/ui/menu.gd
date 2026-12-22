@@ -30,7 +30,8 @@ var _last := {} ## senaste resultatet, visas igen när man backar ur en undersid
 
 const FULL := Vector2(0.88, 3.75)
 const HEAD := Vector2(1.44, 1.35)
-const CLOSE := {"face": HEAD, "skin": HEAD, "hair": HEAD, "haircol": HEAD, "beard": HEAD, "hat": HEAD, "hatcol": HEAD,
+const WAIST := Vector2(0.84, 2.0)
+const CLOSE := {"boxers": WAIST, "face": HEAD, "skin": HEAD, "hair": HEAD, "haircol": HEAD, "beard": HEAD, "hat": HEAD, "hatcol": HEAD,
 	"goggles": HEAD, "lens": HEAD, "buff": HEAD, "buffcol": HEAD}
 
 

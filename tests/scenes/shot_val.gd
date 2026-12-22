@@ -24,9 +24,11 @@ func run() -> void:
 			if cat == "frame": d.goggles = 1; d.lens = i
 			if cat == "gloves": d.under = 0
 			if cat == "pants": d.under = 0
+			if cat == "boxers": d.pantsfit = 1; d.pants = i; d.under = [0, 7, 1, 8, 4, 10][i]; d.jacket = [6, 6, 6, 1, 6, 0][i]
+			if "+sag" in part: d.pantsfit = 1
 			d.hair = [0, 1, 6, 7, 5, 9, 2, 12, 13, 3, 4, 11, 8][i % 13]; d.skin = i % 6; d.haircol = i % 7; d.face = i % 5
 			d[cat] = i
-			if "+" in part: d.hatfit = 1
+			if "+1" in part: d.hatfit = 1
 			if Looks.item(cat, d).get("mesh", "x") != "" and Looks.item(cat, d).get("color", "x") != "": sets.append(d)
 	var all: Array[RiderVisual] = []
 	for i in sets.size():
@@ -37,8 +39,8 @@ func run() -> void:
 				v._mat(a[0], "map_tex", load(k % a[1])); v._mat(a[0], "map_rect", Looks.MAP[{"beanie": "hat", "cap": "hat"}.get(a[0], a[0])]); v._mat(a[0], "rect_a", Vector4.ZERO); v._mat(a[0], "rect_b", Vector4.ZERO)
 		all.append(v)
 	await secs(0.3)
-	var hi := {"board": 0.12, "gloves": 0.95, "pants": 0.55, "hat": 1.62, "frame": 1.62}.get(cat, 1.15) as float
-	var span := {"board": 1.75, "gloves": 1.5, "pants": 1.3, "hat": 0.42, "frame": 0.36}.get(cat, 1.35) as float
+	var hi := {"board": 0.12, "gloves": 0.95, "pants": 0.55, "boxers": 0.88, "hat": 1.62, "frame": 1.62}.get(cat, 1.15) as float
+	var span := {"board": 1.75, "gloves": 1.5, "pants": 1.3, "boxers": 0.8, "hat": 0.42, "frame": 0.36}.get(cat, 1.35) as float
 	for i in all.size():
 		for o in all: o.visible = o == all[i]
 		var c := all[i].position + Vector3(0, hi, 0)

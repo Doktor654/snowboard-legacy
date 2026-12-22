@@ -135,7 +135,7 @@ func _setup_materials() -> void:
 	# färg, råhet, metall, fladder, [väv, rutor per meter, styrka], slitage, sömmar
 	var spec := {
 		"under": ["8a8578", 0.95, 0.0, 0.002, ["v_knit", 14.0, 0.55], 0.45, 0.45], "jacket": ["5f6636", 0.90, 0.0, 0.0032, ["v_canvas", 16.0, 0.6], 0.8, 0.8],
-		"pants": ["3a3835", 0.93, 0.0, 0.003, ["v_twill", 16.0, 0.7], 0.9, 0.8], "cord": ["d8d0bc", 0.9, 0.0, 0.0, ["v_rib", 60.0, 0.5], 0.3, 0.0],
+		"pants": ["3a3835", 0.93, 0.0, 0.003, ["v_twill", 16.0, 0.7], 0.9, 0.8], "boxer": ["b9301f", 0.95, 0.0, 0.0, ["v_knit", 30.0, 0.35], 0.12, 0.35], "cord": ["d8d0bc", 0.9, 0.0, 0.0, ["v_rib", 60.0, 0.5], 0.3, 0.0],
 		"metal": ["a9a7a0", 0.35, 0.85, 0.0], "zip": ["161617", 0.5, 0.2, 0.0, ["v_rib", 70.0, 1.0], 0.2, 0.0],
 		"buff": ["b8442a", 0.95, 0.0, 0.0015, ["v_knit", 22.0, 0.5], 0.4, 0.0], "beanie": ["1d1d1f", 1.0, 0.0, 0.0, ["v_rib", 13.0, 1.0], 0.35, 0.0],
 		"cap": ["1d1d1f", 0.92, 0.0, 0.0, ["v_twill", 18.0, 0.7], 0.6, 0.0], "lens": ["ef8420", 0.07, 0.8, 0.0], "frame": ["17171a", 0.45, 0.0, 0.0], "foam": ["141416", 1.0, 0.0, 0.0], "foam_a": ["6d6a66", 1.0, 0.0, 0.0],
@@ -187,15 +187,19 @@ func apply_look(look: Dictionary) -> void:
 	var it := {}
 	for c: String in Looks.ITEMS:
 		it[c] = Looks.item(c, look)
-	var show_ := ["Board", "Bindings", "boots", "pants", "arms", "bust", "face", "eyes"]
+	var show_ := ["Board", "Bindings", "boots", "arms", "bust", "face", "eyes"]
 	var face_i := Looks.index("face", look)
 	var fem: bool = it.face.get("fem", false)
 	var hat := Looks.hat_mesh(look)
 	var jacket: bool = it.jacket.color != ""
 	var hoodie: bool = it.under.mesh == "hoodie"
 	show_.append("lash_f" if fem else "lash"); show_.append("brow_f" if fem else "brow")
-	show_.append(it.under.mesh)
-	if jacket: show_.append("jacket")
+	var sag := Looks.index("pantsfit", look) == 1
+	var upp := "_upp" if sag else "" # fållen har åkt upp över resåren
+	show_.append(it.under.mesh + upp)
+	if jacket: show_.append("jacket" + upp)
+	show_.append("sag" if sag else "pants")
+	if sag: show_.append("boxers")
 	if hat != "": show_.append(hat)
 	if it.hair.mesh != "": show_.append("hair_" + it.hair.mesh)
 	if it.beard.mesh != "" and it.buff.mesh != "buff_up": show_.append("beard_" + it.beard.mesh)
@@ -236,7 +240,7 @@ func apply_look(look: Dictionary) -> void:
 	_mat("jacket", "under", hoodie); _mat("zip", "under", hoodie) # huvan ligger där kragen annars sitter
 	for n: String in ["pants", "boot", "lace", "sole", "buff"]:
 		_mat(n, "under", true)
-	_print("under", it.under, "under"); _print("jacket", it.jacket, "jacket"); _print("pants", it.pants, "pants")
+	_print("under", it.under, "under"); _print("jacket", it.jacket, "jacket"); _print("pants", it.pants, "pants"); _print("boxer", it.boxers, "boxers")
 	for n: String in ["beanie", "cap"]:
 		_print(n, it.hat, "hat")
 	_print("glove", it.gloves, "glove"); _mat("glove", "map_back", true)

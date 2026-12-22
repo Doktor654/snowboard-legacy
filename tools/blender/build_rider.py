@@ -48,10 +48,10 @@ def tryck(P, luv):
 
 def emit(rig, name, parts, W=None, shapes=None):
     """Slår ihop delar till ett objekt. COLOR = skuggning, täckning, slitage/hudton, ribb. W(v) -> viktfält."""
-    V = np.concatenate([p['v'] for p in parts]); F, S, MI, UV, UT = [], [], [], [], []; mats = []; o = 0
+    V = np.concatenate([p['v'] for p in parts]); F, S, MI, UV, UT = [], [], [], [], []; mats = []; o = 0; top = name.split('_')[0] in ('tee', 'hoodie', 'jacket')
     for p in parts:
         if p['mat'] not in mats: mats.append(p['mat'])
-        q = np.asarray(p['q']); luv = p.get('luv'); u = np.asarray(p.get('uv', np.zeros((len(p['v']), 2))), float); u = u if p['mat'] in PLAIN else u / 1.6 + 2; t = tryck(p['v'][q], luv) if luv is not None and name in ('tee', 'hoodie', 'jacket') else None
+        q = np.asarray(p['q']); luv = p.get('luv'); u = np.asarray(p.get('uv', np.zeros((len(p['v']), 2))), float); u = u if p['mat'] in PLAIN else u / 1.6 + 2; t = tryck(np.asarray(p.get('fv', p['v']))[q], luv) if luv is not None and top else None
         for i, f in enumerate(q.tolist()):
             k = [j for j in range(len(f)) if f[j] not in f[:j]]
             if len(k) < 3: continue
@@ -61,7 +61,7 @@ def emit(rig, name, parts, W=None, shapes=None):
     for m in mats: me.materials.append(bpy.data.materials.get(m) or bpy.data.materials.new(m))
     li = np.empty(len(me.loops), int); me.loops.foreach_get('vertex_index', li); g = lambda k, d: np.concatenate([np.broadcast_to(np.asarray(p[k], float) if p.get(k) is not None else d, (len(p['v']), *np.shape(d))) for p in parts])
     me.uv_layers.new(name='UV').data.foreach_set('uv', np.array(UV, np.float32).ravel()); me.uv_layers.new(name='UV2').data.foreach_set('uv', g('uv2', np.array([.03, 0.]))[li].astype(np.float32).ravel())
-    if name in ('tee', 'hoodie', 'jacket'): me.uv_layers.new(name='UV3').data.foreach_set('uv', np.array(UT, np.float32).ravel())
+    if top: me.uv_layers.new(name='UV3').data.foreach_set('uv', np.array(UT, np.float32).ravel())
     col = np.stack([g('ao', np.array(1.)), g('cover', np.array(0.)), g('wear', np.array(.5)), g('rib', np.array(0.))], 1) if parts[0].get('rgba') is None else np.concatenate([p['rgba'] for p in parts]); a = me.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT'); a.data.foreach_set('color', np.clip(col, 0, 1).astype(np.float32).ravel()); me.color_attributes.active_color = a
     if any(p.get('n') is not None for p in parts): me.normals_split_custom_set_from_vertices(np.concatenate([p['n'] if p.get('n') is not None else normals(p['v'], p['q']) for p in parts]).tolist())
     ob = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(ob); ob.parent = rig; ob.modifiers.new('A', 'ARMATURE').object = rig
@@ -104,17 +104,19 @@ def kropp():
     arm = dict(v=v, q=q, mat='skin', n=n, cover=np.clip(body.u_arm_(v) / .6, 0, 1), wear=np.clip(.5 + .35 * kn + .28 * pal, 0, 1), rib=nail); tailor.ao([arm], [bodyp], n=12, dist=.05); emit(rig, 'arms', [arm, mirrored(arm)])
     f = lambda p: np.maximum(body.torso(p), np.maximum(np.hypot(p[:, 0] - .01, p[:, 1]) - .150, 1.33 - p[:, 2])); v, q = sdf.mesh(f, (-.17, -.17, 1.32), (.19, .17, 1.52), .006); n = normals(v, q); k = (v[q][..., 2].mean(1) > 1.336) & (np.hypot(v[q][..., 0].mean(1) - .01, v[q][..., 1].mean(1)) < .147) & (v[q][..., 2].mean(1) < 1.505); bust = dict(v=v, q=q[k], mat='bust', n=n, wear=.5); tailor.ao([bust], [bodyp], n=12, dist=.05); emit(rig, 'bust', [bust])
     P = {}
-    for n_ in ('tee', 'hoodie', 'jacket', 'pants'):
-        L = tailor.TOPS[n_]()
+    for n_ in ('tee', 'hoodie', 'jacket', 'pants', 'sag'):
+        L = tailor.pants('sag') if n_ == 'sag' else tailor.TOPS[n_]()
         for p in L:
-            if p['mat'] == 'same': p['mat'] = {'jacket': 'jacket', 'pants': 'pants'}.get(n_, 'under')
+            if p['mat'] == 'same': p['mat'] = {'jacket': 'jacket', 'pants': 'pants', 'sag': 'pants'}.get(n_, 'under')
         P[n_] = L
     from board import HB; from skel import STANCE, FOOT_YAW; hx, hz, _ = np.array(HB).T
-    for p in P['pants']:  # byxbenen ligger framför bindningarnas ryggstöd
+    for p in P['pants'] + P['sag']:  # byxbenen ligger framför bindningarnas ryggstöd
         l = p['v'] * [1, 1, 1]; sg = np.where(l[:, 1] > 0, 1., -1.); a, b = np.cos(FOOT_YAW), np.sin(FOOT_YAW); x, y = l[:, 0], l[:, 1] * sg - STANCE; f, s = a * x + b * y, -b * x + a * y
         d = np.maximum(np.interp(l[:, 2], hz, hx) + .021 - f, 0) * smooth(.105, .075, np.abs(s)) * smooth(.34, .27, l[:, 2]); p['v'] = np.stack([x + a * d, (l[:, 1] * sg + b * d) * sg, l[:, 2]], 1)
+    box = tailor.boxers(P['sag']); P = {'boxers': box, **P}; TOP = ('tee', 'hoodie', 'jacket')
     for n_ in P:
-        tailor.ao(P[n_], [bodyp] + ([{**P['pants'][0], 'q': P['pants'][0]['q'][::1]}] if n_ != 'pants' else [P['jacket'][0]]), n=14)
+        tailor.ao(P[n_], [bodyp] + ([P['pants'][0]] if n_ in TOP else [P['jacket'][0]] if n_ == 'pants' else [P['sag'][0]] if n_ == 'boxers' else []), n=14)
+        if n_ in ('sag', 'boxers'): emit(rig, n_, P[n_], tailor.hipw); continue
         if n_ in ('tee', 'hoodie'):  # döljs under jackan: allt utom luva och halslinning
             for i, p in enumerate(P[n_]): p['cover'] = np.where(p['cover'] < -.5, 0, 1. if not (n_ == 'tee' and i == 1) else 0.)
         SH = None
@@ -148,6 +150,8 @@ def kropp():
                     k = (v[:, 1] * sg > 0) * am(v, -.06, .06) * smooth(.46, .36, u) * smooth(-.06, .03, u); s = r * (np.minimum(R + .12 * np.maximum(d - R, 0), d) / np.maximum(d, 1e-6) - 1)[:, None] * k[:, None]; O_.append(v + s * [1, sg, 1])
                 SH['lyft_' + sd] = np.concatenate(O_)
         emit(rig, n_, P[n_], shapes=SH)
+        if n_ in TOP:  # samma plagg med fållen uppåkt, till byxor med häng
+            lift = lambda v: tailor.upp(v, P['boxers'][0]['v'], dict(jacket=.026, hoodie=.024).get(n_, 0.)); U = [{**p, 'v': lift(p['v']), 'fv': p['v'], 'W': tailor.hipw(lift(p['v']), amk=am(p['v']))} for p in P[n_]]; D = np.concatenate([u['v'] - p['v'] for u, p in zip(U, P[n_])]); emit(rig, n_ + '_upp', U, shapes={k: s + D for k, s in SH.items()})
     for nm, mitt in (('gloves', False), ('mittens', True)):
         L = [dict(p) for p in gear.glove(mitt)]
         for p in L: p['wear'] = p.get('palm', np.full(len(p['v']), .3)); p['v'] = world('hand.L', p['v'] * [-1, 1, 1]); p['q'] = np.asarray(p['q'])[:, ::-1]
