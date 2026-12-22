@@ -8,6 +8,7 @@ from skel import JN, NP, local, world
 from gear import patch, tube, surf_tree, hemmed, ring_rows, dense, fixq, un, bump
 from garments import normals, border, edges, relaxed, on_arm, u_arm, CACHE, A, E, W, AX, AX2, H, K, N, lerp
 ATLAS = 1.6
+VECK = dict(tee=.45, hoodie=.18, jacket=.22, pants=.55)  # hur mycket av de fina vecken som är kvar
 
 
 def loops(q):
@@ -57,7 +58,7 @@ def add_patch(P, T, uvf, *a, mat='same', cover=0.0, **k):
 
 
 def load(n):
-    d = np.load(os.path.join(CACHE, n + '.npz')); v, q = d['v'].astype(float), d['q']; v, q, src = hemmed(v, q); return v, q, d['v'].astype(float), d['q']
+    d = np.load(os.path.join(CACHE, n + '.npz')); v, q = d['v'].astype(float), d['q']; s = relaxed(v, q, 80); v = s + VECK[n] * (v - s); v0 = v; v, q, src = hemmed(v, q); return v, q, v0, d['q']
 
 
 def collar_ring(v0, q0, rows, mat, uvv, T=None, sub=96, wave=None, gapf=None):

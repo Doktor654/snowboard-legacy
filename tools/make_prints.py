@@ -23,5 +23,7 @@ if __name__ == '__main__':
     a = sys.argv[1:] or ['boards', 'wear']; J = []
     if 'boards' in a: J += boards()
     if 'wear' in a:
-        import importlib; J += [j for m in ('prints_tops', 'prints_small') if os.path.exists(os.path.join(ROOT, 'tools', m + '.py')) for j in importlib.import_module(m).jobs(WEAR)]
+        import importlib
+        for m in ('prints_tops', 'prints_small'):
+            if os.path.exists(os.path.join(ROOT, 'tools', m + '.py')): J += importlib.import_module(m).jobs(WEAR)
     render(J, 6)

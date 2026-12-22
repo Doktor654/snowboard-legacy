@@ -1,5 +1,6 @@
 extends TestHarness
-## Åkare på rad med olika val, fram och bak. --shot val:<kategori> (val:kal = måttrutor)
+## Åkare på rad med olika val, fram och bak. --shot val:<kategori> (val:kal = måttrutor, val:hat+1 = andra passformen)
+## Handskar får dessutom närbild på vänster och höger handrygg (l, r), bågar en bild från sidan (s)
 func run() -> void:
 	main.queue_free()
 	await get_tree().process_frame; await get_tree().process_frame
@@ -25,6 +26,7 @@ func run() -> void:
 			if cat == "pants": d.under = 0
 			d.hair = [0, 1, 6, 7, 5, 9, 2, 12, 13, 3, 4, 11, 8][i % 13]; d.skin = i % 6; d.haircol = i % 7; d.face = i % 5
 			d[cat] = i
+			if "+" in part: d.hatfit = 1
 			if Looks.item(cat, d).get("mesh", "x") != "" and Looks.item(cat, d).get("color", "x") != "": sets.append(d)
 	var all: Array[RiderVisual] = []
 	for i in sets.size():
@@ -36,13 +38,22 @@ func run() -> void:
 		all.append(v)
 	await secs(0.3)
 	var hi := {"board": 0.12, "gloves": 0.95, "pants": 0.55, "hat": 1.62, "frame": 1.62}.get(cat, 1.15) as float
-	var span := {"board": 1.75, "gloves": 1.5, "pants": 1.3, "hat": 0.55, "frame": 0.5}.get(cat, 1.35) as float
+	var span := {"board": 1.75, "gloves": 1.5, "pants": 1.3, "hat": 0.42, "frame": 0.36}.get(cat, 1.35) as float
 	for i in all.size():
 		for o in all: o.visible = o == all[i]
 		var c := all[i].position + Vector3(0, hi, 0)
-		if hi > 1.5: c = all[i].skel.global_transform * all[i].skel.get_bone_global_pose(all[i]._b["head"]) * Vector3(0, 0.09, 0)
+		if hi > 1.5: c = all[i].skel.global_transform * all[i].skel.get_bone_global_pose(all[i]._b["head"]) * Vector3(0, 0.09 if cat == "hat" else 0.06, 0)
+		if cat == "gloves":
+			suns[0].visible = true; suns[1].visible = true
+			for sd: String in ["L", "R"]:
+				var h := all[i].skel.global_transform * all[i].skel.get_bone_global_pose(all[i]._b["hand_" + sd])
+				var g := h * Vector3(0, 0.07, 0)
+				cam.look_at_from_position(g - h.basis.z * 0.75, g, h.basis.y); await secs(0.04); await shot("val_gloves_%d%s" % [i, sd.to_lower()])
+		if cat == "frame":
+			suns[0].visible = true; suns[1].visible = false
+			cam.look_at_from_position(c + Vector3(0.25, 0.1, -1).normalized() * 1.02, c); await secs(0.04); await shot("val_frame_%ds" % i)
 		var ds := span / 2.0 / tan(deg_to_rad(10.0))
 		if cat == "board": all[i].rotation = Vector3.ZERO
 		for d: Array in ([["f", Vector3(1, 1.1, 0)], ["b", Vector3(0.6, -1, 0)]] if cat == "board" else [["f", Vector3(1, 0.12, -0.25)], ["b", Vector3(-1, 0.16, 0.25)]]):
 			suns[0].visible = d[0] == "f"; suns[1].visible = d[0] == "b"
-			cam.look_at_from_position(c + (d[1] as Vector3).normalized() * ds, c); await secs(0.04); await shot("val_%s_%d%s" % [cat, i, d[0]])
+			cam.look_at_from_position(c + (d[1] as Vector3).normalized() * ds, c); await secs(0.04); await shot("val_%s_%d%s" % [part, i, d[0]])

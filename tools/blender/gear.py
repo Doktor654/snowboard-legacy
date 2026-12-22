@@ -89,7 +89,7 @@ def cap(back=False):
             k = j / (m - 1); ex = .078 * np.cos(t * .90) ** .62 * k; x = .1000 * np.cos(t) + ex * (1 - .06 * np.sin(t) ** 2); y = .0860 * np.sin(t) * (1 + .10 * k * np.cos(t)); z = -.0165 - .020 * k - 1.9 * y ** 2 * k + (.0030 if lay else 0) * (1 - k ** 8); R.append(np.stack([x, y, z], 1))
     R = np.concatenate(R); I = np.arange(2 * m * n).reshape(2, m, n); q = [np.stack([I[1, :-1, :-1], I[1, 1:, :-1], I[1, 1:, 1:], I[1, :-1, 1:]], -1).reshape(-1, 4), np.stack([I[0, :-1, :-1], I[0, :-1, 1:], I[0, 1:, 1:], I[0, 1:, :-1]], -1).reshape(-1, 4), np.stack([I[0, -1, :-1], I[0, -1, 1:], I[1, -1, 1:], I[1, -1, :-1]], -1)]; P.append(dict(v=R, q=np.concatenate(q), uv=np.stack([R[:, 1] + .3, R[:, 0] + .4], 1), mat='cap'))
     bv, bq = sdf.mesh(lambda p: sdf.ell(p, (-.004, 0, .0975), (.0075, .0075, .0040)), (-.015, -.012, .09), (.008, .012, .105), .0016); P.append(dict(v=bv, q=bq, uv=bv[:, :2] + .2, mat='cap'))
-    for p in P: p['v'] = untilt(p['v'] * [sg, 1, 1] if back else p['v'], HA if not back else HA * .7, HC); p['q'] = p['q'][:, ::-1] if back else p['q']
+    for p in P: p['v'] = untilt(p['v'] * [sg, sg, 1], HA if not back else HA * .7, HC)  # vriden ett halvt varv, så att texten går åt rätt håll
     return P
 
 
