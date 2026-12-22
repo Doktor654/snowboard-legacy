@@ -163,6 +163,19 @@ def p_checker():
     o += g(fat('NO LIFT', 0, 0, 150, BONE, 560, ex='letter-spacing="4"'), 276, 400, -90, 1, None, 'sg') + g(tag('NO CRY', 0, 0, 32, RED, 6.4, 5), 322, 540, -90)
     return o + g(sewn(170, 150, 6, RED, g(lift(BONE, None), 0, 14, 0, .56), BONE), 560, 440, -5) + g(fat('NO LIFT', 0, 0, 46, BONE, 116) + tag('GÅ SJÄLV', 0, 32, 20, RED, 4.6, 3), 1000, 212, 0) + g(sewn(150, 116, 14, BONE, tag('BÄR DIN', 0, -10, 22, INK, 5, 8) + tag('BRÄDA', 0, 34, 27, INK, 6, 5), RED), 1405, 510, -5)
 
+# rena byxor: bara det som hör till sömnaden, plus en liten lapp
+def jeans(thr, lt, op, lab):
+    fade = lambda x, y, a, b, o: ell(x, y, a, b, lt, f'filter="url(#blr)" opacity="{o * op}"')
+    o = fade(196, 270, 70, 190, .8) + fade(594, 270, 70, 190, .8) + fade(196, 470, 66, 80, .5) + fade(594, 470, 66, 80, .5) + fade(1010, 130, 80, 84, .5) + fade(1400, 130, 80, 84, .5) + fade(1010, 520, 60, 150, .3) + fade(1400, 520, 60, 150, .3)
+    pock = lambda x: line(f'M{x - 74},10L{x + 74},10L{x + 70},128L{x},156L{x - 70},128Z', thr, 2.6, '9 5') + line(f'M{x - 40},70Q{x},100 {x + 40},70', thr, 2.4, '9 5')
+    return o + ''.join(line(f'M{x},0V900', thr, 2.2, '9 5') for x in (356, 364, 424, 432, 1172, 1180, 1230, 1238)) + pock(1000) + pock(1390) + rect(1300, 22, 40, 18, lab, 2)
+def p_jeans(): return jeans('#c98a35', '#c9d6e2', 1, RED)
+def p_bjeans(): return jeans('#4a4a4e', '#6d7077', .75, BONE)
+def p_track():
+    o = ''.join(rect(x, 0, 46, 900, BONE) + rect(x + (54 if s > 0 else -16), 0, 8, 900, BONE) for x, s in ((8, 1), (738, -1), (818, 1), (1546, -1)))
+    return o + g(fat('HAGEL', 0, 0, 34, BONE, 92), 560, 90)
+def p_pipe(): return ''.join(rect(x, 0, 9, 900, RED) for x in (24, 758, 834, 1566)) + g(rect(-24, -11, 48, 22, BONE, 2) + fat('GNAG', 0, 6, 17, INK, 40), 1400, 60)
+
 # ---------------- vantar: vänster ritas vid x 0-160, höger 160-320
 LF, RF = (24, 47, 72, 96), (224, 248, 273, 296)
 def g_letters():

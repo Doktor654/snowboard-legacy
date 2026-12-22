@@ -26,4 +26,6 @@ if __name__ == '__main__':
         import importlib
         for m in ('prints_tops', 'prints_small'):
             if os.path.exists(os.path.join(ROOT, 'tools', m + '.py')): J += importlib.import_module(m).jobs(WEAR)
+        only = [x for x in a if x not in ('boards', 'wear')]  # t.ex. wear p_jeans h_l: bara de som börjar så
+        if only: J = [j for j in J if os.path.basename(j[0]).startswith(tuple(only))]
     render(J, 6)
