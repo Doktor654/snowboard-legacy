@@ -168,7 +168,8 @@ func open_pause(focus := 0) -> void:
 	_show()
 	_clear(_list)
 	var items: Array = [["Keep riding", close], ["Back to the top", func() -> void: close(); session.restart_top()],
-		["Go to marker", func() -> void: close(); session.go_marker()], ["Locker", _locker], ["Settings", _settings], ["Quit", _quit]]
+		["Go to marker", func() -> void: close(); session.go_marker()], ["Locker", _locker], ["Settings", _settings],
+		["To the hill" if session.course.id == "street" else "To Slaskköping", _switch], ["Quit", _quit]]
 	if session.done:
 		items.pop_front()
 	for i in items.size():
@@ -182,6 +183,18 @@ func open_pause(focus := 0) -> void:
 		_result_page(_last)
 	else: # nyss i mål, lappen kommer strax
 		_page.visible = false
+
+
+## Byter bana: världen byggs om från början med den andra banan
+func _switch() -> void:
+	Game.data.course = "hill" if session.course.id == "street" else "street"
+	Game.save()
+	_clear(_list)
+	_page_new("Next stop: %s" % Course.LIST[Game.data.course].name)
+	for i in 3: # låt skylten hinna synas medan världen byggs
+		await get_tree().process_frame
+	get_tree().paused = false
+	get_tree().reload_current_scene()
 
 
 func _quit() -> void:
@@ -201,12 +214,15 @@ func _page_new(t: String) -> VBoxContainer:
 
 ## Pausens första sida: utmaningar och kontroller tillsammans
 func _overview() -> void:
-	var v := _page_new("Challenges  %d / %d" % [session.challenges.done_count(), Challenges.LIST.size()])
+	var all := session.challenges.list
+	var v := _page_new("Challenges  %d / %d" % [session.challenges.done_count(), all.size()] if all.size() else str(Course.LIST[session.course.id].name))
 	var g := GridContainer.new()
 	g.columns = 2
 	g.add_theme_constant_override("h_separation", 26); g.add_theme_constant_override("v_separation", 6)
 	v.add_child(g)
-	for c in Challenges.LIST:
+	if all.is_empty():
+		v.add_child(Style.label("Grey test build. Shapes and lines first, lights and neon later.", 24, Style.INK, Style.pen()))
+	for c in all:
 		var done := session.challenges.is_done(c.id)
 		var b := VBoxContainer.new()
 		b.custom_minimum_size.x = 505
@@ -223,7 +239,7 @@ func _overview() -> void:
 			["Right stick in air", "Grab, let go to land"], ["{RT} / {LT} on snow", "Butter: nose / tail, stick spins"], ["{LT} / {RT}", "Tweak a grab, turn on a rail"], ["{Back}", "Set session marker"], ["{Y}", "Back to marker"],
 			["Right stick on snow", "Look around"], ["{Start} / F1", "Pause / tuning panel"]]:
 		cg.add_child(Pad.label(a[0], 21, Style.RED)); cg.add_child(Style.label(a[1], 17, Style.INK, Style.pen()))
-	v.add_child(Style.label("Best run %s     Best combo %s" % [Hud.num(int(Game.data.best_score)), Hud.num(int(Game.data.best_combo))], 28, Style.PURPLE))
+	v.add_child(Style.label("Best run %s     Best combo %s" % [Hud.num(session.best("best_score")), Hud.num(session.best("best_combo"))], 28, Style.PURPLE))
 
 
 # ------------------------------------------------------------------ garderob
@@ -436,7 +452,7 @@ func _show_result(r: Dictionary) -> void:
 
 
 func _result_page(r: Dictionary) -> void:
-	var v := _page_new("Bottom of the hill")
+	var v := _page_new(Course.LIST[session.course.id].end)
 	var rows: Array = [["Score", Hud.num(r.score)], ["Time", "%d:%04.1f" % [int(r.time) / 60, fmod(r.time, 60.0)]], ["Bails", str(r.bails)],
 		["Best combo", Hud.num(r.best_combo)], ["Best trick", "%s  +%s" % [r.best_trick.name, Hud.num(r.best_trick.points)] if r.best_trick else "None, just cruising"]]
 	for a: Array in rows:
@@ -446,7 +462,7 @@ func _result_page(r: Dictionary) -> void:
 		v.add_child(h)
 	if not r.from_top:
 		v.add_child(Style.label("Started from the marker, so this one doesn't count as a full run.", 22, Style.INK, Style.pen()))
-	v.add_child(Style.label("Best run  %s" % Hud.num(int(Game.data.best_score)), 40, Style.PURPLE))
+	v.add_child(Style.label("Best run  %s" % Hud.num(session.best("best_score")), 40, Style.PURPLE))
 	for c in _fresh:
 		v.add_child(Style.label("%s done" % c.name, 28, Style.TEAL, Style.pen()))
 	if r.record:

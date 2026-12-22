@@ -73,6 +73,10 @@ func _axis_s(a: float, b: float, step: float) -> PackedFloat32Array:
 		for v: float in [k.lip - 0.002, k.lip + 0.002]:
 			if v > a and v < b:
 				list.append(v)
+	for d in field.drops:
+		for v: float in [d.s, d.s + 0.004, d.s + maxf(d.run, 0.004)]:
+			if v > a and v < b:
+				list.append(v)
 	list.sort()
 	return PackedFloat32Array(list)
 
@@ -87,11 +91,16 @@ func _chunk_data(i: int) -> Array:
 	var col := PackedColorArray(); col.resize(w * h)
 	var idx := PackedInt32Array(); idx.resize((w - 1) * (h - 1) * 6)
 	var c := 0
+	const E := SnowField.E
 	for r in h:
+		var s := ss[r]
+		var mid := field.heights(xs, s); var lft := field.heights(xs, s, -E); var rgt := field.heights(xs, s, E)
+		var low := field.heights(xs, s + E); var top := field.heights(xs, s - E)
+		var ce := field.center(s); var hw := field.half(s)
 		for q in w:
-			v[c] = Vector3(xs[q], field.height(xs[q], -ss[r]), -ss[r])
-			nr[c] = field.normal(xs[q], -ss[r])
-			col[c] = Color(1.0 - smoothstep(-1.5, 3.0, absf(xs[q] - field.center(ss[r])) - field.half_width), 0, 0)
+			v[c] = Vector3(xs[q], mid[q], -s)
+			nr[c] = field.slant(mid[q], lft[q], rgt[q], low[q], top[q])
+			col[c] = Color(1.0 - smoothstep(-1.5, 3.0, absf(xs[q] - ce) - hw), 0, 0)
 			c += 1
 	c = 0
 	for r in h - 1:
@@ -111,14 +120,19 @@ func _chunk_data(i: int) -> Array:
 	var faces := PackedVector3Array()
 	var rows: Array[PackedVector3Array] = []
 	for s in cs:
-		var row := PackedVector3Array()
-		for x in cx:
-			row.append(Vector3(x, field.height(x, -s), -s))
+		var row := PackedVector3Array(); row.resize(cx.size())
+		var hs := field.heights(cx, s)
+		for q in cx.size():
+			row[q] = Vector3(cx[q], hs[q], -s)
 		rows.append(row)
+	faces.resize((cs.size() - 1) * (cx.size() - 1) * 6)
+	c = 0
 	for r in rows.size() - 1:
 		var r0 := rows[r]; var r1 := rows[r + 1]
 		for q in r0.size() - 1:
-			faces.append_array([r0[q], r1[q], r0[q + 1], r0[q + 1], r1[q], r1[q + 1]])
+			faces[c] = r0[q]; faces[c + 1] = r1[q]; faces[c + 2] = r0[q + 1]
+			faces[c + 3] = r0[q + 1]; faces[c + 4] = r1[q]; faces[c + 5] = r1[q + 1]
+			c += 6
 	return [arr, faces]
 
 

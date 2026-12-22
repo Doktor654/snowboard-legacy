@@ -18,10 +18,14 @@ const LIST: Array[Dictionary] = [
 
 var tracker: TrickTracker
 var clean_run := false
+var list: Array[Dictionary] = [] ## Den här banans utmaningar
 
 
-func setup(tr: TrickTracker) -> void:
+func setup(tr: TrickTracker, course := "hill") -> void:
 	tracker = tr
+	if course != "hill": # gatans egna utmaningar kommer senare
+		return
+	list = LIST
 	tr.trick_landed.connect(_on_trick)
 	tr.rider.bailed.connect(func(_c: String) -> void: clean_run = false)
 
@@ -32,7 +36,7 @@ func is_done(id: String) -> bool:
 
 func done_count() -> int:
 	var n := 0
-	for c in LIST:
+	for c in list:
 		n += 1 if is_done(c.id) else 0
 	return n
 
@@ -46,7 +50,7 @@ func teleported() -> void:
 
 
 func finished() -> void:
-	if clean_run:
+	if clean_run and list.size():
 		_complete("tracks")
 
 
@@ -55,7 +59,7 @@ func _complete(id: String) -> void:
 		return
 	Game.data.challenges[id] = true
 	Game.save()
-	for c in LIST:
+	for c in list:
 		if c.id == id:
 			completed.emit(c)
 

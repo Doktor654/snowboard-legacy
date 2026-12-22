@@ -9,6 +9,7 @@ var panel: DebugPanel
 var rails: Array[GrindRail] = []
 var course: Course
 var test_slope := false
+var course_id := "" ## Tom = den bana spelaren valt
 var vis: RiderVisual
 var atmo: Atmosphere
 var menu: Menu
@@ -85,12 +86,14 @@ func _exit_tree() -> void:
 
 func _build_course() -> void:
 	course = Course.new()
+	course.id = course_id if course_id else str(Game.data.course)
+	if not Course.LIST.has(course.id): course.id = "hill"
 	add_child(course)
 	field = course.load_field()
 	course.build_rails()
 	rails = course.rails
 	_ground_and_light()
-	scenery = Scenery.new()
+	scenery = Street.new() if course.id == "street" else Scenery.new()
 	add_child(scenery)
 	scenery.build(course)
 
