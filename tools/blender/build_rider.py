@@ -144,6 +144,7 @@ def kropp():
         def wg(v): w = body.weights(v); s = sum(x for k, x in w.items() if k[:4] in ('hand', 'fing', 'thum')); h = local('hand.L', v)[:, 1]; k = h < .03; w = {a: np.where(k, 0, x) for a, x in w.items()}; w['hand.L'] = np.where(k, 1, w['hand.L']); w['farm.L'] = 0 * s; w['twist.L'] = 0 * s; return w
         for p in L: p['W'] = wg(p['v'])
         tailor.ao(L, n=12, dist=.05); wr = L[0]['wear'].copy(); L[0]['wear'] = gear.smooth(-.15, .25, normals(L[0]['v'], L[0]['q']) @ NP['hand.L'][:3, 2]); R = [{**mirrored(p), 'W': {k.replace('.L', '.R'): x for k, x in p['W'].items() if k.endswith('.L')}} for p in L]
+        for p in R: p['uv'] = np.asarray(p['uv'], float) * [-1, 1] + [.4 if p['mat'] == 'glove' else .58, 0]  # egen yta för höger hand, så att text går åt rätt håll
         for p in L: p['W'] = {k: x for k, x in p['W'].items() if k.endswith('.L')}
         emit(rig, nm, L + R)
     L = [dict(p) for p in gear.boot()]

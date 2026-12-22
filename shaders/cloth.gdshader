@@ -23,6 +23,9 @@ uniform float stitch_amt = 0.0;
 uniform vec3 rib_tint : source_color = vec3(0.5);
 uniform float rib_own = 0.0;
 uniform bool under = false; // ligger under jackan
+uniform sampler2D map_tex : source_color, filter_linear_mipmap_anisotropic, repeat_disable, hint_default_transparent; // hela plaggets mönster
+uniform vec4 map_rect = vec4(0.0); // nedre vänstra hörnet och storlek i meter
+uniform bool map_back = false; // bara handryggen
 uniform float sleeve_end = 9.0; // ärmen kapas här (under vanten)
 uniform sampler2D print_a : source_color, filter_linear_mipmap_anisotropic, repeat_disable, hint_default_transparent;
 uniform vec4 rect_a = vec4(0.0); // mitt och storlek i meter
@@ -57,6 +60,12 @@ void fragment() {
 		c = mix(c, mix(c, rib_tint, rib_own), rb);
 		vec3 w = texture(wear_tex, m * 1.3).rgb;
 		vec3 w2 = texture(wear_tex, m * 5.1 + 0.37).rgb;
+		if (map_rect.z > 0.0) {
+			vec2 mk = (m - map_rect.xy) / map_rect.zw;
+			vec4 mp = texture(map_tex, vec2(mk.x, 1.0 - mk.y));
+			if (mk.x < 0.0 || mk.x > 1.0 || mk.y < 0.0 || mk.y > 1.0) { mp.a = 0.0; }
+			c = mix(c, mp.rgb, mp.a * (map_back ? smoothstep(0.65, 0.35, COLOR.b) : 1.0));
+		}
 		// tryck, lite krackelerat på vecken
 		vec4 p = decal(print_a, rect_a, m);
 		vec4 pb = decal(print_b, rect_b, m);

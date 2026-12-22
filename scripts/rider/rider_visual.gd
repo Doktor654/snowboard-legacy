@@ -190,7 +190,7 @@ func apply_look(look: Dictionary) -> void:
 	var show_ := ["Board", "Bindings", "boots", "pants", "arms", "bust", "face", "eyes"]
 	var face_i := Looks.index("face", look)
 	var fem: bool = it.face.get("fem", false)
-	var hat: String = it.hat.mesh
+	var hat := Looks.hat_mesh(look)
 	var jacket: bool = it.jacket.color != ""
 	var hoodie: bool = it.under.mesh == "hoodie"
 	show_.append("lash_f" if fem else "lash"); show_.append("brow_f" if fem else "brow")
@@ -231,26 +231,22 @@ func apply_look(look: Dictionary) -> void:
 	_mat("tie", "color", Vector3(0.35, 0.03, 0.03)); _mat("tie", "tip", Vector3(0.35, 0.03, 0.03))
 	_mat("lash", "color", Vector3(0.012, 0.008, 0.006)); _mat("lash", "tip", Vector3(0.012, 0.008, 0.006))
 	# kläder
-	_mat("under", "tint", Color(it.under.color)); _mat("under", "under", jacket); _mat("cord", "under", jacket); _mat("metal", "under", jacket and false)
+	_mat("under", "under", jacket); _mat("cord", "under", jacket); _mat("metal", "under", jacket and false)
 	_mat("under", "detail", load(TEX + "v_knit.png"))
 	_mat("jacket", "under", hoodie); _mat("zip", "under", hoodie) # huvan ligger där kragen annars sitter
 	for n: String in ["pants", "boot", "lace", "sole", "buff"]:
 		_mat(n, "under", true)
-	if jacket: _mat("jacket", "tint", Color(it.jacket.color))
-	_mat("pants", "tint", Color(it.pants.color))
+	_print("under", it.under, "under"); _print("jacket", it.jacket, "jacket"); _print("pants", it.pants, "pants")
 	for n: String in ["beanie", "cap"]:
-		_mat(n, "tint", Color(it.hatcol.color))
+		_print(n, it.hat, "hat")
+	_print("glove", it.gloves, "glove"); _mat("glove", "map_back", true)
+	var knit: bool = it.gloves.get("knit", false)
+	_mat("glove", "detail", load(TEX + ("v_knit.png" if knit else "v_leather.png"))); _mat("glove", "detail_scale", 26.0 if knit else 11.0); _mat("glove", "rough", 0.95 if knit else 0.72)
+	_mat("glove_cuff", "tint", Color(it.gloves.get("color", "26231f")).darkened(0.25))
+	_print("frame", it.frame, "frame"); _mat("frame", "cloth", true); _mat("frame", "worn", 0.15); _mat("frame", "detail_amt", 0.0)
+	_print("strap", {"color": it.frame.strap, "id": it.frame.id + "_strap"}, "strap")
 	_mat("buff", "tint", Color(it.buffcol.color))
 	_mat("lens", "tint", Color(it.lens.color)); _mat("lens", "tint_b", Color(it.lens.low))
-	_mat("glove", "tint", Color(it.gloves.get("color", "26231f")))
-	for g: Array in [["under", it.under], ["jacket", it.jacket]]:
-		var pr: Array = (g[1] as Dictionary).get("print", [])
-		_mat(g[0], "rect_a", Vector4.ZERO); _mat(g[0], "rect_b", Vector4.ZERO)
-		if pr.size():
-			_mat(g[0], "print_a", load(pr[0])); _mat(g[0], "rect_a", pr[1])
-			_mat(g[0], "print_b", load(pr[2])); _mat(g[0], "rect_b", pr[3])
-	_mat("strap", "print_a", load(TEX + "strap.png")); _mat("strap", "rect_a", Vector4(3.250, 3.2, 0.071, 0.025))
-	_mat("strap", "print_b", load(TEX + "strap.png")); _mat("strap", "rect_b", Vector4(3.462, 3.2, 0.071, 0.025))
 	# armarna syns bara där inget täcker dem
 	var gl: bool = it.gloves.mesh != ""
 	_mat("skin", "cut_lo", 0.545 if jacket else (0.53 if hoodie else 0.20))
@@ -260,6 +256,18 @@ func apply_look(look: Dictionary) -> void:
 		var p := "res://assets/textures/board_%d_%s.png" % [Looks.index("board", look), side]
 		if ResourceLoader.exists(p):
 			_mat("board_" + side, "tex", load(p)); _mat("board_" + side, "use_tex", true)
+
+
+## Färg, helmönster och tryck för ett plagg
+func _print(mat_: String, item: Dictionary, area: String) -> void:
+	if item.get("color", "") == "": return
+	var id: String = item.get("id", "")
+	_mat(mat_, "tint", Color(item.color))
+	var mp := Looks.art(id, "map")
+	_mat(mat_, "map_tex", mp); _mat(mat_, "map_rect", Looks.MAP[area] if mp else Vector4.ZERO)
+	for k: String in ["a", "b"]:
+		var t := Looks.art(id, k) if item.has(k) else null
+		_mat(mat_, "print_" + k, t); _mat(mat_, "rect_" + k, item[k] if t else Vector4.ZERO)
 
 
 func _connect() -> void:

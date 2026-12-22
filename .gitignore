@@ -9,3 +9,6 @@ __pycache__/
 music/*
 !music/README.txt
 !music/.gdignore
+
+# egna kopior av projektet som agenterna arbetar i
+.claude/worktrees/

@@ -69,6 +69,11 @@ func _load() -> void:
 		if look.has("beanie"): # sparfil från första versionen
 			look.hatcol = look.beanie; look.lens = look.goggles
 			look.erase("beanie"); look.erase("goggles")
+		if look.has("hatcol"): # sparfil från tiden då mössa och färg valdes var för sig
+			look.hatfit = 1 if int(look.get("hat", 0)) in [2, 4] else 0
+			look.hat = [0, 1, 1, 7, 7][clampi(int(look.get("hat", 0)), 0, 4)]
+			look.under = clampi(int(look.get("under", 0)) + (2 if int(look.get("under", 0)) > 4 else 0), 0, 12)
+			look.erase("hatcol")
 		parsed.look = Looks.DEFAULT.merged(look, true)
 		data.merge(parsed, true)
 		for k: String in data.look:
