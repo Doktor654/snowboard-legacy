@@ -306,7 +306,7 @@ func _on_grind_end(r: GrindRail, fell: bool) -> void:
 	g.name = ("Switch " if g.switch else "") + _grind_name(g)
 	g.points = 60.0 + 160.0 * g.straight + 220.0 * g.slide
 	for n: String in g.parts: g.points += g.parts[n] * PART_EXTRA.get(n, 0.0)
-	if not _air.is_empty(): _air.slid = rider.grind.is_slide(); _air.on_dir = g.on_dir
+	if not _air.is_empty(): _air.slid = rider.grind.is_slide(); _air.on_dir = rider.grind.turned if rider.grind.turned != 0.0 else g.on_dir
 	_pending_grind = g
 	_add(g)
 

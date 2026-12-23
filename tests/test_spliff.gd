@@ -54,6 +54,9 @@ func run() -> void:
 	for k in MouthBit.KINDS: # tandpetare, klubba och snus sitter i samma mun och byts rent
 		vis.apply_look(look.merged({"buff": Looks.ITEMS.buff.find_custom(func(d: Dictionary) -> bool: return d.mesh == k)}, true)); await ticks(4)
 		var b := vis._bit
-		check(b.visible and not s.visible and b.kind == k and b._in.position.distance_to(Spliff._at[Looks.index("face", look)]) < 0.0001 and b._in.get_child_count() > 0, "%s sitter i munnen" % k)
+		check(b.visible and not s.visible and b.kind == k and b._in.position.distance_to(Spliff._at[Looks.index("face", look)]) < 0.0001 and (b._in.get_child_count() > 0 or k == "snus"), "%s sitter i munnen" % k)
+		var lip := vis.parts.face.find_blend_shape_by_name("mun_snus") as int
+		if k == "snus": check(lip >= 0 and vis.parts.face.get_blend_shape_value(lip) == 1.0, "överläppen putar ut över snusen")
+		else: check(lip < 0 or vis.parts.face.get_blend_shape_value(lip) == 0.0, "ingen prilla under läppen")
 	vis.apply_look(look.merged({"buff": 0}, true)); await ticks(2)
 	check(not vis._bit.visible, "allt av igen")

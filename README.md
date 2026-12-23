@@ -16,7 +16,7 @@ animationer med Python i Blender, texturer, ljud och musik med Python.
 | Vänster spak | sväng, fram = tuck, bak = broms | spin och flip | balans, fram / bak = vikten på nosen / svansen |
 | A | håll och släpp = ollie | | hoppa av |
 | Höger spak | titta runt | grab, släpp före landning | |
-| LT / RT | butter: tryck ner svansen / nosen, spaken snurrar, A poppar ur | tweaka graben | vrid brädan (boardslide) |
+| LT / RT | butter: tryck ner svansen / nosen, spaken snurrar, A poppar ur | tweaka graben | vrid brädan (boardslide), hållen på väg in: landa på tvären |
 | RB | i en sväng: Eurocarve / Layback, med broms: Slash | med höger spak: svårare grepp | |
 | B | revert till switch | | |
 | Back / Y | sätt marker / tillbaka till marker | | |

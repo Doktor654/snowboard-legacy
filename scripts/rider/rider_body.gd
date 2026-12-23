@@ -580,7 +580,8 @@ func _rotate_air(dt: float) -> void:
 	var free_f := 1.0 - clampf(absf(fi) * 1.3, 0.0, 1.0)
 	var win := deg_to_rad(t.assist_window_deg)
 	var travel_yaw := dir_yaw(velocity) if Vector2(velocity.x, velocity.z).length() > 0.5 else heading
-	var se := _nearest(air_yaw + spin - travel_yaw, PI)
+	var across := _across()
+	var se := _nearest(air_yaw + spin - travel_yaw - (PI * 0.5 if across else 0.0), PI)
 	var fe := _nearest(flip, TAU)
 	var time := t.assist_time * (2.0 if from_rail else 1.0)
 	var near := 1.0 - smoothstep(time * 0.6, time, land_eta)
@@ -588,7 +589,7 @@ func _rotate_air(dt: float) -> void:
 		win = PI * 0.5 + 0.1
 	if free_f > 0.5:
 		flip_rate = _aim(flip, flip_rate, 0.0, TAU, t.flip_max, t.flip_help, dt)
-	_kept = free > 0.5 and absf(se) >= SKID_MIN and (_kept or _keeps_angle(se))
+	_kept = free > 0.5 and not across and absf(se) >= SKID_MIN and (_kept or _keeps_angle(se))
 	var keep := _kept
 	if free > 0.5 and not from_rail and not keep:
 		spin_rate = _aim(spin, spin_rate, se - spin, PI, spin_cap, t.spin_help, dt)
@@ -598,6 +599,16 @@ func _rotate_air(dt: float) -> void:
 	_assist_axis(false, fe, win, maxf(near, calm_f * 0.4) * free_f, dt)
 	spin += spin_rate * dt
 	flip += flip_rate * dt
+
+
+## RT eller LT hålls på väg mot ett räcke: hjälpen siktar på att landa på tvären, så att man kan snurra 270 in
+func _across() -> bool:
+	if from_rail or absf(inp.tweak) < 0.5 or grab != RiderInput.Grab.NONE or land_eta > 3.0: return false
+	var p := global_position + velocity * minf(land_eta, 0.6)
+	for r in rails:
+		var q := r.at(r.closest(p))
+		if Vector2(p.x - q.x, p.z - q.z).length() < 1.2 and p.y > q.y - 2.0: return true
+	return false
 
 
 ## Vriden bräda i avstampet utan egentlig spin: den ska hålla sin vinkel hela vägen, inte rätas upp.

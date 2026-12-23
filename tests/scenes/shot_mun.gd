@@ -16,3 +16,4 @@ func run() -> void:
 			f = (main.vis.skel.global_transform * main.vis.skel.get_bone_global_pose(b.bone_idx)).basis * main.vis.skel.get_bone_global_rest(b.bone_idx).basis.inverse() * Vector3(1, 0, 0)
 			r = f.cross(up).normalized()
 			cam.look_at_from_position(m + f * 1.1 - r * 0.62 + up * 0.05, m + up * 0.03); await ticks(3); await shot("mun_%s_%d" % [k, i])
+			cam.look_at_from_position(m + f * 1.2 + r * 0.05 + up * 0.03, m + up * 0.02); await ticks(3); await shot("mun_%s_%d_fram" % [k, i])

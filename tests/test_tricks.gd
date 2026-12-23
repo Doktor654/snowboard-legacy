@@ -1,5 +1,5 @@
 extends TestHarness
-## Tricken med riktiga knappar: namn, poäng och att de gamla inte ändrats. tricks:air, tricks:rail, tricks:snow
+## Tricken med riktiga knappar: namn, poäng och att de gamla inte ändrats. tricks:air, tricks:rail, tricks:snow, tricks:real
 
 var names: Array[String] = []
 var list: Array[Dictionary] = []
@@ -12,6 +12,7 @@ func run() -> void:
 	if runs("air"): await _air()
 	if runs("rail"): await _rail()
 	if runs("snow"): await _snow()
+	if runs("real"): await _real()
 	neutral()
 
 
@@ -101,6 +102,32 @@ func _hold(time: float, y: float) -> void:
 
 func _off() -> void:
 	await _hold(9.0, 0.0); await _down()
+
+
+## Snurrarna från avstamp till landning, bara med knapparna
+func _real() -> void:
+	for w: Array in [["Rodeo 360", Vector2(-0.75, 0.75), 0.6], ["Misty 360", Vector2(0.75, -0.75), 0.6], ["McTwist 540", Vector2(0.75, -0.75), 1.15]]:
+		await at(388, -8, 19.0); names.clear(); bail = false; button(JOY_BUTTON_A, true)
+		await until(func() -> bool: return rider.global_position.z < -411.0 or rider.state == RiderBody.State.AIR, 6); button(JOY_BUTTON_A, false)
+		await until(func() -> bool: return rider.state == RiderBody.State.AIR, 2); left(w[1].x, w[1].y); await secs(w[2]); left(0); await _down()
+		check(names == [w[0]] and not bail, "%s med spaken (%s)" % [w[0], names])
+	for w: Array in [["270 Out", 1.0], ["Pretzel 270", -1.0]]: # RT vrider åt höger, sedan samma håll eller tvärtom
+		await _onto(); trig(JOY_AXIS_TRIGGER_RIGHT, 1); await ticks(4); trig(JOY_AXIS_TRIGGER_RIGHT, 0); await _hold(0.5, 0.0)
+		button(JOY_BUTTON_A, true); await _hold(0.35, 0.0); button(JOY_BUTTON_A, false); left(w[1]); await secs(0.5); left(0); await _down()
+		check(w[0] in names and not bail, "%s ut från räcket (%s)" % [w[0], names])
+	var r: GrindRail = main.course.rail_by_id["long"]
+	for rt in [true, false]: # RT på väg in siktar på tvären, utan RT är allt som förut
+		await at(566, 0, 13.0); names.clear(); bail = false; button(JOY_BUTTON_A, true)
+		await until(func() -> bool: return rider.global_position.z < r.points[0].z + 2.2 or rider.state != RiderBody.State.GROUND, 4.0); button(JOY_BUTTON_A, false)
+		if rt: trig(JOY_AXIS_TRIGGER_RIGHT, 1)
+		left(1); await secs(0.35); left(0); await _down(); trig(JOY_AXIS_TRIGGER_RIGHT, 0)
+		check(rider.state == RiderBody.State.GRIND and rider.grind.is_slide() == rt and names == ["270 On" if rt else "360"], "%s in på räcket (%s)" % ["270 med RT" if rt else "360 utan RT", names]); await _off()
+	for w: Array in [["Boardslide", 1.0], ["Lipslide", -1.0]]: # från vänster sida: mot räcket eller bort från det
+		rider.place(Vector3(r.at(6.0).x - 1.6, 0, r.at(6.0).z + 13.0), 0.0); rider.waiting = false; await ticks(3)
+		var d := (r.at(9.0) - rider.global_position) * Vector3(1, 0, 1); rider.velocity = d.normalized() * 13.0; rider.heading = RiderBody.dir_yaw(d)
+		names.clear(); bail = false; button(JOY_BUTTON_A, true); await secs(0.45); button(JOY_BUTTON_A, false); await until(func() -> bool: return rider.state == RiderBody.State.AIR, 0.5)
+		trig(JOY_AXIS_TRIGGER_RIGHT, 1); left(w[1]); await secs(0.12); left(0); await _down(); trig(JOY_AXIS_TRIGGER_RIGHT, 0); await _hold(0.6, 0.0); await _off()
+		check(w[0] in names and not bail, "%s från sidan (%s)" % [w[0], names])
 
 
 func _snow() -> void:

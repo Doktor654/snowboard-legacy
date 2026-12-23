@@ -17,6 +17,7 @@ var turn_v := 0.0 ## Hur fort brädan vrids just nu
 var end := 0.0 ## Änden som bär: 1 = brädans nos, -1 = svansen, 0 = mitten
 var nose := false ## Och om det är den främre änden
 var shift := 0.0 ## Så långt brädan skjutits längs sig själv, meter
+var turned := 0.0 ## Hållet man senast vred brädan på räcket, 0 = inte alls
 var over := false ## Kom in med bakänden över räcket: lipslide i stället för boardslide
 var _seed := 0.0
 const REACH := 0.55
@@ -34,7 +35,7 @@ func start(b: RiderBody, r: GrindRail) -> void:
 	turn = wrapf(RiderBody.dir_yaw(-Basis(b.cur_q).z) - RiderBody.dir_yaw(_travel()), -PI, PI)
 	# närmaste kvarts varv: 0/180 = 50-50, +-90 = boardslide
 	turn_to = roundf(turn / (PI * 0.5)) * PI * 0.5
-	end = 0.0; shift = 0.0; over = false
+	end = 0.0; shift = 0.0; over = false; turned = 0.0
 	if is_slide():
 		var from := (b.left_at - r.at(r.closest(b.left_at))).dot(right) # sidan man hoppade från
 		var front := (-Basis(b.cur_q).z).dot(right) * (-1.0 if b.switch_stance else 1.0)
@@ -68,7 +69,7 @@ func step(b: RiderBody, dt: float) -> Result:
 	dist += spd * dt
 	lat = lerpf(lat, 0.0, 1.0 - exp(-12.0 * dt))
 	if b.inp.tweak_edge != 0:
-		turn_to -= b.inp.tweak_edge * PI * 0.5
+		turn_to -= b.inp.tweak_edge * PI * 0.5; turned = -signf(b.inp.tweak_edge)
 	var was := turn
 	turn = lerpf(turn, turn_to, 1.0 - exp(-t.rail_turn_speed * dt))
 	turn_v = (turn - was) / dt
