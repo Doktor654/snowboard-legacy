@@ -28,7 +28,7 @@ Tangentbord: WASD, IJKL (höger spak), Q/E, U (RB), Space, F, T, R, Esc.
 
 - **The Hill:** backen med park och rails.
 - **Slaskköping by Night:** street i stan på natten.
-- **Berget:** 1 400 m opistat med djupsnö. Kuddar till vänster, ravin i mitten, lugnt till höger, sedan klippan, skogen och hoppet över stugan. Mellan ravinen och klippan finns en grotta på höger sida.
+- **Berget:** 1 400 m opistat med djupsnö. Kuddar till vänster, ravin i mitten, lugnt till höger, sedan klippan, skogen och hoppet över stugan. I slutet av ravinen finns en hemlig snötunnel på höger sida.
 
 ## Om känslan är fel
 
@@ -50,6 +50,7 @@ Tryck **F1** i spelet, dra i värdet och spara. Panelen sparar för dig. Standar
 | Kraschar för lätt | `bail_deg` upp |
 | Rails för svåra | `balance_fall`, `balance_wobble` ner |
 | Ravinen bär tillbaka en för mycket / för lite | `pipe_help` ner (0 = av) / upp (F1 → Ravin) |
+| Ligger för djupt / för högt i djupsnön i en eurocarve | `deep_lay` ner / upp |
 | Missar rails | `snap_side`, `snap_height` upp |
 | Butters för mjuka / för stela | `butter_bend` ner / upp = hur mycket brädan böjs, `butter_press` = hur snabbt |
 | Butters snurrar för trögt / för lite pop | `butter_spin`, `butter_spin_accel` / `butter_pop` upp |

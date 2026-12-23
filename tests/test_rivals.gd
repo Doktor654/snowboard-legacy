@@ -103,6 +103,7 @@ func _crash() -> void:
 		var v: float = [14.0, 20.0, 12.0, 24.0, 9.0][kind]
 		rider.velocity = Vector3(0, 0, -v)
 		var other: Vector2 = [Vector2(0, 3), Vector2(0, 8), Vector2(0, -8), Vector2(0, 0.5), Vector2(6, 0)][kind] # bakifrån, i fatt, rakt mot, stillastående, från sidan
+		if main.course.id == "berget" and kind == 1: other.y = 4.0 # brant: den framför hinner få upp farten, och krocken ska ligga klart över gränsen
 		if kind == 4: r.launch(Vector3(x - 2.4, 0, -s), 0.0); other = Vector2(10, 9) # in från sidan i samma fart nedför
 		else: r.launch(Vector3(x, 0, -s - 3.0), 0.0)
 		r.waiting = false; r.calm = 0.0

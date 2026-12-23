@@ -48,7 +48,7 @@ static func material(n: String) -> Material:
 
 static func set_toon(on: bool) -> void:
 	for n: String in _mats:
-		if n.begins_with("town") or n in ["snowfall", "water"]:
+		if n.begins_with("town") or n in ["snowfall", "water", "cave_top", "cave"]:
 			_mats[n].set_shader_parameter("toon", 1.0 if on else 0.0)
 			continue
 		_mats[n].shader = load("res://shaders/prop_toon.gdshader" if on else "res://shaders/prop.gdshader")

@@ -135,3 +135,35 @@ func skog() -> void:
 			while t < 0.55: await bot.drive(); t += 1.0 / 120.0
 			await shot("berget_skog_%d" % (k * 3 + i + 1))
 	done.emit()
+
+
+## Tunneln: ingången, inne i den, utgången och uppifrån. Först fria kameror, sedan spelets egen kamera på väg igenom.
+func tunnel() -> void:
+	await look("tu_1", Vector3(-1, 3.0, 735), Vector3(1, 1, 785), 60.0)
+	await look("tu_2", Vector3(3, 2.5, 768), Vector3(10, 1.6, 794), 60.0)
+	await look("tu_3", Vector3(10.2, 2.0, 815), Vector3(11, 1.6, 850), 70.0)
+	await look("tu_4", Vector3(11, 2.0, 852), Vector3(10, 1.6, 815), 70.0)
+	await look("tu_5", Vector3(12, 2.5, 895), Vector3(12, 1.0, 868), 60.0)
+	await look("tu_6", Vector3(12, 14, 775), Vector3(12, 0, 815), 60.0)
+	await look("tu_7", Vector3(28, 16, 835), Vector3(10, 0, 835), 65.0)
+	await look("tu_8", Vector3(12, 30, 905), Vector3(12, 0, 850), 65.0)
+	main.vis.visible = true
+	var bot := RideBot.new(self); var f: SnowField = main.field
+	for a: Array in [[735, -1], [748, 0], [764, 2], [780, 6], [794, 10.5], [866, 11], [908, 11], [950, 12]]: bot.way.append(Vector2(a[0], f.center(a[0]) + a[1]))
+	await at(752.0, 0.5, 12.0); var n := 0
+	for s: float in [762.0, 776.0, 789.0, 806.0, 824.0, 848.0, 870.0]:
+		var t := 0.0
+		while -rider.global_position.z < s and t < 6.0: await bot.drive(); t += 1.0 / 120.0
+		n += 1; await shot("berget_tg_%d" % n)
+	done.emit()
+
+
+## Nerlagd sväng i djupsnön åt båda håll, från spelets kamera och från sidan
+func euro() -> void:
+	for k in 2:
+		var d := -1.0 if k == 0 else 1.0
+		await at(110, 4, 17.0); await secs(0.4)
+		button(JOY_BUTTON_RIGHT_SHOULDER, true); left(d); await secs(0.7); await shot("berget_eu_%d1" % k)
+		await eye("eu_%d2" % k, Vector3(d * 3.4, 1.1, 1.6), Vector3(0, 0.3, 0), 45.0); await secs(0.25); await eye("eu_%d3" % k, Vector3(-d * 1.0, 1.0, 4.0), Vector3(0, 0.3, 0), 45.0)
+		button(JOY_BUTTON_RIGHT_SHOULDER, false); left(0); await secs(0.4)
+	done.emit()

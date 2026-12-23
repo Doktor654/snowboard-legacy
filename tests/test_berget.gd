@@ -3,10 +3,10 @@ extends TestHarness
 ## Punkterna är s och meter från banans mitt.
 
 const LINES := {
-	"lugnt": [[0, 0], [30, 10], [44, 17], [80, 17], [150, 4], [230, 18], [310, -2], [390, 16], [560, 17], [600, 19], [790, 18], [850, 21], [930, 22]],
+	"lugnt": [[0, 0], [30, 10], [44, 17], [80, 17], [150, 4], [230, 18], [310, -2], [390, 16], [560, 17], [600, 19], [780, 20], [850, 21], [930, 22]],
 	"mitten": [[0, 0], [130, -4], [200, -6], [400, -8], [480, -10], [560, -8], [610, -3], [796, -3], [825, -9], [925, -7], [952, 0]],
 	"galet": [[0, 0], [40, -18], [130, -22], [400, -22], [540, -20], [600, -20], [800, -22], [930, -22], [960, -18]],
-	"grottan": [[0, 0], [130, -4], [400, 12], [560, 8], [610, -3], [735, -1], [752, 0], [772, 4], [802, 11], [866, 12], [908, 11], [950, 12], [975, 20]]}
+	"grottan": [[0, 0], [130, -4], [400, 12], [560, 8], [610, -3], [735, -1], [748, 0], [764, 2], [780, 6], [794, 10.5], [866, 11], [908, 11], [950, 12], [975, 20]]}
 const WOODS := {"lugnt": 2, "mitten": 1, "galet": 0, "grottan": 2}
 
 func before() -> void: main.course_id = "berget"
@@ -18,6 +18,7 @@ func run() -> void:
 	if runs("saker"): await _things()
 	if runs("ravin"): await _pipe()
 	if runs("plant"): await _plant()
+	if runs("tunnel"): await _rock()
 
 
 func _way(id: String) -> Array[Vector2]:
@@ -126,3 +127,51 @@ func _plant() -> void:
 		check(planted and "Handplant" in names and bail.is_empty() and a < g.w, "handplant på %s sidan" % ("höger" if side > 0.0 else "vänster"))
 		check(jerk < 30.0 and turn < 25.0, "mjuk hela vägen")
 		main.session.tracker.trick_landed.disconnect(c); rider.bailed.disconnect(c2)
+
+
+## Hemliga tunneln: tät runt om, stor nog, osynlig ovanifrån, och ingen fastnar i, på eller bredvid den
+func _rock() -> void:
+	var f: SnowField = main.field; var c: SnowField.Cave = f.shapes.filter(func(o: SnowField.Shape) -> bool: return o is SnowField.Cave)[0]
+	var space := get_viewport().world_3d.direct_space_state; var holes := 0; var low := 99.0; var narrow := 99.0; var thin := 99.0
+	await secs(0.2)
+	for s in range(int(c.roof.x) + 2, int(c.roof.y) - 1, 3):
+		var p := Vector3(f.center(s) + c.mid(s), 0, -s); p.y = f.height(p.x, p.z) + 1.6
+		for d: Vector3 in [Vector3.LEFT, Vector3.RIGHT, Vector3.UP]:
+			var h := space.intersect_ray(PhysicsRayQueryParameters3D.create(p, p + d * 14.0, 2))
+			if h.is_empty(): holes += 1
+			elif d == Vector3.UP: low = minf(low, h.position.y - p.y + 1.6)
+			else: narrow = minf(narrow, absf(h.position.x - p.x))
+		thin = minf(thin, -c.at(s, c.mid(s)) - c.tall(s))
+	check(holes == 0 and low > 4.0 and narrow > 4.0, "tunneln är tät och stor nog (%d hål, %.1f m högt, %.1f m till väggen)" % [holes, low, narrow])
+	check(thin > 1.0, "minst en meter snö ovanför taket överallt (%.1f m)" % thin)
+	var stuck := []; var sunk_ := 0.0; var over := 0
+	for a: Array in [[800, 0, true], [825, -4, true], [840, 2, true], [848, 4, true], [776, -7, false], [776, 7.5, false], [789, 5.5, false], [789, -5.5, false]]: # på taket, och rakt mot snön bredvid hålet
+		var s0: float = a[0]; var u: float = c.mid(s0) + float(a[1]); var x := f.center(s0) + u
+		await at(s0, u, 14.0)
+		if a[2]:
+			rider.velocity = Vector3(0, -1, -14); rider._take_off(rider.velocity); rider.global_position = Vector3(x, f.height(x, -s0) - c.at(s0, u) + 1.0, -s0)
+		var still := 0.0; var worst := 0.0; var last := rider.global_position; var up := false
+		for i in 120 * 15: # en krasch och en ny start får plats
+			await get_tree().physics_frame
+			var p := rider.global_position; var s := -p.z
+			if s > c.roof.x + 1.0 and s < c.roof.y - 2.0 and absf(p.x - f.center(s) - c.mid(s)) < c.wide(s) and p.y > f.height(p.x, p.z) + c.tall(s):
+				up = true; sunk_ = maxf(sunk_, f.height(p.x, p.z) - c.at(s, p.x - f.center(s)) - p.y)
+			if s > 874.0: break
+			if i % 60 == 0:
+				still = still + 0.5 if p.distance_to(last) < 0.4 else 0.0
+				worst = maxf(worst, still); last = p
+		over += int(up and a[2])
+		if worst > 3.5 or -rider.global_position.z < 872.0: stuck.append("s%d u%+.1f: still %.1f s, slutade på s%.0f %s" % [a[0], a[1], worst, -rider.global_position.z, RiderBody.State.keys()[rider.state]])
+	var past := -99.0; var out := 0 # snett in i väggarna inne i salen: ingen kommer igenom och ingen fastnar
+	for a: Array in [[815, 1.0], [815, -1.0], [830, 1.0], [830, -1.0]]:
+		await at(a[0], c.mid(a[0]), 14.0)
+		rider.velocity = Vector3(8.0 * a[1], rider.velocity.y, -11.0); rider.heading = RiderBody.dir_yaw(rider.velocity)
+		for i in 120 * 12:
+			await get_tree().physics_frame
+			var p := rider.global_position; var s := -p.z
+			if s > c.roof.x and s < c.roof.y: past = maxf(past, absf(p.x - f.center(s) - c.mid(s)) - c.wide(s))
+			if s > 874.0: out += 1; break
+	check(past < 0.6 and out == 4, "väggarna i salen håller (%.2f m förbi, %d av 4 ut)" % [past, out])
+	print("  ", stuck)
+	check(over == 4 and sunk_ < 0.4, "taket bär (%d av 4, som djupast %.2f m)" % [over, sunk_])
+	check(stuck.is_empty(), "ingen fastnar på eller bredvid tunneln")

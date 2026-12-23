@@ -29,6 +29,7 @@ extends Resource
 @export_range(0.0, 0.42, 0.01) var deep_sink := 0.34 ## Så djupt sjunker brädan i låg fart, meter
 @export_range(0.0, 0.42, 0.01) var deep_float := 0.13 ## Och så djupt när den flyter i full fart
 @export_range(0.0, 0.3, 0.01) var deep_carve := 0.15 ## Kanten gräver sig så här mycket djupare i en hård sväng
+@export_range(0.0, 0.42, 0.01) var deep_lay := 0.06 ## Så djupt ligger brädan i en nerlagd sväng (RB): kroppen glider ovanpå snön
 @export_range(0.0, 0.05, 0.0005) var deep_drag := 0.0095 ## Motståndet, i stället för powder_drag
 @export_range(0.0, 1.0, 0.01) var deep_grip := 0.5 ## Hur mycket brädan släpper och surfar, lägre = mer
 @export_range(0.2, 1.0, 0.01) var deep_steer := 0.62 ## Hur tungt kanten läggs på

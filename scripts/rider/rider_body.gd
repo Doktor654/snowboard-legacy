@@ -204,7 +204,10 @@ func place(pos: Vector3, yaw: float, sw := false) -> void:
 
 
 func in_powder_at(p: Vector3) -> float:
-	return field.powder(p.x, p.z) if field.deep > 0.0 else 0.0
+	if field.deep <= 0.0: return 0.0
+	for o in field.shapes:
+		if o is SnowField.Cave and -p.z > o.s0 and -p.z < o.s1 and (o as SnowField.Cave).on_roof(-p.z, p.x - field.center(-p.z), p.y, field.height(p.x, p.z)): return 0.0 # taket är packat, inget att sjunka i
+	return field.powder(p.x, p.z)
 
 
 func _go(s: State) -> void:
@@ -312,7 +315,7 @@ func _sink_step(dt: float) -> void:
 	if field.deep == 0.0: return
 	var on := state == State.GROUND
 	var fly := smoothstep(4.0, 19.0, speed())
-	var want := (lerpf(t.deep_sink, t.deep_float, fly) + t.deep_carve * minf(absf(lean) / 0.8, 1.0) + 0.10 * brake + 0.08 * laid) * deep if on else 0.0
+	var want := lerpf(lerpf(t.deep_sink, t.deep_float, fly) + t.deep_carve * minf(absf(lean) / 0.8, 1.0) + 0.10 * brake, t.deep_lay, laid) * deep if on else 0.0
 	if state == State.BAIL: want = 0.12 * deep
 	_sunk_v += (130.0 * (want - sunk) - 13.0 * _sunk_v) * dt if on else (420.0 * (want - sunk) - 40.0 * _sunk_v) * dt
 	sunk = clampf(sunk + _sunk_v * dt, 0.0, SnowTracks.DEEPEST)
@@ -393,7 +396,7 @@ func _ground(dt: float) -> void:
 	var pull := Vector3(0, -9.8 * t.slope_pull, 0)
 	pull -= n * pull.dot(n)
 	var a := pull.dot(fwd) * (1.0 - 0.75 * brake)
-	in_powder = field.powder(global_position.x, global_position.z)
+	in_powder = in_powder_at(global_position) if field.deep > 0.0 else field.powder(global_position.x, global_position.z)
 	deep = in_powder if field.deep > 0.0 else 0.0
 	var d := lerpf(t.drag, t.drag_tuck, maxf(tuck, charge * 0.7)) + (t.deep_drag if field.deep > 0.0 else t.powder_drag) * in_powder
 	var ss := sin(slip)

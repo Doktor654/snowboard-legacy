@@ -69,7 +69,7 @@ func _shapes() -> void:
 		field.shapes.append(g)
 	if f.has("cave"):
 		var v := SnowField.Cave.new()
-		v.w = f.cave.w; v.roof = Vector2(f.cave.roof[0], f.cave.roof[1]); v.others = field.shapes.duplicate()
+		v.w = f.cave.w; v.roof = Vector2(f.cave.roof[0], f.cave.roof[1]); v.others = field.shapes.filter(func(o: SnowField.Shape) -> bool: return o.s0 > f.cave.way[0][0] - 200.0) # bara det som ligger vid tunneln, inte kanten uppe på toppen
 		for p: Array in f.cave.way: v.way.append(Vector2(p[0], p[1]))
 		for p: Array in f.cave.floor: v.bottom.append(Vector2(p[0], p[1]))
 		v.s0 = v.way[0].x; v.s1 = v.way[-1].x

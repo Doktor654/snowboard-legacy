@@ -81,6 +81,8 @@ func rock(p: Vector3, r: Vector3, cap := 0.55) -> void:
 func _cliff(c: SnowField.Cliff) -> void:
 	var half_ := field.half(c.s)
 	var u := maxf(c.u0, -half_ - 24.0); var end := minf(c.u1 + c.soft * 0.42, half_ + 24.0)
+	for o in field.shapes: # klippan runt tunneln tar vid där gången går igenom
+		if o is SnowField.Cave and c.s > o.s0 and c.s < o.s1: end = minf(end, (o as SnowField.Cave).mid(c.s) - o.w - 1.6)
 	const STEP := 1.5
 	var levels := maxi(3, int(c.fall / 1.7))
 	var last: Array[Vector3] = []; var lip: Array[Vector3] = []; var wide: Array[float] = []; var foot: Array[Vector3] = []; var fr: Array[float] = []
@@ -141,72 +143,127 @@ func _outcrops() -> void:
 		rock(p + Vector3.UP * 0.1, Vector3(r, r * 0.95, r)); solid(p - Vector3.UP * 0.5, Vector3(r * 1.5, r * 1.2 + 0.5, r * 1.5))
 
 
-# ---------------------------------------------------------------- grottan
+# ---------------------------------------------------------------- tunneln
 
-## Tunneln under klippan: sten runt om, och ett tak av snö som bär den som åker ovanpå
+## En triangel vars framsida pekar åt hållet to
+func _aim(m: TownMesh, a: Vector3, b: Vector3, c: Vector3, to: Vector3, col: Color, pat := 0) -> void:
+	if (b - a).cross(c - a).dot(to) < 0.0: m.tri(a, c, b, col, pat)
+	else: m.tri(a, b, c, col, pat)
+
+
+## Mjuk snöyta mellan raderna. Normalerna räknas ur formen, to = en punkt på den sida man ser ytan från
+func _skin(m: TownMesh, rows: Array[Array], to: Array[Vector3]) -> void:
+	var k := rows[0].size(); var i0 := m.v.size(); var nr := PackedVector3Array(); nr.resize(rows.size() * k); var arc := 0.0
+	for r in rows.size():
+		for i in k:
+			if i == 0: arc = 0.0
+			else: arc += (rows[r][i] as Vector3).distance_to(rows[r][i - 1])
+			m.v.append(rows[r][i]); m.c.append(Color.BLACK); m.u.append(Vector2(arc, -(rows[r][i] as Vector3).z)); m.u2.append(Vector2.ZERO)
+	for r in range(1, rows.size()):
+		for i in range(1, k):
+			var a := r * k + i
+			for t: Array in [[a - k - 1, a - k, a], [a - k - 1, a, a - 1]]:
+				var p: Vector3 = m.v[i0 + t[0]]; var n := (m.v[i0 + t[1]] - p).cross(m.v[i0 + t[2]] - p)
+				var flip := n.dot(to[r] - p) < 0.0
+				if flip: n = -n
+				for q: int in t: nr[q] += n
+				m.ix.append_array([i0 + t[0], i0 + t[1], i0 + t[2]] if flip else [i0 + t[0], i0 + t[2], i0 + t[1]])
+	for n in nr: m.n.append(n.normalized())
+
+
+## Hemlig tunnel, helt i snö: från ravinen syns bara ett hål i sidan. Längre in öppnar den sig till en sal med istappar
+## och blått ljus genom snön.
 func _cave(c: SnowField.Cave) -> void:
-	var s0 := c.roof.x; var s1 := c.roof.y; const STEP := 2.6; const K := 9
-	var m := TownMesh.new(); var last := []; var s := s0
-	var cover := PackedVector3Array(); var row0 := PackedVector3Array()
-	while s <= s1 + 0.1:
-		var u := c.mid(s); var x := field.center(s) + u; var floor_ := field.height(x, -s)
-		var sky := floor_ - c.at(s, u) # marken som den var
-		var tall := minf(5.6, sky - floor_ - 0.5); var w := c.w + 0.15
-		var ring := []
+	const K := 28; const L := 20
+	var m := TownMesh.new(); var front := TownMesh.new(); var ice := TownMesh.new(); var n := int(roundf(c.roof.y - c.roof.x))
+	var inn: Array[Array] = []; var hub: Array[Vector3] = []; var mids: Array[Vector3] = []
+	var lid := PackedVector3Array(); var row0 := PackedVector3Array(); var roofs: Array[float] = []
+	for r in n + 1:
+		var s := lerpf(c.roof.x + 0.02, c.roof.y - 0.02, float(r) / n); var u := c.mid(s); var x := field.center(s) + u; var floor_ := field.height(x, -s)
+		var w := c.wide(s); var tall := c.tall(s); var a_: Array[Vector3] = []
 		for i in K + 1:
-			var a := PI * i / K; var g := 1.0 if i == 0 or i == K else rng.randf_range(0.88, 1.06)
-			ring.append(Vector3(x - cos(a) * w * g, floor_ - 0.5 + (tall + 0.5) * pow(sin(a), 0.75) * g, -s + rng.randf_range(-0.4, 0.4)))
-		if last.size():
-			for i in K:
-				var col: Color = _stone().darkened(0.25) if i > 0 and i < K - 1 else _stone().darkened(0.1)
-				var ice := rng.randf() < 0.16
-				if ice: col = Color("7fc4f2")
-				m.tri(last[i], last[i + 1], ring[i + 1], Color(col, 0.10 if ice else 1.0)); m.tri(last[i], ring[i + 1], ring[i], Color(col, 0.10 if ice else 1.0))
-		else: _mouth(ring, sky, false)
-		last = ring
-		var row := PackedVector3Array()
-		for i in 13:
-			var du := (float(i) / 12.0 - 0.5) * 2.0 * (c.w + 1.8); var q := Vector3(x + du, 0, -s)
-			q.y = field.height(q.x, q.z) - c.at(s, u + du) + (0.03 if i > 0 and i < 12 else -0.25)
+			var a := PI * i / K; var sn := sin(a); var up := pow(sn, 0.72)
+			var lump := 0.10 * sin(s * 0.55 + a * 3.0) * sin(a * 2.0 - s * 0.21) + 0.05 * sin(s * 1.3 - a * 5.0) # hoptryckt snö, aldrig helt slätt
+			var foot := 1.25 * exp(-pow(up * tall / 0.9, 1.3)) # väggen rinner ut i golvet som en driva
+			var px := -cos(a) * (w + 0.3) * (1.0 - lump * 0.35); px -= signf(px) * foot * smoothstep(0.5, 2.0, absf(px))
+			a_.append(Vector3(x + px, floor_ - 0.12 + (tall + 0.12) * up * (1.0 - lump * 0.45 * sn), -s))
+		inn.append(a_); mids.append(Vector3(x, floor_, -s)); hub.append(Vector3(x, floor_ + tall * 0.45, -s))
+		var row := PackedVector3Array(); var span := w + 3.0; var top := INF
+		for i in L + 1: # taket som man åker på: marken som den var
+			var du := lerpf(-span, span, float(i) / L); var q := Vector3(x + du, 0, -s); q.y = field.height(q.x, q.z) - c.at(s, u + du)
+			if absf(du) < w + 0.6: top = minf(top, q.y)
+			q.y += 0.03 if i > 0 and i < L else -0.25
 			row.append(q)
+		roofs.append(top)
 		if row0.size():
-			for i in 12: cover.append_array([row0[i], row[i], row[i + 1], row0[i], row[i + 1], row0[i + 1]])
+			for i in L: lid.append_array([row0[i], row[i], row[i + 1], row0[i], row[i + 1], row0[i + 1]])
 		row0 = row
-		s += STEP
-	_mouth(last, last[4].y + 1.0, true)
-	m.commit(self, Street.town_material("town"), true)
+	_skin(m, inn, hub)
+	for e: Array in [[0, 1.0], [n, -1.0]]: # snöväggen runt hålet, rundad mot öppningen och mot krönet
+		var r: int = e[0]; var way := Vector3(0, 0, e[1]); var s := -mids[r].z; var face: Array[Array] = []; var to: Array[Vector3] = []; var half_ := c.w + 2.6
+		for j in 7:
+			var t := j / 6.0; var row: Array[Vector3] = []
+			for i in K + 1:
+				var p: Vector3 = inn[r][i]; var f := float(i) / K; var fx := clampf((f - 0.25) * 4.0 - 1.0, -1.0, 1.0); var bx := mids[r].x + fx * half_
+				var ty := field.height(bx, -s) - c.at(s, bx - field.center(s)) + 0.04
+				var q := Vector3(bx, lerpf(mids[r].y - 0.3, ty, smoothstep(0.0, 1.0, minf(minf(f, 1.0 - f) * 4.0, 1.0))), -s)
+				row.append(p.lerp(q, t) + way * (0.75 * pow(sin(t * PI), 0.6)))
+			face.append(row); to.append(mids[r] + way * 80.0 + Vector3.UP * 4.0)
+		_skin(front, face, to)
+	for r in range(8, n - 5): # istappar i klungor, sittande fast en bit in i taket
+		var s := -mids[r].z; var hall := c.hall(s)
+		if hall < 0.25 or sin(s * 0.9) < -0.1: continue
+		for side: float in [-1.0, 1.0]:
+			var i0 := K / 2 + int(side * rng.randi_range(2, 6))
+			for k in rng.randi_range(2, 4):
+				var p := (inn[r][i0] as Vector3).lerp(inn[r + 1][i0 + int(side)], rng.randf()) + Vector3(rng.randf_range(-0.25, 0.25), 0.75, 0)
+				var w := rng.randf_range(0.13, 0.30); var tip := p + Vector3(0, -0.95 - rng.randf_range(0.6, 2.4) * (w / 0.30) * hall, 0)
+				p.y = minf(p.y, roofs[r] - 0.5)
+				for j in 6:
+					var a := TAU * j / 6.0; var b := TAU * (j + 1) / 6.0; var d0 := Vector3(cos(a), 0, sin(a)) * w; var d1 := Vector3(cos(b), 0, sin(b)) * w
+					_aim(ice, p + d0, p + d1, tip, d0 + d1, Color([Color("d8f3ff"), Color("9ad6fb"), Color("6db4f0")][j % 3], 0.045))
+	ice.commit(self, Street.town_material("town"))
+	var mat := _snow_mat()
+	front.commit(self, mat, true)
+	var cm: ShaderMaterial = _mats.get("cave"); var glow: Array[Vector4] = []
+	if cm == null:
+		cm = ShaderMaterial.new(); cm.shader = load("res://shaders/snow_cave.gdshader"); cm.set_shader_parameter("fine_tex", load("res://assets/textures/snow_fine.png")); _mats["cave"] = cm
+	cm.set_shader_parameter("ends", Vector2(-c.roof.x, -c.roof.y))
+	m.commit(self, cm, true)
+	_lid(lid, mat)
+	for a: Array in [[0.36, -2.0, 6.0], [0.50, 1.5, 7.0], [0.66, -1.0, 5.5]]: # dagsljus som tränger genom snön i salen
+		var s := lerpf(c.roof.x, c.roof.y, a[0]); var l := OmniLight3D.new()
+		l.light_color = Color("58d2ff"); l.light_energy = 5.0; l.omni_range = 9.5; l.omni_attenuation = 1.0; l.shadow_enabled = false; l.light_cull_mask = 0xFFFFF & ~4
+		l.distance_fade_enabled = true; l.distance_fade_begin = 80.0; l.distance_fade_length = 30.0
+		add_child(l); l.global_position = spot(c.mid(s) + a[1], s, c.tall(s) - 3.2)
+		var g := spot(c.mid(s) + a[1] * 1.3, s, c.tall(s)); glow.append(Vector4(g.x, g.y, g.z, a[2]))
+	glow.append(Vector4(0, 9999, 0, 1)); cm.set_shader_parameter("thin", glow)
+	for r in range(0, n, 2): # väggar och tak att slå i, alltid under snötaket
+		var q := mini(r + 2, n); var a := mids[r]; var b := mids[q]; var mid := (a + b) * 0.5; var len_ := absf(a.z - b.z) + 0.3; var yaw := atan2(a.x - b.x, a.z - b.z)
+		var s := -mid.z; var w := c.wide(s); var low := minf(a.y, b.y) - 1.0; var top := minf(roofs[r], roofs[q]) - 0.7; var up := maxf(a.y, b.y) + c.tall(s) - 0.1
+		for side: float in [-1.0, 1.0]: solid(Vector3(mid.x + side * (w + 1.35), low, mid.z), Vector3(1.8, maxf(top - low, 0.5), len_), yaw)
+		solid(Vector3(mid.x, up, mid.z), Vector3((w + 1.0) * 2.0, maxf(top - up, 0.1), len_), yaw)
+
+
+## Samma snö som resten av berget
+func _snow_mat() -> ShaderMaterial:
+	if _mats.has("cave_top"): return _mats["cave_top"]
+	var sm := ShaderMaterial.new(); sm.shader = load("res://shaders/snow.gdshader"); _mats["cave_top"] = sm
+	for k: String in ["fine", "wind", "broken"]: sm.set_shader_parameter(k + "_tex", load("res://assets/textures/snow_%s.png" % k))
+	sm.set_shader_parameter("track_rect", Vector4(9000, 9000, 1, 1)); sm.set_shader_parameter("sun_dir", Atmosphere.sun_dir())
+	return sm
+
+
+## Snön ovanpå tunneln
+func _lid(cover: PackedVector3Array, mat: ShaderMaterial) -> void:
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); st.set_smooth_group(0)
 	for p in cover: st.set_color(Color.BLACK); st.add_vertex(p)
-	st.generate_normals()
-	var lid := MeshInstance3D.new(); lid.mesh = st.commit()
-	var sm := ShaderMaterial.new(); sm.shader = load("res://shaders/snow.gdshader")
-	for n: String in ["fine", "wind", "broken"]: sm.set_shader_parameter(n + "_tex", load("res://assets/textures/snow_%s.png" % n))
-	sm.set_shader_parameter("track_rect", Vector4(9000, 9000, 1, 1)); sm.set_shader_parameter("sun_dir", Atmosphere.sun_dir())
-	lid.material_override = sm
-	add_child(lid)
+	st.index(); st.generate_normals()
+	var mi := MeshInstance3D.new(); mi.mesh = st.commit(); mi.material_override = mat; mi.layers = 4 # ljuset nerifrån når inte hit
+	add_child(mi)
 	var b := StaticBody3D.new(); b.collision_layer = 1; b.collision_mask = 0
 	var cs := CollisionShape3D.new(); var sh := ConcavePolygonShape3D.new(); sh.set_faces(cover); cs.shape = sh
 	b.add_child(cs); add_child(b)
-	var cols := [Color("ff7a2a"), Color("ff3f8a"), Color("35d0ff")]
-	for i in 3: # lyktor någon glömt, så att man hittar igenom
-		var q := lerpf(s0 + 8.0, s1 - 8.0, i / 2.0); var side := -1.0 if i % 2 else 1.0
-		var p := spot(c.mid(q) + side * (c.w - 0.9), q, 1.7)
-		var g := TownMesh.new(); g.gem(p, 0.22, Color(cols[i], 0.7)); g.beam(p + Vector3.DOWN * 1.9, p + Vector3.DOWN * 0.2, 0.05, Color("2a2430")); g.commit(self, Street.town_material("town"))
-		var l := OmniLight3D.new(); l.light_color = cols[i]; l.light_energy = 5.0; l.omni_range = 15.0; l.shadow_enabled = false
-		l.distance_fade_enabled = true; l.distance_fade_begin = 90.0; l.distance_fade_length = 30.0
-		add_child(l); l.global_position = p - Vector3(side * 0.6, -0.4, 0)
-	for a: Array in [[0.25, -1.0, "graf_2"], [0.5, 1.0, "graf_0"], [0.75, -1.0, "graf_5"]]:
-		var q := lerpf(s0, s1, a[0])
-		_decal(a[2], spot(c.mid(q) + a[1] * (c.w - 0.2), q, 1.9), Vector3(-a[1], 0, 0), 4.2, 2.1)
-
-
-## Block runt grottans mynningar
-func _mouth(ring: Array, top: float, exit_: bool) -> void:
-	for i in ring.size():
-		var p: Vector3 = ring[i]; var mid := (ring[0] + ring[-1]) * 0.5 as Vector3
-		var d := (p - mid); d.z = 0.0; d = d.normalized()
-		var r := rng.randf_range(0.9, 1.5)
-		rock(p + d * r * 0.75 + Vector3(0, 0, -0.4 if exit_ else 0.4), Vector3(r, r, r * 0.9), 0.5)
 
 
 # ---------------------------------------------------------------- skogen

@@ -66,7 +66,7 @@ class Cliff extends Shape:
 		var k := clampf((s_ - edge(u_)) / r, 0.0, 1.0)
 		return -fall * (k if r < 3.0 else k * k * (3.0 - 2.0 * k))
 
-## Grottan: en gång från ravinens botten, under klippan och ut i skogen. `bottom` är golvets djup under den ursprungliga marken.
+## Hemliga tunneln: en gång från ravinens botten, under klippan och ut i skogen. `bottom` är golvets djup under den ursprungliga marken.
 class Cave extends Shape:
 	var way := PackedVector2Array(); var bottom := PackedVector2Array(); var w := 4.0
 	var roof := Vector2.ZERO ## Från s till s är det tak
@@ -76,13 +76,22 @@ class Cave extends Shape:
 			if s_ < p[i].x: return lerpf(p[i - 1].y, p[i].y, smoothstep(p[i - 1].x, p[i].x, s_))
 		return p[-1].y
 	func mid(s_: float) -> float: return along(way, s_)
+	## Hur brant sidan är: lodrät under taket, mjukare utanför så att man leds in och ut
+	func side(s_: float) -> float:
+		return 1.0 + 0.6 * smoothstep(roof.x - 1.0, roof.x - 8.0, s_) + 4.0 * smoothstep(roof.y + 2.0, roof.y + 18.0, s_)
+	## 0 vid mynningarna, 1 i salen i mitten
+	func hall(s_: float) -> float: return smoothstep(roof.x + 8.0, roof.x + 24.0, s_) * (1.0 - smoothstep(roof.y - 36.0, roof.y - 6.0, s_))
+	func wide(s_: float) -> float: return w + 2.2 * hall(s_) - 1.0 * smoothstep(roof.x - 2.0, roof.x - 20.0, s_)
+	func tall(s_: float) -> float: return lerpf(4.5, 5.4, smoothstep(roof.x, roof.y, s_)) + 3.3 * hall(s_)
+	## Är man uppe på snötaket? floor_ = golvets höjd där
+	func on_roof(s_: float, u_: float, y: float, floor_: float) -> bool: return s_ > roof.x and s_ < roof.y and absf(u_ - mid(s_)) < wide(s_) + 1.9 and y > floor_ + 3.5
 	func at(s_: float, u_: float) -> float:
-		var a := absf(u_ - mid(s_))
-		if a > w + 1.0: return 0.0
+		var a := absf(u_ - mid(s_)); var e := side(s_); var b := wide(s_) + (0.9 if s_ > roof.x and s_ < roof.y else 0.0) # lite rum bakom snöväggen
+		if a > b + e: return 0.0
 		var y := along(bottom, s_)
 		for o in others:
 			if s_ > o.s0 and s_ < o.s1: y -= o.at(s_, u_)
-		return minf(y, 0.0) * (1.0 - smoothstep(w, w + 1.0, a))
+		return minf(y, 0.0) * (1.0 - smoothstep(b, b + e, a))
 
 var shapes: Array[Shape] = []
 var deep := 0.0 ## 1 = hela banan är orörd djupsnö
