@@ -206,7 +206,7 @@ func run_state() -> Dictionary:
 	var tr: TrickTracker = main.session.tracker; var grey: Variant = (main.atmo.post.material as ShaderMaterial).get_shader_parameter("numb")
 	return {"plats": rider.global_transform, "fart": rider.velocity, "läge": rider.state, "luft": rider.air_time, "vrid": rider.cur_q, "tid": main.session.time,
 		"poäng": tr.total, "combo": tr.combo_points, "combotid": tr.combo_left, "tricks": tr.combo.size(), "markör": main.session.marker.duplicate(),
-		"andra": main.rivals.list.map(func(r: Rival) -> Array: return [r.global_transform, r.velocity, r.raw, r.state]), "syns": [main.vis.visible, main.rivals.visible],
+		"andra": main.rivals.list.map(func(r: Rival) -> Array: return [r.global_transform, r.velocity, r.score(), r.state]), "syns": [main.vis.visible, main.rivals.visible],
 		"kamera": [main.cam.global_transform, main.cam.fov, main.cam.current], "ljus": main.comic.mat.get_shader_parameter("sun_dir"), "tusch": [main.comic.vis, main.comic.mat.get_shader_parameter("crew_n")],
 		"grå": grey if grey else 0.0, "scen": main.comic.scenery.process_mode, "tåg": [main.scenery.town.train_t, main.scenery.town.train_wait, main.scenery.town.train.position, main.scenery.town.train.visible] if main.scenery is Street else []}
 

@@ -36,7 +36,7 @@ func run() -> void:
 		"tavla":
 			var c: Contest = main.contest; c.start(); await until(func() -> bool: return c.phase == Contest.Phase.RUN, 6.0)
 			main.session.tracker.total = 18400
-			for r: Rival in main.rivals.list: r.raw = 9000.0 * randf_range(0.7, 1.3)
+			for r: Rival in main.rivals.list: r.tracker.total = int(90000.0 * randf_range(0.7, 1.3))
 			c.left = 98.0; await secs(2.0); m.open_pause(); await pic("paus", 1.0)
 			return
 		"front":

@@ -621,11 +621,15 @@ func _set_global_rot(i: int, q: Quaternion) -> void:
 
 
 ## Vrider två ben så att kedjans ände hamnar i target, med leden kvar åt samma håll.
-func _two_bone(a: int, b: int, l1: float, l2: float, target: Vector3) -> void:
+## soft: så stor del av längden där leden bromsar in mjukt i stället för att slå i rakt läge
+func _two_bone(a: int, b: int, l1: float, l2: float, target: Vector3, soft := 0.0) -> void:
 	var ga := _global(a)
 	var gb := _global(b)
 	var d := target - ga.origin
 	var l := clampf(d.length(), absf(l1 - l2) + 0.01, (l1 + l2) * 0.9995)
+	if soft > 0.001:
+		var lim := (l1 + l2) * (1.0 - soft); var over := d.length() - lim
+		if over > 0.0: l = lim + (l1 + l2 - lim) * (1.0 - exp(-over / (l1 + l2 - lim))) * 0.999
 	var dn := d.normalized()
 	var pole := gb.origin - ga.origin
 	pole += ga.basis.z.normalized() * 0.12 # benets z pekar dit leden böjs: stadigt även när benet är nästan rakt
@@ -677,7 +681,7 @@ func _reach(s: String, pt: Vector3, w: float) -> void:
 	_hips += (wrist - sh).normalized() * gap * w
 	_feet()
 	var ra := _rot[a]; var rb := _rot[b]; var rh := _rot[h]
-	_two_bone(a, b, UARM, FARM, wrist)
+	_two_bone(a, b, UARM, FARM, wrist, 0.22 * (1.0 - smoothstep(0.85, 1.0, _grab_go)))
 	_set_global_rot(h, q)
 	# glid från animationen till greppet led för led: armbågen kan aldrig slå runt
 	_rot[a] = ra.slerp(_rot[a], w); _rot[b] = rb.slerp(_rot[b], w); _rot[h] = rh.slerp(_rot[h], w)
