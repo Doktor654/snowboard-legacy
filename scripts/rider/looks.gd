@@ -119,6 +119,17 @@ static func art(id: String, part: String) -> Texture2D:
 	return load(p) if id != "" and ResourceLoader.exists(p) else null
 
 
+## Alla bildfiler ett utseende behöver, för att kunna läsa dem i bakgrunden
+static func files(look: Dictionary) -> Array[String]:
+	var out: Array[String] = []
+	for c: String in ITEMS:
+		var id: String = item(c, look).get("id", "")
+		for part: String in ["map", "a", "b", "strap_map"]:
+			if id != "": out.append(PRINTS + id + "_" + part + ".png")
+	for side: String in ["top", "base"]: out.append("res://assets/textures/board_%d_%s.png" % [index("board", look), side])
+	return out.filter(func(f: String) -> bool: return ResourceLoader.exists(f))
+
+
 ## Delen i modellen för vald huvudbonad: passformen väljer slapp mössa eller bakvänd keps
 static func hat_mesh(look: Dictionary) -> String:
 	var m: String = item("hat", look).mesh

@@ -341,6 +341,13 @@ func front(m: Menu) -> void:
 	check(f.page == "main" and focus() == "LOCKER" and not is_instance_valid(m._name), "tillbaka till raden man kom från (%s)" % focus())
 	await tap(JOY_BUTTON_DPAD_DOWN); await tap(JOY_BUTTON_A); await wait(0.1)
 	check(m._sub == "settings" and focus().begins_with("Stance"), "inställningarna öppnas (%s)" % focus())
+	var rv: Rivals = main.rivals
+	var row: Button = m._list.get_children().filter(func(c: Node) -> bool: return c is Button and c.text.begins_with("Other riders"))[0]
+	check(not rv.visible and m._list.position.y + m._list.size.y < m._root.size.y - 62.0, "åkarna syns inte i menyn och alla rader får plats (%.0f)" % (m._list.position.y + m._list.size.y))
+	(row.get_meta("step") as Callable).call(1)
+	check(not Game.data.riders and rv.list.is_empty() and "Off" in row.text, "Other riders av (%s)" % row.text)
+	(row.get_meta("step") as Callable).call(1)
+	check(Game.data.riders and rv._want == Rivals.FREE, "Other riders på: fem är på väg ut")
 	await key(KEY_ESCAPE); await wait(0.1)
 	check(f.page == "main" and focus() == "SETTINGS" and get_tree().paused, "Esc går tillbaka (%s)" % focus())
 	for i in 2: await tap(JOY_BUTTON_DPAD_UP)
@@ -360,6 +367,8 @@ func front(m: Menu) -> void:
 	check(f.busy, "färgen sveper in")
 	await tap(JOY_BUTTON_B); await calm(f); await wait(0.9)
 	check(not f.on and not get_tree().paused and main.cam.current and main.vis.visible and main.hud.visible and main.comic.vis == main.vis and f.stage == null, "affischen släpper ner en i backen")
+	await until(func() -> bool: return rv.list.size() == Rivals.FREE, 20.0)
+	check(rv.visible and rv.list.size() == Rivals.FREE, "åkarna är ute i backen (%d)" % rv.list.size())
 	check(rider.waiting and rider.state == RiderBody.State.GROUND and main.comic.scenery.process_mode == PROCESS_MODE_INHERIT and not f.wipe.visible, "åkaren väntar på toppen")
 	# pausen -> huvudmenyn
 	await at(200, 0, 12.0); await secs(0.4); await tap(JOY_BUTTON_START)

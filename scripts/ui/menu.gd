@@ -9,6 +9,7 @@ var sound: Sound
 var atmo: Atmosphere
 var graffiti: Graffiti
 var comic: Comic
+var rivals: Rivals
 var hud: Hud
 var _fresh: Array[Dictionary] = [] ## klarade utmaningar under åket
 var _root: Control
@@ -481,10 +482,11 @@ func _settings() -> void:
 	_list.add_child(_opt("Grain", func() -> String: return "%d" % roundi(Game.data.grain * 10), func(d: int) -> void: Game.data.grain = clampf(Game.data.grain + d * 0.1, 0, 1.5); atmo.set_grain(Game.data.grain)))
 	_list.add_child(_opt("Cartoon", func() -> String: return "On" if Game.data.toon else "Off", func(_d: int) -> void: Game.data.toon = not Game.data.toon; comic.enable(Game.data.toon)))
 	_list.add_child(_opt("Graffiti trails", func() -> String: return "On" if Game.data.graffiti else "Off", func(_d: int) -> void: Game.data.graffiti = not Game.data.graffiti; graffiti.enable(Game.data.graffiti)))
+	_list.add_child(_opt("Other riders", func() -> String: return "On" if Game.data.riders else "Off", func(_d: int) -> void: Game.data.riders = not Game.data.riders; rivals.enable(Game.data.riders)))
 	_list.add_child(_opt("Fullscreen", func() -> String: return "On" if Game.data.fullscreen else "Off", func(_d: int) -> void: Game.data.fullscreen = not Game.data.fullscreen; Game.apply_window()))
-	_list.add_child(_btn("Next song", func() -> void: sound.music.next(); _songs()))
-	_list.add_child(_btn("Songs and credits", _songs))
-	_list.add_child(_btn("Done", _back))
+	_list.add_child(_btn("Next song", func() -> void: sound.music.next(); _songs(), 36))
+	_list.add_child(_btn("Songs and credits", _songs, 36))
+	_list.add_child(_btn("Done", _back, 36))
 	(_list.get_child(0) as Control).grab_focus()
 	_fit()
 
@@ -519,7 +521,7 @@ func _songs() -> void:
 
 
 func _opt(t: String, get_: Callable, change: Callable) -> Button:
-	var b := _btn("", func() -> void: pass, 36)
+	var b := _btn("", func() -> void: pass, 34)
 	var up := func() -> void: b.text = "%s   <  %s  >" % [t, get_.call()]
 	up.call()
 	var step := func(d: int) -> void: change.call(d); up.call(); sound.play("tick", 0.7)

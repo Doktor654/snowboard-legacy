@@ -1,0 +1,298 @@
+class_name RivalBrain
+extends RiderInput
+## Kör en av de andra åkarna genom samma spakar och knappar som spelaren har. Väljer linje ur RivalMap,
+## bestämmer trick efter hur länge hen är i luften, balanserar på räcken och håller undan för folk.
+
+const LOOK_T := 0.7 ## Så många sekunder fram siktar hen
+
+var b: RiderBody
+var map: RivalMap
+var info: Dictionary ## Rad ur RivalCrew.LIST
+var rng := RandomNumberGenerator.new()
+var skill := 0.5
+var peers: Array[RiderBody] = [] ## Alla andra på banan, spelaren också
+var hold := false ## Står still och väntar på start
+var finishing := false
+var cap := INF ## Fartgräns som håller ihop gänget i fri åkning
+var spot: RivalMap.Spot
+var last_run := {} ## Det man tog förra åket väljs mer sällan
+
+var _from := Vector2.ZERO ## s, x där linjen börjar
+var _to := Vector2.ZERO ## s, x där den är rak
+var _end := -INF
+var _wave := Vector2(0.0, 30.0) ## Hur brett och hur långt hen svänger på vägen
+var _dodge := 0.0
+var _dodge_go := 0.0
+var _brake_go := false
+var _tick := 0
+var _was := RiderBody.State.GROUND
+var _lip := INF
+var _lip_done := -INF
+var _pop_at := INF
+var _dir := 1.0
+var _trick := {}
+var _butter := {}
+var _slide := {}
+var _revert_at := -1.0
+var _slip_at := INF
+
+
+func setup(body: RiderBody, m: RivalMap, i: Dictionary, seed_: int) -> void:
+	b = body; map = m; info = i; skill = i.skill; rng.seed = seed_
+
+
+func restart() -> void:
+	spot = null; _end = -INF; _dodge = 0.0; _dodge_go = 0.0; _trick = {}; _butter = {}; _slide = {}
+	_lip = INF; _lip_done = -INF; _pop_at = INF; _was = RiderBody.State.GROUND; _revert_at = -1.0; finishing = false
+	enabled = true; _set_jump(false); jump_released = false
+
+
+func poll(dt: float) -> void:
+	steer = Vector2.ZERO; tweak = 0.0; tweak_edge = 0; revert_pressed = false; grab = Grab.NONE
+	jump_pressed = false; jump_released = false
+	if hold or not enabled:
+		jump = false
+		return
+	var p := b.global_position
+	var s := -p.z
+	_tick += 1
+	var fresh := b.state != _was
+	if fresh and b.state == RiderBody.State.GROUND: _landed(s)
+	match b.state:
+		RiderBody.State.GROUND: _ground(s, p.x, dt)
+		RiderBody.State.AIR: _air(fresh or b.air_time < 0.012, s)
+		RiderBody.State.GRIND: _grind(fresh, s)
+		_:
+			_set_jump(false); _end = -INF; _butter = {}; _trick = {}
+	_was = b.state
+
+
+func _set_jump(down: bool) -> void:
+	jump_pressed = down and not jump
+	jump_released = jump and not down
+	jump = down
+
+
+func _landed(s: float) -> void:
+	_lip = INF
+	if _trick.get("name", false) and rng.randf() < 0.18 + 0.3 * skill: _revert_at = 0.25 # en revert håller liv i combon
+	_trick = {}
+	if spot == null or s > spot.s0 + 1.0 and (spot.rail == null or s > spot.rail.points[0].z * -1.0): _end = -INF
+
+
+# ---------------------------------------------------------------- linje
+
+## Var i sidled linjen går s meter ner
+func line(s: float) -> float:
+	var x := lerpf(_from.y, _to.y, smoothstep(_from.x, _to.x, s)) if _to.x > _from.x else _to.y
+	if _wave.x != 0.0:
+		x += _wave.x * sin((s - _from.x) / _wave.y * TAU) * smoothstep(0.0, 8.0, s - _from.x) * smoothstep(0.0, 12.0, _to.x - 4.0 - s)
+	return x
+
+
+func _open(own: RivalMap.Spot) -> bool:
+	var s := _from.x + 3.0
+	while s < _end:
+		if not map.clear(s, line(s), own): return false
+		s += 2.0
+	return true
+
+
+func _plan(s: float, x: float) -> void:
+	var v := maxf(b.speed(), 5.0)
+	_from = Vector2(s, x); _butter = {}; _slip_at = INF
+	var best: RivalMap.Spot = null; var top := 0.0
+	var best_to := Vector2.ZERO; var best_wave := Vector2.ZERO
+	var love: Dictionary = info.love
+	for o in map.spots:
+		if o.s0 < s + 4.0: continue
+		if o.s0 > s + 95.0 or o.s0 > map.finish_s: break
+		var at := o.s0 - minf(o.straight, (o.s0 - s) * 0.5)
+		var tx := o.x + rng.randf_range(-o.w, o.w)
+		if absf(tx - x) > 0.36 * (at - s) + 0.4: continue
+		var w: float = love.get(o.kind, 0.5) * (1.0 - o.hard * (1.1 - skill)) / (1.0 + (o.s0 - s) / 45.0) * rng.randf_range(0.25, 1.0)
+		if last_run.has(o.id): w *= 0.45
+		for q in peers:
+			if q is Rival and (q as Rival).brain.spot == o and absf(-q.global_position.z - s) < 24.0: w *= 0.12
+		if w < top or w < 0.04: continue
+		_to = Vector2(at, tx); _end = o.s0; _wave = Vector2.ZERO
+		var free := at - s
+		if free > 32.0: _wave = Vector2(love.get("carve", 0.5) * rng.randf_range(1.0, 2.6) * (1.0 if rng.randf() < 0.5 else -1.0), clampf(v * rng.randf_range(2.0, 2.7), 24.0, 44.0))
+		if not _open(o):
+			_wave = Vector2.ZERO
+			if not _open(o): continue
+		best = o; top = w; best_to = _to; best_wave = _wave
+	spot = best
+	if best:
+		_to = best_to; _wave = best_wave; _end = best.s1
+		last_run[best.id] = true
+	else: # inget att ta: åk en bit i ett eget spår
+		var ok := false
+		for i in 12:
+			var l := rng.randf_range(22.0, 38.0)
+			var c := map.field.center(s + l)
+			_to = Vector2(s + l, clampf(c + rng.randf_range(-1.0, 1.0) * map.lane(s + l), x - 0.36 * l, x + 0.36 * l)); _end = s + l
+			_wave = Vector2(love.get("carve", 0.5) * rng.randf_range(0.6, 2.0) * (1.0 if i % 2 else -1.0), 30.0) if i < 6 else Vector2.ZERO
+			if _open(null): ok = true; break
+		if not ok:
+			_to = Vector2(s + 14.0, move_toward(x, map.field.center(s + 14.0), 4.0)); _end = s + 14.0; _wave = Vector2.ZERO
+	var free := _to.x - s - 6.0
+	if free > v * 1.6 and v > 6.5 and rng.randf() < love.get("butter", 0.3):
+		var from := s + rng.randf_range(2.0, maxf(2.1, free - v * 1.6))
+		_butter = {"from": from, "to": from + v * rng.randf_range(0.8, 1.5), "end": 1.0 if rng.randf() < 0.5 else -1.0,
+			"turns": 0 if rng.randf() > skill else (1 if rng.randf() < 0.5 else 2), "dir": 1.0 if rng.randf() < 0.5 else -1.0}
+		_wave = Vector2.ZERO
+
+
+func _ground(s: float, x: float, dt: float) -> void:
+	if finishing:
+		enabled = false
+		return
+	var v := b.speed()
+	if s >= _end: _plan(s, x)
+	if _tick % 8 == 0: _look_around(s, x, v)
+	_dodge = move_toward(_dodge, _dodge_go, dt * 5.0)
+	var set_ := spot != null and s > spot.s0 - 2.0 # på rampen: inget vinglande
+	var look := clampf(v * LOOK_T, 5.0, 13.0)
+	var aim := line(s + look) + (0.0 if set_ else _dodge)
+	var c := b.field.center(s + look); var h := b.field.half(s + look) - 1.4
+	aim = clampf(aim, c - h, c + h)
+	var e := angle_difference(b.heading, RiderBody.dir_yaw(Vector3(aim - x, 0, -look)))
+	steer.x = clampf(-e * 2.6, -1.0, 1.0)
+	if v < 6.0: steer.y = -0.8
+	elif not set_ and (_brake_go or v > cap + 1.0): steer.y = 0.7
+	elif absf(e) < 0.12 and v < cap - 1.5 and (set_ or info.get("fast", false)): steer.y = -0.8
+	if _revert_at >= 0.0:
+		_revert_at -= dt
+		if _revert_at < 0.0: revert_pressed = true
+	_press(s, v)
+	_hop(s, x, v)
+
+
+## Press mellan två grejer, ibland med ett varv runt änden
+func _press(s: float, v: float) -> void:
+	if _butter.is_empty() or s < _butter.from: return
+	var stop: bool = s > _butter.to or absf(_dodge_go) > 0.5 or v < 4.0
+	if _butter.turns > 0 and b.butter:
+		var want: float = _butter.turns * PI
+		if absf(b.butter_angle) + absf(b.swing_v) / 11.8 > want - 0.35: stop = true
+		else:
+			steer.x = 0.95 * _butter.dir; steer.y = 0.0
+			stop = s > _butter.to + v * 0.9
+	if stop: _butter = {}
+	else: tweak = _butter.end
+
+
+## Laddar före kanten och släpper precis på den. Upp på ett räcke utan ramp räknas avstampet ut ur farten.
+func _hop(s: float, x: float, v: float) -> void:
+	if spot and spot.hop > 0.0 and s < spot.hop:
+		var at := spot.hop + 0.5 - 0.62 * v if not spot.from_edge else spot.hop - 0.07 * v
+		_set_jump(s > at - 0.6 * v and s < at)
+		return
+	if spot and spot.rail and s > spot.s0 - 6.0: # rampen bär upp av sig själv
+		_set_jump(false)
+		return
+	if _lip == INF:
+		var l := map.next_lip(s, x)
+		if l < INF and l != _lip_done:
+			_lip_done = l
+			if (spot and absf(spot.lip - l) < 0.5) or rng.randf() < 0.45 + 0.5 * skill: _lip = l
+			_dir = 1.0 if rng.randf() < 0.5 else -1.0
+	if _lip < INF:
+		var go := _lip - 0.06 * v
+		_set_jump(s > _lip - 0.62 * v and s < go)
+		if jump and s > go - 0.09 * v and skill > 0.55 and info.love.get("spin", 0.5) > 0.45: steer.x = -_dir # vrid upp
+		if s > _lip + 1.0: _lip = INF
+	else: _set_jump(false)
+
+
+## Folk framför: väj åt sidan med mest plats, bromsa om det är trångt
+func _look_around(s: float, x: float, v: float) -> void:
+	var nerve: float = info.get("nerve", 1.0)
+	_dodge_go = 0.0; _brake_go = false
+	for q in peers:
+		var p := q.global_position
+		var ds := -p.z - s
+		if ds < -2.0 or ds > 24.0: continue
+		var gain := v - q.speed() * signf(-q.velocity.z)
+		if ds > 5.0 and gain * 1.7 * nerve < ds - 3.0: continue
+		var gap := p.x + q.velocity.x * 0.3 - (x + b.velocity.x * 0.3)
+		var need := (2.1 if ds > 1.5 else 1.4) * nerve
+		if absf(gap) > need: continue
+		var way := -signf(gap) if absf(gap) > 0.05 else _dir
+		var c := b.field.center(s + ds); var h := b.field.half(s + ds) - 1.8
+		if absf(p.x + way * need - c) > h: way = -way
+		var go := (p.x + way * need) - line(s + maxf(ds, 3.0))
+		if absf(go) > absf(_dodge_go): _dodge_go = clampf(go, -5.0, 5.0)
+		if ds < 6.0 and ds > 0.5 and gain > 1.0 and absf(gap) < 1.0: _brake_go = nerve > 0.6
+
+
+# ---------------------------------------------------------------- luft
+
+## Väljer trick när hen lämnat marken och ser hur länge luftfärden varar
+func _pick(s: float) -> void:
+	_trick = {}
+	var time := b.land_eta
+	if time > 5.0 or time < 0.5: return
+	var rail_next := spot != null and spot.rail != null and s < -spot.rail.points[-1].z - 2.0 and not b.from_rail
+	if rail_next: return
+	var love: Dictionary = info.love
+	var top := 7.4 * b.spin_gain
+	var room := maxf(0.0, (time - 0.32) * top) * (0.55 + 0.38 * skill)
+	var dir := signf(b.spin_rate) if absf(b.spin_rate) > 0.8 else _dir
+	var turns := 0; var flips := 0
+	if rng.randf() < love.get("spin", 0.5) or absf(b.spin_rate) > 1.6:
+		turns = int(room / PI)
+		if turns > 1 and rng.randf() < 0.45: turns -= rng.randi_range(1, turns - 1)
+	if time > 1.3 and not b.from_rail and rng.randf() < love.get("flip", 0.3):
+		flips = 2 if time > 2.5 and skill > 0.8 else 1
+		turns = mini(turns, 2 if skill > 0.7 and time > 1.55 else (1 if time > 1.5 and skill > 0.5 else 0))
+	var g: Grab = Grab.NONE
+	if time > 0.6 and rng.randf() < love.get("grab", 0.7): g = info.grabs[rng.randi() % info.grabs.size()]
+	if turns == 0 and flips == 0 and g == Grab.NONE: return
+	var hard := clampf(0.25 * turns + 0.5 * flips, 0.15, 1.5)
+	var oops: bool = rng.randf() < info.bail * hard * 1.6
+	_trick = {"name": true, "spin": turns * PI * dir, "flip": flips * TAU * (1.0 if rng.randf() < 0.65 else -1.0), "grab": g,
+		"tweak": (1.0 if rng.randf() < 0.5 else -1.0) if rng.randf() < 0.3 + 0.5 * skill else 0.0, "oops": oops, "time": time, "spun": turns == 0, "flipped": flips == 0}
+
+
+func _air(fresh: bool, s: float) -> void:
+	_set_jump(false)
+	if fresh: _pick(s)
+	if _trick.is_empty(): return
+	var left := clampf(b.land_eta, 0.0, 3.0)
+	var k := (1.0 - exp(-t.spin_drag * left)) / t.spin_drag
+	if not _trick.spun:
+		var goal: float = _trick.spin
+		if (b.spin + b.spin_rate * k) * signf(goal) > absf(goal) - 0.2 and not (_trick.oops and _trick.flipped): _trick.spun = true
+		else: steer.x = -signf(goal)
+	if not _trick.flipped:
+		var goal: float = _trick.flip
+		if (b.flip + b.flip_rate * k) * signf(goal) > absf(goal) - 0.25 and not _trick.oops: _trick.flipped = true
+		elif b.air_time > 0.03: steer.y = signf(goal)
+	if _trick.grab != Grab.NONE and b.air_time > 0.14 and (left > 0.27 or _trick.oops and _trick.spin == 0.0):
+		grab = _trick.grab
+		if left < _trick.time * 0.7 and left > 0.4: tweak = _trick.tweak
+
+
+# ---------------------------------------------------------------- räcken
+
+func _grind(fresh: bool, s: float) -> void:
+	var g := b.grind
+	if g.rail == null: return
+	var left := (g.rail.length - g.dist if g.spd > 0.0 else g.dist) / maxf(absf(g.spd), 1.0)
+	if fresh:
+		_end = maxf(_end, -g.rail.points[-1].z + 4.0)
+		_slide = {"in": rng.randf_range(0.15, 0.4) if left > 1.0 and rng.randf() < 0.25 + 0.6 * skill else -1.0, "dir": 1 if rng.randf() < 0.5 else -1, "on": g.is_slide(),
+			"pop": rng.randf() < 0.2 + 0.6 * skill, "swap": rng.randf_range(0.8, 1.3) if skill > 0.7 and left > 2.2 else -1.0}
+		_slip_at = rng.randf_range(0.4, 1.2) if rng.randf() < info.bail * (0.5 if g.rail.kind == GrindRail.Kind.BOX else 1.0) else INF
+	steer.x = clampf(-(g.balance * 2.5 + g.balance_v * 1.2), -1.0, 1.0)
+	if g.time > _slip_at: steer.x = signf(g.balance if g.balance != 0.0 else 1.0)
+	if not _slide.on and _slide.in >= 0.0 and g.time > _slide.in and left > 0.7:
+		tweak_edge = _slide.dir; _slide.on = true
+	elif _slide.on and _slide.swap > 0.0 and g.time > _slide.swap and left > 1.1: # vidare till nästa håll
+		tweak_edge = _slide.dir; _slide.on = false; _slide.in = -1.0; _slide.swap = -1.0
+	elif _slide.on and left < 0.42:
+		tweak_edge = -int(_slide.dir); _slide.on = false; _slide.in = -1.0
+	if _slide.pop: _set_jump(left < 0.55 and left > 0.06)
+	else: _set_jump(false)

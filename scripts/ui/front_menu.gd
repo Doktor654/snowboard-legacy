@@ -171,6 +171,7 @@ func open(focus := "ride") -> void:
 	c.vis.visible = false
 	c.set_meta("vis", c.vis); c.vis = stage.rider # tuschen ritas runt den som står här
 	if stage.spot.key > 1.0: c.mat.set_shader_parameter("sun_dir", stage.light_dir())
+	if menu.rivals: menu.rivals.visible = false; c.crew([]) # bara den egna åkaren står i menyn
 	c.scenery.process_mode = PROCESS_MODE_ALWAYS # tåg, snöfall och ljus lever fast spelet är pausat
 	show_main(focus)
 	stage.splash()
@@ -183,6 +184,7 @@ func leave() -> void:
 	var c := menu.comic
 	c.vis = c.get_meta("vis"); c.vis.visible = true
 	c.mat.set_shader_parameter("sun_dir", Atmosphere.key_dir())
+	if menu.rivals: menu.rivals.visible = true
 	c.scenery.process_mode = PROCESS_MODE_INHERIT
 	if is_instance_valid(_game_cam): _game_cam.make_current()
 	stage.queue_free(); stage = null

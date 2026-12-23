@@ -18,6 +18,8 @@ var session: Session
 var graffiti: Graffiti
 var comic: Comic
 var scenery: Scenery
+var rivals: Rivals
+var riders := -1 ## Andra åkare i tester: antal, -1 = som inställningen (tester börjar tomma)
 
 
 func _ready() -> void:
@@ -49,10 +51,16 @@ func _ready() -> void:
 		graffiti = Graffiti.new()
 		add_child(graffiti)
 		graffiti.setup(rider, terrain, session.tracker, fx)
+		rivals = Rivals.new()
+		add_child(rivals)
+		rivals.setup(rider, session, terrain, comic, scenery)
 	cam = FollowCamera.new()
 	add_child(cam)
 	cam.setup(rider, Game.tuning)
 	cam.make_current()
+	if rivals:
+		if riders > 0: rivals.start(riders)
+		elif riders < 0 and not Game.testing: rivals.enable(Game.data.riders)
 	if session:
 		var sound := Sound.new()
 		add_child(sound)
@@ -66,6 +74,7 @@ func _ready() -> void:
 		menu.setup(session, sound, atmo)
 		menu.graffiti = graffiti
 		menu.comic = comic
+		menu.rivals = rivals
 		menu.look_changed.connect(func() -> void: vis.apply_look(Game.data.look))
 		var flag := MarkerFlag.new()
 		add_child(flag)

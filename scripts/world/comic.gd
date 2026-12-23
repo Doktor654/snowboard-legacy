@@ -44,6 +44,28 @@ func enable(on: bool) -> void:
 	if on: _process(0.0)
 
 
+## De andra åkarna som är i bild får samma tusch, kantljus och skugga. Skärmplatsen räknas här, så att shadern bara
+## gör det dyra i rutan runt var och en.
+func crew(list: Array[Rival]) -> void:
+	var n := mini(list.size(), Rivals.INK) if visible else 0
+	var cam := get_viewport().get_camera_3d()
+	if cam == null: n = 0
+	mat.set_shader_parameter("crew_n", n)
+	if n == 0: return
+	var at := PackedVector4Array(); var on := PackedVector4Array(); var snow := PackedVector4Array()
+	at.resize(Rivals.INK); on.resize(Rivals.INK); snow.resize(Rivals.INK)
+	var size := get_viewport().get_visible_rect().size
+	for i in n:
+		var f := list[i].vis.global_position; var p := f + Vector3(0, 0.75, 0)
+		var z := -(cam.global_transform.affine_inverse() * p).z
+		var q := cam.unproject_position(p) / size
+		at[i] = Vector4(p.x, p.y, p.z, z)
+		on[i] = Vector4(q.x, q.y, 0.5 / tan(deg_to_rad(cam.fov * 0.5)) * 1.7 / maxf(z - 1.0, 0.4) if z > 0.0 else 0.0, 0.0)
+		var g := list[i].field.normal(f.x, f.z)
+		snow[i] = Vector4(g.x, g.y, g.z, g.dot(Vector3(f.x, list[i].field.height(f.x, f.z), f.z)))
+	mat.set_shader_parameter("crew_at", at); mat.set_shader_parameter("crew_on", on); mat.set_shader_parameter("crew_snow", snow)
+
+
 func set_style(d: Dictionary) -> void:
 	for k: String in KEYS:
 		mat.set_shader_parameter(k, d.get(k, STYLE.ink_width if k == "ink_width" else 0.0))

@@ -325,7 +325,7 @@ func _targets() -> Dictionary:
 	var g := {}
 	if force_pose != "":
 		return {force_pose: 1.0} if force_flex.y == 0.0 else {force_pose: press_weight(force_flex.y), "ride": 1.0 - press_weight(force_flex.y)}
-	var lead_l := rider.switch_stance == bool(Game.data.goofy) # vänster fot främst
+	var lead_l := rider.switch_stance == is_goofy() # vänster fot främst
 	var sx := "" if lead_l else "_sw"
 	match rider.state:
 		RiderBody.State.GROUND:
@@ -376,6 +376,11 @@ func _targets() -> Dictionary:
 	return g
 
 
+## Höger fot fram? De andra åkarna har sin egen fot, se rival_visual.gd
+func is_goofy() -> bool:
+	return Game.data.goofy
+
+
 ## Vikten över änden som är nere. L sitter vid modellens nos (minus z).
 func _press_pose(g: Dictionary, lead_l: bool, sx: String) -> void:
 	_mix(g, ("nose_press" if (_model_end() < 0.0) == lead_l else "tail_press") + sx, press_weight(rider.flex) if rider.butter or rider.state == RiderBody.State.AIR else 0.0)
@@ -389,7 +394,7 @@ static func press_weight(f: float) -> float:
 
 ## Pressad ände i modellens rum: -1 = nosen (minus z)
 func _model_end() -> float:
-	return force_flex.x if rider == null else rider.press_end * (1.0 if Game.data.goofy else -1.0)
+	return force_flex.x if rider == null else rider.press_end * (1.0 if is_goofy() else -1.0)
 
 
 ## Böjer brädan och flyttar fästena för fötterna dit bindningarna hamnar
@@ -500,7 +505,7 @@ func _place(dt: float) -> void:
 	var f := Engine.get_physics_interpolation_fraction()
 	var pos := rider.prev_pos.lerp(rider.global_position, f)
 	var q := rider.prev_q.slerp(rider.cur_q, f)
-	if Game.data.goofy:
+	if is_goofy():
 		q = q * Quaternion(Vector3.UP, PI)
 	# landning, rail och avstamp byter räknesätt: låt vinkeln glida över i stället för att hoppa
 	if _q_state != rider.state:
@@ -645,7 +650,7 @@ func _grab_target(dt: float) -> void:
 	var on := rider.state == RiderBody.State.AIR and rider.grab != RiderInput.Grab.NONE
 	if on:
 		var m: Dictionary = _meta.grabs[GRABS[rider.grab]]
-		var lead_l := rider.switch_stance == bool(Game.data.goofy)
+		var lead_l := rider.switch_stance == is_goofy()
 		var hand: String = m.hand if lead_l else ("R" if m.hand == "L" else "L")
 		if hand != _grab_hand:
 			_grab_w = 0.0; _grab_go = 0.0
