@@ -39,3 +39,6 @@ func run() -> void:
 	m.back(); f.choose("challenges"); await pic("challenges", 0.7)
 	m.back(); f.busy = true; f.wipe.cover(); await pic("svep", 0.22)
 	f.wipe.reveal(); await pic("svep2", 0.22)
+	f.busy = false; f.reload = func() -> void: pass
+	f.show_pick(); await get_tree().create_timer(1.0).timeout
+	f.drop_in("street" if main.course.id == "hill" else "hill"); await pic("ivag", 0.45); await pic("nasta", 0.8)

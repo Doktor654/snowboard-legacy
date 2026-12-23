@@ -44,9 +44,9 @@ func setup(m: Menu) -> void:
 	_build_pick()
 	_title = Tagg.new("LOCKER", 96, Tagg.YEL, 1.0); _title.position = Vector2(112, 70); _title.rotation = deg_to_rad(-2.5); _title.visible = false
 	add_child(_title)
-	wipe = Wipe.new()
+	wipe = Wipe.new(); wipe.z_index = 50 # över den valda affischen
 	menu.add_child(wipe)
-	_next = Control.new(); _next.set_anchors_and_offsets_preset(PRESET_CENTER); _next.visible = false
+	_next = Control.new(); _next.set_anchors_and_offsets_preset(PRESET_CENTER); _next.visible = false; _next.z_index = 51
 	menu.add_child(_next)
 
 
@@ -229,6 +229,9 @@ func _fill_bar(l: Array) -> void:
 	for c in _hints.get_children(): _hints.remove_child(c); c.queue_free()
 	for h: Array in l: _hints.add_child(KeyHint.new(h[0], h[1], h[2], h[3], h[4]))
 	var b := menu.session.best("best_score")
+	if page == "pick": # rekorden står på affischerna
+		_who.text = str(Looks.ITEMS.face[Looks.current("face")].name).to_upper()
+		return
 	_who.text = "%s   /   %s" % [str(Looks.ITEMS.face[Looks.current("face")].name).to_upper(), "Best run %s" % Hud.num(b) if b > 0 else "No run yet"]
 
 
@@ -336,7 +339,7 @@ func travel(id: String) -> void:
 	await wipe.cover()
 	for c in _next.get_children(): c.queue_free()
 	var info: Array = Poster.INFO.get(id, [str(Course.LIST[id].name).to_upper(), "", Tagg.LIME, 0.0])
-	var a := Tagg.new("NEXT STOP", 74, Style.PAPER, 0.0, false); a.position = Vector2(-a.size.x * 0.5, -170); _next.add_child(a)
+	var a := Tagg.new("NEXT STOP", 74, Style.PAPER, 0.0, false); a.position = Vector2(-a.size.x * 0.5, -214); _next.add_child(a)
 	var b := Tagg.new(info[0], 190, info[2], 1.0); b.position = Vector2(-b.size.x * 0.5, -90); b.rotation = deg_to_rad(-3); _next.add_child(b)
 	_next.visible = true; a.still(); b.still()
 	for i in 3: await get_tree().process_frame # skylten ska synas medan världen byggs
