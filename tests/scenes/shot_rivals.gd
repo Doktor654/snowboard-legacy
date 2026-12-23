@@ -23,7 +23,7 @@ func run() -> void:
 	match part:
 		"gpu", "s_gpu": await _gpu(rv)
 		"gang", "gang_dag":
-			rv.start(8, true); rv.player.visible = false; main.vis.visible = false; rv.tags = false
+			rv.start(8, true); rv.player.visible = false; main.vis.visible = false
 			var s := 60.0 if part == "gang_dag" else 262.0
 			for i in 8:
 				var p := on(s, (i - 3.5) * 1.15, 0); rv.list[i].place(p, 0.35); rv.list[i].vis.force_pose = "ride"
@@ -33,6 +33,8 @@ func run() -> void:
 				var c := cam(on(s + 4.6, (-2.4 if k == 0 else 2.4) , 1.3), on(s, (-2.3 if k == 0 else 2.3), 0.95), 50.0)
 				main.comic.crew(rv.list)
 				await secs(0.5); main.comic.crew(rv.list); await secs(0.05); await shot("rivals_%s%d" % [part, k + 1]); c.queue_free()
+		"trick", "rail": await _hunt(rv, part == "rail")
+		"krock": await _krock(rv)
 		"gata", "backe":
 			rv.start(8)
 			var i := 0
@@ -45,6 +47,50 @@ func run() -> void:
 				var bot := RideBot.new(self); bot.way.assign([Vector2(s, main.field.center(s)), Vector2(s + 60, main.field.center(s + 60))])
 				for n in 170: await bot.drive()
 				await shot("rivals_%s%d" % [part, i])
+
+
+## Kör ett åk och tar en bild när någon är mitt i ett trick eller på ett räcke
+func _hunt(rv: Rivals, rail: bool) -> void:
+	await at(-10.0, 0.0); main.vis.visible = false
+	rv.start(8, true); rv.go()
+	var c := cam(Vector3.ZERO, Vector3.FORWARD, 42.0); var n := 0; var last := {}
+	for i in 120 * 50:
+		await ticks(1)
+		for r in rv.list:
+			if n >= 8 or i - last.get(r, -999) < 700: continue
+			var ok: bool = (r.state == RiderBody.State.GRIND and r.grind.time > 0.5 and r.grind.dist < r.grind.rail.length - 3.0) if rail \
+				else (r.state == RiderBody.State.AIR and r.grab != RiderInput.Grab.NONE and r.air_time > 0.45 and r.land_eta > 0.3)
+			if not ok: continue
+			last[r] = i; n += 1
+			var side := -1.0 if r.global_position.x > main.field.center(r.s()) else 1.0
+			for k in 5: # kameran följer med några bilder så att pose och tusch hinner ikapp
+				var q := r.prev_pos.lerp(r.global_position, Engine.get_physics_interpolation_fraction()); c.look_at_from_position(q + Vector3(side * 3.0, 0.5, -3.4), q + Vector3(0, 0.8, 0)); await get_tree().process_frame
+			print("  %d %s %s s%.0f" % [n, r.info.name, r.tracker.live_name, r.s()])
+			await shot("rivals_%s%d" % [part, n])
+			c.position = Vector3(0, 60, 0)
+		if n >= 8: return
+
+
+## Spelaren kör in i någon bakifrån på Gågatan, sedd ur spelets egen kamera och från sidan
+func _krock(rv: Rivals) -> void:
+	rv.start(5)
+	for k in 2:
+		var s := 146.0 + k * 118.0; var x: float = main.field.center(s)
+		await at(s, x, 13.0)
+		for i in rv.list.size():
+			var r := rv.list[i]; r.fresh_run(); r.brain.hold = false
+			rv._put(r, s + 9.0 + 9.0 * i, 6.0)
+		var v := rv.list[3 if k == 0 else 1]
+		v.brain.peers.clear(); v.launch(Vector3(x + 0.1, 0, -s - 4.0), 3.0); v.calm = 0.0; rider.velocity = Vector3(0, 0, -17.0); rider.heading = 0.0
+		print("  krock ", await until(func() -> bool: return rider.state == RiderBody.State.BAIL, 3.0))
+		var c: Camera3D = null
+		if k == 1: c = cam(rider.global_position + Vector3(-3.6, 1.1, -3.4), rider.global_position + Vector3(0, 0.7, -0.8), 50.0)
+		for q in 4:
+			await secs([0.12, 0.2, 0.25, 0.35][q])
+			if c: c.look_at_from_position(rider.global_position + Vector3(-3.6, 1.1, -3.4), (rider.global_position + v.global_position) * 0.5 + Vector3(0, 0.6, 0))
+			await shot("rivals_krock%d" % (k * 4 + q + 1))
+		if c: c.queue_free()
+		await secs(1.5)
 
 
 func _gpu(rv: Rivals) -> void:

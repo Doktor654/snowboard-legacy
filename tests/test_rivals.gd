@@ -14,6 +14,7 @@ func run() -> void:
 		"crash": await _crash()
 		"free": await _free()
 		"cost": await _cost()
+		"queue": await _queue()
 
 
 ## Åtta i taget, hela vägen ner, två åk
@@ -35,12 +36,14 @@ func _run(seed_: int) -> void:
 		r.grind_started.connect(func(g: GrindRail) -> void: grinds[g.id] = grinds.get(g.id, 0) + 1)
 		r.bailed.connect(func(c: String) -> void: causes.append("%s %s s%.0f x%.1f" % [r.info.name, c, r.s(), r.global_position.x]))
 		r.recovered.connect(func() -> void: stood[r.info.name] += 1)
+	var still := 0.0
 	var n := 0; var t0 := Time.get_ticks_usec()
 	while n < 120 * 110 and not rv.list.all(func(r: Rival) -> bool: return r.done):
 		n += 1
 		await get_tree().physics_frame
 		if n % 6: continue
 		for r in rv.list:
+			still = maxf(still, r.stuck)
 			var p := r.global_position; var h := f.height(p.x, p.z)
 			deep = maxf(deep, h - p.y); out = maxf(out, absf(p.x - f.center(-p.z)) - f.half(-p.z))
 			if r.state == RiderBody.State.BAIL: high = maxf(high, p.y - h)
@@ -54,6 +57,7 @@ func _run(seed_: int) -> void:
 	check(names.size() >= 14 and grinds.size() >= 3, "olika trick (%d) och räcken (%d)" % [names.size(), grinds.size()])
 	check(fell < 40 and up >= fell - 1, "de som faller reser sig (%d av %d)" % [up, fell])
 	check(out < (2.4 if main.course.id == "street" else 10.0) and deep < 0.6 and high < 5.0, "ingen hamnar utanför, under snön eller skjuts iväg (%.1f, %.2f, %.1f)" % [out, deep, high])
+	check(still < 2.0, "ingen blir stående (%.1f s)" % still)
 	var st := rv.standings()
 	check(st.size() == 9 and st[0].score >= st[7].score, "ställningen är sorterad: %s" % [st.map(func(d: Dictionary) -> String: return "%s %d" % [d.name, d.score])])
 	rv.reset(); await secs(0.2)
@@ -149,6 +153,29 @@ func _bump() -> void:
 	check(ends[0].distance_to(ends[1]) < 0.02, "spelaren åker likadant med andra ute (%.4f m)" % ends[0].distance_to(ends[1]))
 
 
+## Två på samma räcke, den bakre fortare: hen får aldrig åka igenom den främre
+func _queue() -> void:
+	var rail: GrindRail = main.course.rail_by_id["long" if main.course.id == "hill" else "bridge_long"]
+	var rv: Rivals = main.rivals; rv.start(2, true); rv.go()
+	for who in 2:
+		var swaps := 0; var close := 9.0; var both := 0
+		await at(-10.0, 0.0)
+		var a: RiderBody = rv.list[0]; var b: RiderBody = rv.list[1] if who == 0 else rider # den främre är alltid en av de andra
+		if who: rv.list[1].launch(main.course.start_pos(), 0.0); rv.list[1].brain.hold = true
+		for q: Array in [[a, 4.0, 5.0], [b, 0.6, 9.0]]:
+			var r: RiderBody = q[0]
+			r.waiting = false; r.state = RiderBody.State.AIR; r.global_position = rail.at(q[1]) + Vector3.UP * 0.02
+			r.velocity = rail.tangent(q[1]) * q[2]; r.cur_q = Quaternion.IDENTITY; r.grind.start(r, rail); r._go(RiderBody.State.GRIND); r.grind.balance = 0.0
+		for i in 240:
+			if a.state != RiderBody.State.GRIND or b.state != RiderBody.State.GRIND: break
+			both += 1
+			if who: left(clampf(-(b.grind.balance * 2.5 + b.grind.balance_v * 1.2), -1, 1))
+			await get_tree().physics_frame
+			swaps += int(a.grind.dist < b.grind.dist); close = minf(close, a.grind.dist - b.grind.dist)
+		neutral()
+		check(swaps == 0 and both > 60 and close > 0.8, "%s bakom på räcket åker inte igenom (närmast %.1f m, %.1f s ihop)" % ["en av de andra" if who == 0 else "spelaren", close, both / 120.0])
+
+
 ## Fri åkning medan spelaren åker, stannar och börjar om: gänget finns i närheten och ingen fastnar
 func _free() -> void:
 	var rv: Rivals = main.rivals
@@ -166,20 +193,23 @@ func _free() -> void:
 	for n in 120 * 100:
 		if n > 120 * 60: neutral(); await ticks(1) # spelaren står still på slutet
 		else: await bot.drive()
-		if main.session.done or n == 120 * 60: main.session.restart_top(); was.clear()
+		if -rider.global_position.z > main.course.finish_s - 6.0 or n == 120 * 60: main.session.restart_top(); was.clear()
 		if n % 12: continue
 		all += 1
 		near += int(rv.list.any(func(r: Rival) -> bool: return r.global_position.distance_to(rider.global_position) < 60.0))
 		for r in rv.list:
 			stuck = maxf(stuck, r.stuck)
+			if r.stuck > 1.2: print("  stilla: %s s%.1f x%.1f läge %s fart %.2f, mål %s, linje %.1f, bromsar %s, riktning %.2f" % [r.info.name, r.s(), r.global_position.x, r.state, r.speed(), r.brain.spot.id if r.brain.spot else "-", r.brain.line(r.s() + 5.0), r.brain._brake_go, r.heading])
 			if was.has(r) and (was[r] as Vector3).distance_to(r.global_position) > 8.0: # flyttad: får inte synas
-				pops += int(rv.seen(r.global_position) or rv.seen(was[r])); tops += 1
+				var shown := rv.seen(r.global_position) or (rv.seen(was[r]) and (was[r] as Vector3).distance_to(rider.global_position) < 175.0); pops += int(shown); tops += 1
+				if shown: print("  syntes: %s %.0f -> %.0f, spelaren %.0f" % [r.info.name, -was[r].z, r.s(), -rider.global_position.z])
 			was[r] = r.global_position
 	print("  någon inom 60 m %d %% av tiden, %d nya åk, %d syntes, som mest stilla %.1f s, krockar med spelaren %d" % [near * 100 / all, tops, pops, stuck, hits[0]])
 	check(near > all * 0.8, "det finns alltid någon i närheten")
 	check(tops > 3 and pops <= 1, "nya åk börjar utom synhåll")
-	check(stuck < 9.5, "ingen blir stående")
+	check(stuck < 2.0, "ingen blir stående (%.1f s)" % stuck)
 	check(hits[0] <= 4, "de håller undan för spelaren (%d krockar)" % hits[0])
+	check(not get_tree().paused and not rv.tags, "spelet rullar hela tiden, namnen är av")
 	rv.enable(false); await secs(0.1)
 	check(rv.list.is_empty(), "av i inställningarna: alla borta")
 

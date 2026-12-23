@@ -21,7 +21,7 @@ var terrain: Terrain
 var comic: Comic
 var tracker: TrickTracker
 var map: RivalMap
-var tags := true ## Namn ovanför dem som är nära
+var tags := false ## Namn ovanför dem som är nära. Av i fri åkning: där syns bara tricks, combo och poäng
 var _all: Array[RiderBody] = []
 var _tick := 0
 var _want := 0 ## Så många ska ut, en i taget
@@ -205,26 +205,42 @@ func _again(r: Rival) -> bool:
 	return false
 
 
+func lost_(r: Rival) -> bool:
+	var off := map.field.off_piste(r.global_position.x, r.global_position.z)
+	return off > (3.0 if map.field.sink > 0.0 else 10.0) or r.s() < map.top_s - 12.0 or r.s() > map.end_s
+
+
+## Har någon stannat: ställ hen på snön och skjut ifrån nedför, åt det håll där det är fritt
+func _push_off(r: Rival) -> void:
+	var p := r.global_position; var s := r.s(); var x := move_toward(p.x, map.field.center(s + 5.0), 1.5)
+	for q: float in [0.0, 2.0, -2.0, 4.0, -4.0]:
+		if map.clear(s + 2.5, p.x + q * 0.5) and map.clear(s + 5.0, p.x + q): x = p.x + q; break
+	r.global_position.y = map.field.height(p.x, p.z)
+	r.heading = RiderBody.dir_yaw(Vector3(x - p.x, 0, -5.0))
+	r.velocity = RiderBody.yaw_dir(r.heading) * 3.5
+	r.brain.restart()
+
+
 func _tend(r: Rival, dt: float) -> void:
 	var s := r.s(); var me := -player.global_position.z
 	r.stuck = r.stuck + dt if r.speed() < 1.0 and not r.waiting and not r.done and r.state != RiderBody.State.BAIL else 0.0
+	if r.stuck > 0.9 and not lost_(r): _push_off(r)
 	if not r.done and s >= map.finish_s and r.state == RiderBody.State.GROUND:
 		r.done = true; r.tracker.bank()
 		finished.emit(r)
 	if r.done:
 		r.since_done += dt
 		if s > map.finish_s + 6.0 + 3.0 * (list.find(r) % 4): r.brain.finishing = true # glid ut och ställ dig
-	var off := map.field.off_piste(r.global_position.x, r.global_position.z)
-	var lost := off > (3.0 if map.field.sink > 0.0 else 10.0) or s < map.top_s - 12.0 or s > map.end_s
+	var lost := lost_(r)
 	if race:
-		if (lost or r.stuck > 3.5) and not r.done:
+		if (lost or r.stuck > 2.5) and not r.done:
 			r.tracker.lose()
 			_put(r, clampf(s, map.start_s, map.finish_s - 10.0), 4.0)
 		return
 	var gap := s - me
 	r.brain.cap = maxf(player.speed() * 0.85, 7.0) if gap > 55.0 and not player.waiting else INF
 	var gone := lost or r.stuck > 3.5 or gap < -42.0 or gap > (130.0 if player.speed() < 3.0 else 260.0) or (r.done and r.since_done > 3.0)
-	if gone and (not seen(r.global_position) or r.since_done > 12.0 or r.stuck > 9.0 or (lost and off > 3.0)): _again(r)
+	if gone and (not seen(r.global_position) or (r.since_done > 12.0 and absf(gap) > 90.0) or r.stuck > 9.0 or lost): _again(r)
 
 
 # ---------------------------------------------------------------- krockar
@@ -238,8 +254,20 @@ func _physics_process(dt: float) -> void:
 		var a := _all[i]; var p := a.global_position
 		for j in range(i + 1, _all.size()):
 			var d := _all[j].global_position - p
+			if a.state == RiderBody.State.GRIND and _all[j].state == RiderBody.State.GRIND: _queue(a, _all[j], d)
 			if absf(d.z) < REACH and absf(d.x) < REACH and absf(d.y) < 1.5: _meet(a, _all[j], d)
 			elif not _touch.is_empty(): _touch.erase(i * 16 + j)
+
+
+## Två på samma räcke: den som kommer ifatt lägger sig bakom i stället för att åka igenom. Krock i full fart sköts av _meet.
+func _queue(a: RiderBody, b: RiderBody, d: Vector3) -> void:
+	if a.grind.rail != b.grind.rail or d.length() > 1.9: return
+	var ahead := b if d.dot(a.velocity) > 0.0 else a
+	var back := a if ahead == b else b
+	var v := maxf(ahead.speed() - 0.3, 1.0)
+	if back.speed() > v and back.speed() - ahead.speed() <= CRASH and back.velocity.dot(ahead.velocity) > 0.0:
+		back.grind.spd = signf(back.grind.spd) * v
+		back.velocity = back.velocity.normalized() * v
 
 
 func _off_limits(r: RiderBody) -> bool:
@@ -276,12 +304,14 @@ func _meet(a: RiderBody, b: RiderBody, d: Vector3) -> void:
 ## Båda ramlar genom den vanliga bailen. Farten mot varandra delas och kropparna börjar på var sin sida om
 ## smällen, så att inget trycks isär med våld.
 func _crash(a: RiderBody, b: RiderBody, n: Vector3, hit: float) -> void:
+	var rel := a.velocity - b.velocity
 	var mid := (a.global_position + b.global_position) * 0.5
 	for q: Array in [[a, -n, b], [b, n, a]]:
 		var r: RiderBody = q[0]; var way: Vector3 = q[1]
 		if r == player and r.waiting: continue # den som står och väntar får stå kvar
 		r.velocity = (r.velocity + way * hit * 0.6) * 0.85
-		r.velocity.y = minf(r.velocity.y, 3.0)
+		r.velocity.y = minf(r.velocity.y + minf(hit * 0.12, 1.6), 3.0) # benen slås undan: en liten studs och en snurr, aldrig mer än så
+		r.yaw_rate = signf(way.cross(rel).y + 0.01) * minf(hit * 0.7, 8.0)
 		if _room(r, way): r.hit_wall = Plane(way, mid + way * 0.05)
 		r.do_bail("Crashed into %s" % ((q[2] as Rival).info.name if q[2] is Rival else "you"))
 	crashed.emit(a, b)

@@ -63,12 +63,13 @@ void fragment() {
 	vec3 w = (INV_VIEW_MATRIX * vec4(v, 1.0)).xyz;
 	vec3 c = rider; vec4 g = vec4(ground_n, dot(ground_p, ground_n));
 	float me = close && !sky ? who(w, c, g) : 0.0;
+	float slim = 1.0; // de andra får tunnare tusch långt bort, annars blir de svarta fläckar
 	if (me < 0.5 && crew_n > 0) { // spelaren går alltid först, sedan den av de andra som ligger närmast på skärmen
 		float near = close ? length(fromr) / (0.5 * abs(PROJECTION_MATRIX[1][1]) * 1.7 / max(-rv.z - 1.0, 0.4)) : 1.0;
 		for (int i = 0; i < crew_n; i++) {
 			vec2 f = (uv - crew_on[i].xy) * VIEWPORT_SIZE / VIEWPORT_SIZE.y;
 			float r = length(f) / max(crew_on[i].z, 0.0001);
-			if (r < near) { near = r; close = true; c = crew_at[i].xyz; g = crew_snow[i]; rv.z = -crew_at[i].w; me = sky ? 0.0 : who(w, c, g); }
+			if (r < near) { near = r; close = true; c = crew_at[i].xyz; g = crew_snow[i]; rv.z = -crew_at[i].w; slim = clamp(13.0 / crew_at[i].w, 0.22, 1.0); me = sky ? 0.0 : who(w, c, g); }
 		}
 	}
 	vec3 n = nr.xyz * 2.0 - 1.0; // i vyrymd
@@ -115,13 +116,13 @@ void fragment() {
 		float dn = 0.0; float nn = 0.0; float me_n = me;
 		vec3 v0 = at(base, INV_PROJECTION_MATRIX); vec3 n0 = normalize(texture(nr_tex, base).xyz * 2.0 - 1.0);
 		for (int i = 0; i < 8; i++) {
-			float a = float(i) * 0.7854; vec2 e = vec2(cos(a), sin(a)) * px * ink_width * clamp(3.4 / -rv.z, 0.55, 1.2) * k * vary; // smalare när hen är längre bort
+			float a = float(i) * 0.7854; vec2 e = vec2(cos(a), sin(a)) * px * ink_width * clamp(3.4 / -rv.z, 0.55, 1.2) * slim * k * vary; // smalare när hen är längre bort
 			vec3 q = at(base + e, INV_PROJECTION_MATRIX);
 			dn = max(dn, abs(q.z - v0.z) / max(min(-q.z, -v0.z), 0.5));
 			me_n = max(me_n, who((INV_VIEW_MATRIX * vec4(q, 1.0)).xyz, c, g));
 			if (i % 2 == 0) { nn = max(nn, 1.0 - dot(n0, normalize(texture(nr_tex, base + e * 0.7).xyz * 2.0 - 1.0))); }
 		}
-		line = me_n * max(smoothstep(0.022, 0.040, dn), me * smoothstep(0.55, 0.95, nn) * 0.75) * ink;
+		line = me_n * max(smoothstep(0.022, 0.040, dn), me * smoothstep(0.55, 0.95, nn) * 0.75 * smoothstep(0.35, 0.8, slim)) * ink * mix(0.75, 1.0, slim);
 	}
 	if (ink_world > 0.0 && me < 0.5) {
 		// Hus, skyltar, rails och hinder (märkta med ytråhet 0.80, granar 0.70) får en fet linje utanför sin kant: ligger en sådan sak

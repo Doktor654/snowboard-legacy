@@ -50,6 +50,7 @@ func fresh_run() -> void:
 
 ## Ut på banan, i fart om speed_ är mer än noll
 func launch(pos: Vector3, speed_: float) -> void:
+	field = map.piece(-pos.z)
 	place(pos, 0.0)
 	calm = 1.0
 	if speed_ > 0.0:
