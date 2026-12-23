@@ -1,6 +1,6 @@
 class_name Menu
 extends CanvasLayer
-## Pausmeny, garderob, utmaningar, kontroller, inställningar och resultatlapp.
+## Pausmeny, garderob, utmaningar, kontroller, inställningar och resultatlapp. Huvudmenyn ligger i front_menu.gd.
 
 signal look_changed
 
@@ -28,6 +28,8 @@ var _name: Sticker ## namnet på det valda, över förhandsvisningen
 var _cam: Camera3D
 var _seen := FULL ## kamerans läge just nu
 var _frame := FULL ## vad kameran i garderoben siktar på: höjd, avstånd
+var front: FrontMenu
+var last_sub := "ride" ## raden i huvudmenyn som sidan öppnades från
 var _last := {} ## senaste resultatet, visas igen när man backar ur en undersida
 
 const FULL := Vector2(0.88, 3.75)
@@ -49,6 +51,8 @@ func setup(s: Session, snd: Sound, a: Atmosphere) -> void:
 	_shade.color = Color(0.10, 0.09, 0.10, 0.62)
 	_shade.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.add_child(_shade)
+	front = FrontMenu.new()
+	_root.add_child(front)
 	_list = VBoxContainer.new()
 	_list.position = Vector2(120, 270)
 	_list.add_theme_constant_override("separation", 6)
@@ -58,6 +62,7 @@ func setup(s: Session, snd: Sound, a: Atmosphere) -> void:
 	_page.position = Vector2(690, 130)
 	_page.custom_minimum_size = Vector2(1110, 0)
 	_root.add_child(_page)
+	front.setup(self)
 	s.finished.connect(_show_result)
 	s.challenges.completed.connect(func(c: Dictionary) -> void: _fresh.append(c))
 	s.respawned.connect(func() -> void: _fresh.clear(); _last = {})
@@ -71,6 +76,11 @@ func _input(e: InputEvent) -> void:
 	var mine := nav.feed(e)
 	if not _open:
 		return
+	if e is InputEventKey: KeyHint.keys = true
+	elif e is InputEventJoypadButton: KeyHint.keys = false
+	if front.busy and not e is InputEventMouseMotion: # mitt i en övergång
+		get_viewport().set_input_as_handled()
+		return
 	if e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_A and get_viewport().gui_get_focus_owner() is Chooser:
 		mine = true # det som visas är redan på: A slår fast det i stället för att bläddra vidare
 		sound.play("slap", 0.6)
@@ -81,11 +91,13 @@ func _input(e: InputEvent) -> void:
 
 func _step(d: Vector2i, repeated: bool) -> void:
 	var f := get_viewport().gui_get_focus_owner()
-	if f == null or not _root.is_ancestor_of(f):
+	if front.busy or f == null or not _root.is_ancestor_of(f):
 		return
 	if d.y:
 		var n := f.find_valid_focus_neighbor(SIDE_TOP if d.y < 0 else SIDE_BOTTOM)
 		if n: n.grab_focus()
+	elif front.page == "pick":
+		front.side(d.x)
 	elif f.has_meta("step") and not (repeated and f.has_meta("toggle")): # av/på ska inte fladdra
 		(f.get_meta("step") as Callable).call(d.x)
 
@@ -97,8 +109,19 @@ func hover(e: InputEvent, c: Control) -> void:
 
 
 func _unhandled_input(e: InputEvent) -> void:
+	if _open and _sub == "locker" and e is InputEventKey and e.pressed and not e.echo and e.keycode in [KEY_Q, KEY_E]:
+		_locker_tab(_tab + (1 if e.keycode == KEY_E else -1))
+		return
+	if _open and _sub == "locker" and front.on and e is InputEventMouseMotion and e.button_mask & MOUSE_BUTTON_MASK_LEFT: # dra för att vrida
+		front.stage.turn(e.relative.x * 0.004, 1.0)
+		return
 	if _open and _sub == "locker" and e is InputEventJoypadButton and e.pressed and e.button_index in [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER]:
 		_locker_tab(_tab + (1 if e.button_index == JOY_BUTTON_RIGHT_SHOULDER else -1))
+		return
+	if front.on:
+		if _open and not e.is_echo():
+			if e.is_action_pressed("ui_cancel") or (e.is_action_pressed("pause") and front.page != "main"): back()
+			elif front.page == "main" and e.is_action_pressed("marker_go"): front.choose("locker")
 		return
 	if e.is_action_pressed("pause"):
 		if _open:
@@ -114,7 +137,49 @@ func _unhandled_input(e: InputEvent) -> void:
 
 ## Ur garderob eller inställningar, till raden man kom från
 func _back() -> void:
+	if front.on:
+		front.back()
+		return
 	open_pause((3 if _sub == "locker" else 4) - (1 if session.done else 0))
+
+
+func back() -> void:
+	_back()
+
+
+## Huvudmenyn visar en av sidorna här, eller döljer dem
+func show_front(id: String) -> void:
+	_show()
+	_sub = id
+	_clear(_list)
+	_page.visible = false
+	_shade.visible = id in ["settings", "challenges"]
+	_list.visible = id in ["settings", "challenges", "locker"]
+	if _name and is_instance_valid(_name): _name.queue_free(); _name = null
+	if _list.visible: last_sub = id
+	match id:
+		"locker": _locker()
+		"settings": _settings()
+		"challenges":
+			_list.add_child(_btn("Back", _back))
+			_overview()
+			(_list.get_child(0) as Control).grab_focus()
+
+
+## Från pausen till huvudmenyn: åket är slut, världen står kvar
+func to_front() -> void:
+	front.busy = true
+	await front.wipe.cover()
+	session.restart_top()
+	front.open()
+	front.busy = false
+	front.wipe.reveal()
+
+
+## Anropas när spelet startar. Tester och bildkörningar börjar i backen om de inte ber om menyn.
+func start() -> void:
+	if not Game.testing or FrontMenu.arrive != "":
+		front.boot()
 
 
 func _btn(t: String, cb: Callable, size := 46) -> Button:
@@ -124,10 +189,11 @@ func _btn(t: String, cb: Callable, size := 46) -> Button:
 	b.add_theme_font_override("font", Style.fat())
 	b.add_theme_font_size_override("font_size", size)
 	for st: String in ["normal", "hover", "pressed"]:
-		b.add_theme_stylebox_override(st, Style.box(Color(0, 0, 0, 0), Color.TRANSPARENT, 0, 8, 10))
-	b.add_theme_stylebox_override("focus", Style.sticker_box(Style.RED, 12, 10))
+		b.add_theme_stylebox_override(st, Style.box(Color(0, 0, 0, 0), Color.TRANSPARENT, 0, 8, 7))
+	b.add_theme_stylebox_override("focus", Style.brush())
 	for c: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 		b.add_theme_color_override(c, Style.PAPER)
+	b.add_theme_color_override("font_outline_color", Tagg.NAVY); b.add_theme_constant_override("outline_size", 12)
 	b.pressed.connect(func() -> void: sound.play("slap", 0.6); cb.call())
 	b.focus_entered.connect(func() -> void: sound.play("tick", 0.5))
 	b.gui_input.connect(hover.bind(b))
@@ -165,11 +231,12 @@ func close() -> void:
 
 func open_pause(focus := 0) -> void:
 	_sub = ""
+	_shade.visible = true; _list.visible = true; _list.position = Vector2(120, 270); _list.modulate.a = 1.0
 	_show()
 	_clear(_list)
 	var items: Array = [["Keep riding", close], ["Back to the top", func() -> void: close(); session.restart_top()],
 		["Go to marker", func() -> void: close(); session.go_marker()], ["Locker", _locker], ["Settings", _settings],
-		["To the hill" if session.course.id == "street" else "To Slaskköping", _switch], ["Quit", _quit]]
+		["To the hill" if session.course.id == "street" else "To Slaskköping", _switch], ["Main menu", to_front], ["Quit", _quit]]
 	if session.done:
 		items.pop_front()
 	for i in items.size():
@@ -185,16 +252,9 @@ func open_pause(focus := 0) -> void:
 		_page.visible = false
 
 
-## Byter bana: världen byggs om från början med den andra banan
+## Byter bana direkt från pausen
 func _switch() -> void:
-	Game.data.course = "hill" if session.course.id == "street" else "street"
-	Game.save()
-	_clear(_list)
-	_page_new("Next stop: %s" % Course.LIST[Game.data.course].name)
-	for i in 3: # låt skylten hinna synas medan världen byggs
-		await get_tree().process_frame
-	get_tree().paused = false
-	get_tree().reload_current_scene()
+	front.travel("hill" if session.course.id == "street" else "street")
 
 
 func _quit() -> void:
@@ -208,7 +268,9 @@ func _page_new(t: String) -> VBoxContainer:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 8)
 	_page.add_child(v)
-	v.add_child(Style.label(t, 60, Style.INK))
+	var l := Style.label(t, 66, Tagg.HOT)
+	l.add_theme_color_override("font_outline_color", Style.INK); l.add_theme_constant_override("outline_size", 16)
+	v.add_child(l)
 	return v
 
 
@@ -248,6 +310,9 @@ func _locker() -> void:
 	_sub = "locker"
 	nav.rearm()
 	_clear(_list)
+	if front.on:
+		_front_locker()
+		return
 	var v := _page_new("Locker")
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 24)
@@ -297,6 +362,23 @@ func _locker() -> void:
 	_locker_tab(0)
 
 
+## Garderoben från huvudmenyn: åkaren står redan där, så det är hen som byter kläder
+func _front_locker() -> void:
+	_model = front.stage.rider
+	_boards = Control.new(); _list.add_child(_boards) # brädan syns i handen
+	_name = Sticker.new(Tagg.YEL, 54, 22)
+	_name.position = Vector2(740, 880); _name.rotation_degrees = -3
+	_root.add_child(_name)
+	var board := [Looks.current("board")]
+	_refresh = func() -> void:
+		_model.apply_look(Game.data.look)
+		(_model as MenuRider).hop()
+		if board[0] != Looks.current("board"): (_model as MenuRider).flip = 1.0
+		board[0] = Looks.current("board")
+		look_changed.emit()
+	_locker_tab(0)
+
+
 ## En flik i taget: LB och RB byter
 func _locker_tab(i: int) -> void:
 	_tab = posmod(i, Looks.TABS.size())
@@ -310,17 +392,20 @@ func _locker_tab(i: int) -> void:
 		var p := PanelContainer.new()
 		p.add_theme_stylebox_override("panel", Style.sticker_box(Style.GOLD, 10, 12) if k == _tab else Style.box(Color.TRANSPARENT, Color.TRANSPARENT, 0, 10, 12))
 		p.add_child(Style.label(Looks.TABS[k][0], 28, Style.INK if k == _tab else Style.PAPER))
+		p.gui_input.connect(func(e: InputEvent) -> void:
+			if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT: _locker_tab.call_deferred(k))
 		bar.add_child(p)
 	bar.add_child(Pad.label("{RB}", 24, Style.GOLD))
 	for l: Node in [bar.get_child(0), bar.get_child(-1)]:
 		(l as Control).size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_boards.visible = "board" in Looks.TABS[_tab][1]
+	if not front.on: _boards.visible = "board" in Looks.TABS[_tab][1]
 	for c: String in Looks.TABS[_tab][1]:
 		var ch := Chooser.new(self, c, _refresh)
 		ch.shown.connect(_show_item)
 		_list.add_child(ch)
 	_list.add_child(_btn("Done", _back))
 	(_list.get_child(1) as Control).grab_focus()
+	_fit()
 
 
 ## Namn och närbild för raden som är vald
@@ -328,6 +413,7 @@ func _show_item(ch: Chooser) -> void:
 	_name.put(ch.item_name(), Looks.TITLES[ch.cat])
 	_name.pivot_offset = Vector2.ZERO # vänsterkanten ligger still när namnet byter längd
 	_frame = CLOSE.get(ch.cat, FULL)
+	if front.on: front.stage.frame = "head" if _frame == HEAD else ("waist" if _frame == WAIST else ("board" if ch.cat == "board" else "full"))
 
 
 func _stage(vp: SubViewport) -> void:
@@ -369,6 +455,9 @@ func _process(dt: float) -> void:
 	nav.tick(dt)
 	if _sub == "locker" and is_instance_valid(_model):
 		var x := RiderInput.raw_right().x
+		if front.on:
+			if absf(x) > 0.2: front.stage.turn(x, dt)
+			return
 		_model.rotate_y((x * 2.6 if absf(x) > 0.2 else 0.25) * dt)
 		_aim(_seen.lerp(_frame, 1.0 - exp(-9.0 * dt)))
 
@@ -379,7 +468,7 @@ func _settings() -> void:
 	_sub = "settings"
 	nav.rearm()
 	_clear(_list)
-	var v := _page_new("Settings")
+	var v := _page_new("Good to know")
 	v.add_child(Style.label("Your own songs go in this folder (mp3, ogg, wav):", 24, Style.INK, Style.pen()))
 	v.add_child(Style.label(Sound.music_dir(), 20, Style.TEAL, Style.pen()))
 	v.add_child(Style.label("F1 opens the tuning panel with every feel value.", 24, Style.INK, Style.pen()))
@@ -396,6 +485,13 @@ func _settings() -> void:
 	_list.add_child(_btn("Songs and credits", _songs))
 	_list.add_child(_btn("Done", _back))
 	(_list.get_child(0) as Control).grab_focus()
+	_fit()
+
+
+## Långa listor flyttas upp så att sista raden syns
+func _fit() -> void:
+	_list.reset_size()
+	_list.position.y = clampf(_root.size.y - 72.0 - _list.get_combined_minimum_size().y, 176.0, 270.0)
 
 
 ## Låtlistan med upphov och licens. Den som spelas nu är röd.
@@ -422,7 +518,7 @@ func _songs() -> void:
 
 
 func _opt(t: String, get_: Callable, change: Callable) -> Button:
-	var b := _btn("", func() -> void: pass, 40)
+	var b := _btn("", func() -> void: pass, 36)
 	var up := func() -> void: b.text = "%s   <  %s  >" % [t, get_.call()]
 	up.call()
 	var step := func(d: int) -> void: change.call(d); up.call(); sound.play("tick", 0.7)

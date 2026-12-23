@@ -47,6 +47,16 @@ static func sticker_box(bg: Color, radius := 18, pad := 14.0) -> StyleBoxFlat:
 	return s
 
 
+## Penseldraget bakom den valda raden
+static func brush() -> StyleBoxTexture:
+	var s := StyleBoxTexture.new()
+	s.texture = load("res://assets/textures/menu/brush.png")
+	s.texture_margin_left = 60; s.texture_margin_right = 110; s.texture_margin_top = 14; s.texture_margin_bottom = 30
+	s.expand_margin_left = 34; s.expand_margin_right = 46; s.expand_margin_top = 2; s.expand_margin_bottom = 4
+	s.set_content_margin_all(7)
+	return s
+
+
 static func label(t: String, size: int, col := INK, font: Font = null) -> Label:
 	var l := Label.new()
 	l.text = t

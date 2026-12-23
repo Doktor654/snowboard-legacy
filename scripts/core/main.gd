@@ -72,6 +72,7 @@ func _ready() -> void:
 		session.marker_changed.connect(flag.place)
 		if not Game.testing:
 			Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
+		menu.start.call_deferred()
 	panel = DebugPanel.new()
 	panel.rider = rider
 	add_child(panel)
