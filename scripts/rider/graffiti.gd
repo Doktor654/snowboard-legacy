@@ -6,7 +6,7 @@ extends Node3D
 
 const STEP := 0.22 ## Meter mellan bandets tvärsnitt
 const BIT := 22 ## Tvärsnitt per bit
-const ACROSS := 6
+const ACROSS := 6 ## Dubbelt så tätt i djupsnö
 const WIDE: Array[float] = [0.95, 1.25, 1.50] ## Hela motivets bredd i meter, dis och droppar inräknat
 ## Färg, kontur och detalj per bräda, i samma ordning som Looks "board"
 const PALETTE := [["f04a26", "1b181a", "ffb81c"], ["ffc800", "17151a", "ee3524"], ["ff6f12", "4b2170", "ffc52e"], ["e8500f", "4a1f10", "ffb020"], ["ff2f70", "17131a", "2ec9ee"], ["ffb70f", "2f1f7c", "f0452a"], ["0c9a55", "123a26", "ffb81a"],
@@ -149,7 +149,8 @@ func _on_track(_a: Dictionary, b: Dictionary) -> void:
 	var l: float = 0.0 if from.is_empty() else from.pos.distance_to(p)
 	var side: Vector3 = b.side if from.is_empty() else (from.side as Vector3).lerp(b.side, 0.35).normalized()
 	_run += l if _pts.size() > 1 and _pts[-1].is_empty() else 0.0
-	_pts[-1] = {"pos": p, "side": side, "born": now, "along": _along if from.is_empty() else from.along + l / (WIDE[stage] * 4.0), "grow": smoothstep(0.0, 0.8, _run)}
+	_pts[-1] = {"pos": p, "side": side, "born": now, "along": _along if from.is_empty() else from.along + l / (WIDE[stage] * 4.0), "grow": smoothstep(0.0, 0.8, _run),
+		"half": b.half, "deep": b.depth * SnowTracks.DEEPEST * 0.92 if terrain.field.deep > 0.0 else 0.0}
 	if _pts.size() > 1:
 		_build(false)
 
@@ -166,17 +167,20 @@ func _build(end: bool) -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var last: Vector3 = _pts[-1].pos
-	var base := floorf(_pts[0].along)
+	var base := floorf(_pts[0].along); var across := ACROSS * 2 if terrain.field.deep > 0.0 else ACROSS
 	for q in _pts:
 		var w: float = WIDE[stage] * q.grow * (smoothstep(0.0, 0.7, q.pos.distance_to(last)) if end else 1.0)
-		for i in ACROSS + 1:
-			var t := float(i) / ACROSS
+		for i in across + 1:
+			var t := float(i) / across
 			var at: Vector3 = q.pos + q.side * (t - 0.5) * w
 			at.y = terrain.field.height(at.x, at.z)
+			if q.deep > 0.0: # följer fåran ner och vallarna upp
+				var o: float = absf(t - 0.5) * w - q.half
+				at.y += q.deep * (0.62 * exp(-pow((o - 0.14) / 0.17, 2.0)) - 1.0 + smoothstep(-0.06, 0.10, o))
 			st.set_normal(terrain.field.normal(at.x, at.z) if i % 3 == 0 else Vector3.UP)
 			st.set_color(Color(1, 1, 1)); st.set_uv(Vector2(q.along - base, (stage + 0.004 + t * 0.992) * 0.25)); st.set_uv2(Vector2(q.born, 0))
 			st.add_vertex(at)
-	_faces(st, ACROSS, _pts.size() - 1)
+	_faces(st, across, _pts.size() - 1)
 	if _node == null:
 		_node = _lay(0.0)
 	_node.mesh = st.commit()

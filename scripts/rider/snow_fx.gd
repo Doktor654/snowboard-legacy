@@ -17,9 +17,9 @@ const LAYERS := {
 
 ## Det som ändras i djupsnö
 const DEEP := {
-	"fine": {"many": 1.5, "life": 1.35, "move": {"size": Vector2(0.004, 0.012), "drag": 2.2, "gravity": 7.0, "scatter": 0.42}},
+	"fine": {"many": 1.5, "life": 1.35, "move": {"size": Vector2(0.004, 0.012), "drag": 2.2, "gravity": 7.0, "scatter": 0.42}, "draw": {"near_fade": Vector2(1.4, 3.4)}},
 	"lump": {"many": 2.0, "life": 1.2, "move": {"size": Vector2(0.012, 0.050), "scatter": 0.36, "bounce": 0.1}},
-	"haze": {"many": 2.0, "life": 1.35, "move": {"size": Vector2(0.14, 0.36), "grow": 3.2, "density": 0.26, "gravity": 0.9}},
+	"haze": {"many": 2.0, "life": 1.35, "move": {"size": Vector2(0.14, 0.36), "grow": 3.2, "density": 0.26, "gravity": 0.9}, "draw": {"near_fade": Vector2(2.4, 5.2)}},
 }
 
 signal tracked(a: Dictionary, b: Dictionary) ## Ny bit spår mellan två tvärsnitt

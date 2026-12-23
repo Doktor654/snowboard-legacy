@@ -18,6 +18,7 @@ var tracks: Array[SnowTracks] = []
 var _mats: Array[ShaderMaterial] = []
 var _near: Array[MeshInstance3D] = [] ## Det fina nätet, en per banbit
 var _fine := -1
+var _far: Array[MeshInstance3D] = [] ## Djupsnöns mark och skuggkopior: enklare tidigare på Low
 
 
 func build(f: SnowField, mat: ShaderMaterial) -> void:
@@ -41,11 +42,12 @@ func build(f: SnowField, mat: ShaderMaterial) -> void:
 			mi.mesh = mesh
 			mi.material_override = m
 			add_child(mi)
+			if f.deep > 0.0: _far.append(mi)
 			if f.deep > 0.0:
 				var sh := MeshInstance3D.new()
 				sh.mesh = mesh; sh.position.y = -SHADOW_DROP; sh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				add_child(sh)
+				add_child(sh); _far.append(sh)
 		var t := SnowTracks.new()
 		t.setup(_s0(i), CHUNK, TRACK_HALF, f.deep > 0.0)
 		add_child(t)
@@ -84,8 +86,9 @@ func _process(_dt: float) -> void:
 	if cam == null: return
 	if _fine != (1 if Game.data.quality > 0 else 0):
 		_fine = 1 if Game.data.quality > 0 else 0
-		var g := _grid(0.5 / (6 if _fine else 4))
+		var g := _grid(0.5 / (6 if _fine else 3))
 		for n in _near: n.mesh = g
+		for n in _far: n.lod_bias = 1.0 if _fine else 0.3
 	var fwd := -cam.global_basis.z; fwd.y = 0.0
 	var p := cam.global_position + fwd.normalized() * 9.0
 	var c := Vector2(roundf(p.x * 2.0) * 0.5, roundf(p.z * 2.0) * 0.5)

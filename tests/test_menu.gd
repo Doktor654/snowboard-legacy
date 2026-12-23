@@ -296,7 +296,7 @@ func keys(m: Menu) -> void:
 
 ## Alla rader får plats i tre bildformat, även när den längsta är vald, och musen når dem
 func fits(m: Menu) -> void:
-	var names: Array[String] = ["Keep riding", "Back to the top", "Go to marker", "Locker", "Settings", "To Slaskköping", "Main menu", "Quit"]
+	var names: Array[String] = ["Keep riding", "Back to the top", "Go to marker", "Locker", "Settings", "To Slaskköping", "To Berget", "Main menu", "Quit"]
 	var before_ := get_window().size
 	for size_: Vector2i in [Vector2i(1920, 1080), Vector2i(1680, 1050), Vector2i(2560, 1080)]:
 		get_window().size = size_; await wait(0.1)
@@ -414,7 +414,7 @@ func front(m: Menu) -> void:
 	check(f.posters[0]._best.text == "Best run  24 850" and f.posters[1]._best.text == "Best run  18 200", "varje bana visar sitt eget bästa åk (%s, %s)" % [f.posters[0]._best.text, f.posters[1]._best.text])
 	await tap(JOY_BUTTON_DPAD_RIGHT)
 	check(focus() == "SLASKKÖPING" and "A" in hints(f).split(" "), "höger väljer nästa affisch (%s)" % focus())
-	await tap(JOY_BUTTON_DPAD_RIGHT); await key(KEY_LEFT)
+	await tap(JOY_BUTTON_DPAD_RIGHT); check(focus() == "BERGET", "och den tredje (%s)" % focus()); await tap(JOY_BUTTON_DPAD_RIGHT); await key(KEY_LEFT); await key(KEY_LEFT)
 	check(focus() == "THE HILL", "vänsterpil tillbaka (%s)" % focus())
 	left(1); await wait(0.1); left(0); await wait(0.05)
 	check(focus() == "SLASKKÖPING", "spaken byter affisch (%s)" % focus())
@@ -476,7 +476,7 @@ func front(m: Menu) -> void:
 	check(rider.waiting and rider.state == RiderBody.State.GROUND and main.comic.scenery.process_mode == PROCESS_MODE_INHERIT and not f.wipe.visible, "åkaren väntar på toppen")
 	# pausen -> huvudmenyn
 	await at(200, 0, 12.0); await secs(0.4); await tap(JOY_BUTTON_START)
-	for i in 6: await tap(JOY_BUTTON_DPAD_DOWN)
+	for i in 7: await tap(JOY_BUTTON_DPAD_DOWN)
 	check(focus() == "Main menu", "pausen har raden Main menu (%s)" % focus())
 	await tap(JOY_BUTTON_A); await calm(f); await wait(0.9)
 	check(f.on and get_tree().paused and focus() == "RIDE" and -rider.global_position.z < 20.0 and is_instance_valid(f.stage), "pausen leder till huvudmenyn och åket är slut")
@@ -491,7 +491,10 @@ func front(m: Menu) -> void:
 	m = await other(m, "street", JOY_BUTTON_DPAD_RIGHT); f = m.front
 	f.open(); await wait(0.1)
 	check(f.stage.rider.is_inside_tree() and f.rows[0]._sub.text == "Slaskköping by Night", "huvudmenyn står i staden (%s)" % f.rows[0]._sub.text)
-	m = await other(m, "hill", JOY_BUTTON_DPAD_LEFT); f = m.front
+	m = await other(m, "berget", JOY_BUTTON_DPAD_RIGHT); f = m.front
+	f.open(); await wait(0.1)
+	check(f.stage.rider.is_inside_tree() and f.rows[0]._sub.text == "Berget", "huvudmenyn står på berget (%s)" % f.rows[0]._sub.text)
+	m = await other(m, "street", JOY_BUTTON_DPAD_LEFT); f = m.front
 	f.open(); await wait(0.1); f.leave(); m.close(); await wait(0.1)
 	check(not get_tree().paused and main.cam.current and main.vis.visible, "menyn lämnar inget efter sig")
 

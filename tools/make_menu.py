@@ -1,5 +1,5 @@
 """python tools/make_menu.py   Ritar huvudmenyns färg, vägg och affischer till assets/textures/menu/.
-Affischernas bilder tas ur spelet först: sh tools/shot.sh affisch:hill affisch:street"""
+Affischernas bilder tas ur spelet först: sh tools/shot.sh affisch:hill affisch:street affisch:berget"""
 import os, sys, math, random
 import numpy as np
 from PIL import Image, ImageFilter, ImageEnhance
@@ -98,8 +98,8 @@ wall = Image.fromarray(lum.clip(0, 255).astype('uint8')).convert('RGBA'); k = np
 wall.alpha_composite(Image.fromarray(k.clip(0, 255).astype('uint8'), 'RGBA')); save(wall.convert('RGB'), 'wall')
 
 # ---------------- bilderna på affischerna
-for n in ('hill', 'street'):
+for n in ('hill', 'street', 'berget'):
     f = f'shots/affisch_{n}.png'
     if os.path.exists(f):
-        im = Image.open(f).convert('RGB'); hh = im.height; ww = int(hh * 620 / 440); cx = {'hill': .50, 'street': .46}[n]; x0 = int((im.width - ww) * cx); save(ImageEnhance.Color(im.crop((x0, 0, x0 + ww, hh)).resize((1240, 880), Image.LANCZOS)).enhance(1.05), 'post_' + n)
+        im = Image.open(f).convert('RGB'); hh = im.height; ww = int(hh * 620 / 440); cx = {'hill': .50, 'street': .46, 'berget': .50}[n]; x0 = int((im.width - ww) * cx); save(ImageEnhance.Color(im.crop((x0, 0, x0 + ww, hh)).resize((1240, 880), Image.LANCZOS)).enhance(1.05), 'post_' + n)
     else: print('saknar', f)

@@ -94,3 +94,44 @@ func plant() -> void:
 			await shot("berget_%s%d" % [k[0], i + 1])
 		button(JOY_BUTTON_RIGHT_SHOULDER, false); cam.queue_free(); await secs(0.5)
 	done.emit()
+
+
+## Graffitin nere i djupsnön
+func graf() -> void:
+	for b: int in [19, 21]:
+		main.vis.apply_look(Looks.DEFAULT.merged({"board": b, "jacket": 4, "pants": 5}, true)); Game.data.look.board = b
+		await at(110, 4, 15.0); var t: TrickTracker = main.session.tracker; t.reset_run()
+		for i in 9: t._add({"kind": "air", "name": "T%d" % i, "points": 400.0, "kicker": "", "switch": false, "to_switch": false, "spin": 360, "grabs": {}, "tweaked": {}})
+		t.combo_left = 60.0
+		await secs(0.9); await shot("berget_graf_%d_1" % b); left(-0.8); await secs(0.8); await shot("berget_graf_%d_2" % b); left(0.8); await secs(0.8); left(0)
+		await eye("graf_%d_3" % b, Vector3(2.5, 4.5, 3), Vector3(0, 0, -5), 60.0)
+	done.emit()
+
+
+## Olika vyer till affischen, och klippans fot
+func vyer() -> void:
+	main.vis.visible = false
+	await look("vy_1", Vector3(24, 3, 930), Vector3(-10, 9, 870), 58.0)
+	await look("vy_2", Vector3(-14, 4, 40), Vector3(4, -20, 160), 58.0)
+	await look("vy_3", Vector3(30, 14, 800), Vector3(-6, -2, 900), 58.0)
+	await look("vy_4", Vector3(-22, 7, 836), Vector3(4, 0, 960), 58.0)
+	await look("vy_5", Vector3(16, 5, 900), Vector3(-8, 4, 864), 40.0)
+	await look("vy_6", Vector3(-2, 5, 22), Vector3(-13, 1.5, 6), 58.0)
+	await look("vy_7", Vector3(20, 16, 1150), Vector3(-6, 0, 1240), 58.0)
+	await look("vy_8", Vector3(-6, 1.2, 876), Vector3(-8, 0.5, 866), 50.0)
+	await look("vy_9", Vector3(-30, 24, 560), Vector3(-2, 0, 690), 58.0)
+	done.emit()
+
+
+## Genom skogen i fart, tätt mellan granarna
+func skog() -> void:
+	var f: SnowField = main.field
+	for k in 3:
+		var s0: float = [985.0, 1030.0, 1080.0][k]; var bot := RideBot.new(self)
+		for s in range(int(s0) - 10, int(s0) + 90, 5): bot.way.append(Vector2(s, f.center(s) + Mountain.lanes(s)[k]))
+		await at(s0, Mountain.lanes(s0)[k], 15.0)
+		for i in 3:
+			var t := 0.0
+			while t < 0.55: await bot.drive(); t += 1.0 / 120.0
+			await shot("berget_skog_%d" % (k * 3 + i + 1))
+	done.emit()

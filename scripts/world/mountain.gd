@@ -86,7 +86,7 @@ func _cliff(c: SnowField.Cliff) -> void:
 	var last: Array[Vector3] = []; var lip: Array[Vector3] = []; var wide: Array[float] = []; var foot: Array[Vector3] = []; var fr: Array[float] = []
 	while u < end + STEP:
 		var e := c.edge(u); var x := field.center(c.s) + u
-		var top := field.height(x, -(e - 0.12)); var bot := field.height(x, -(e + c.run_at(u) + 0.8)) - 1.2
+		var top := field.height(x, -(e - 0.12)); var bot := field.height(x, -(e + c.run_at(u) + 0.8)) - 2.0
 		var col: Array[Vector3] = []
 		var bulge := 0.5 + 0.5 * sin(u * 0.55 + c.s) + rng.randf() * 0.5
 		for j in levels + 1:
@@ -102,7 +102,8 @@ func _cliff(c: SnowField.Cliff) -> void:
 		var r := rng.randf_range(0.42, 0.72) * minf(c.fall / 6.0 + 0.35, 1.0)
 		lip.append(Vector3(x, top - r * 0.66, -(e - 0.05))); wide.append(r)
 		var f := rng.randf_range(0.9, 1.7) * minf(c.fall / 8.0 + 0.3, 1.0)
-		foot.append(Vector3(x, bot + 1.0 - f * 0.25, -(e + 0.6 + 1.6 * minf(c.fall / 7.0, 1.0)))); fr.append(f)
+		var fs := e + 0.6 + 1.6 * minf(c.fall / 7.0, 1.0)
+		foot.append(Vector3(x, minf(field.height(x, -fs), field.height(x, -(fs + f * 0.7))) - f * 0.30, -fs)); fr.append(f)
 		u += STEP
 	_tile(c.s).ridge(lip, wide, Color.WHITE, SNOW)
 	_tile(c.s).ridge(foot, fr, Color.WHITE, SNOW)

@@ -17,7 +17,7 @@ func run() -> void:
 	DisplayServer.window_set_size({"10": Vector2i(1680, 1050), "21": Vector2i(1920, 823), "4": Vector2i(1280, 960)}.get(part.get_slice("_", 1), Vector2i(1920, 1080))); main.panel.visible = false
 	var m: Menu = main.menu; var f := m.front
 	m.set_process_input(false); m.set_process_unhandled_input(false)
-	Game.data.best_score = 24850; Game.data.best_score_street = 18200
+	Game.data.best_score = 24850; Game.data.best_score_street = 18200; Game.data.best_score_berget = 31400
 	f.open(); await pic("main", 2.6)
 	if part.contains("_"):
 		f.show_pick(); await pic("pick", 1.8)

@@ -3,12 +3,12 @@ extends TestHarness
 ## par<nivå>_<frö> = hela tre minuter, skriver ut hur mycket de tar
 
 func before() -> void:
-	main.course_id = "street" if part.begins_with("s_") else "hill"
+	main.course_id = {"s_": "street", "b_": "berget"}.get(part.left(2), "hill")
 	if part.ends_with("arrive"): FrontMenu.arrive = "contest"
 
 
 func run() -> void:
-	var p := part.trim_prefix("s_")
+	var p := part.trim_prefix("s_").trim_prefix("b_")
 	if p.begins_with("par"): # par0_2 = nivå 0, frö 2
 		Game.data.contest_level = int(p.substr(3, 1)); await _par(int(p.get_slice("_", 1)))
 	match p:

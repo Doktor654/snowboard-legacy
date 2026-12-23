@@ -24,6 +24,7 @@ float vn3(vec3 p) {
 void vertex() {
 	vec3 o = MODEL_MATRIX[3].xyz;
 	rnd = fract(sin(dot(o.xz, vec2(12.98, 78.23))) * 43758.5);
+	if (sway > 0.0) VERTEX.xz *= max(smoothstep(0.8, 4.6, distance(CAMERA_POSITION_WORLD.xz, o.xz)), 0.04); // en gran som kameran är på väg in i smalnar av, så att den aldrig skymmer åkaren
 	VERTEX.x += sway * VERTEX.y * VERTEX.y * 0.0009 * sin(TIME * 1.3 + rnd * 20.0);
 	wn = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;

@@ -3,11 +3,11 @@ extends TestHarness
 ## Delar som börjar på s_ körs på gatan.
 
 func before() -> void:
-	main.course_id = "street" if part.begins_with("s_") else "hill"
+	main.course_id = {"s_": "street", "b_": "berget"}.get(part.left(2), "hill")
 
 
 func run() -> void:
-	var p := part.trim_prefix("s_")
+	var p := part.trim_prefix("s_").trim_prefix("b_")
 	if p.begins_with("run"): await _run(int(p.trim_prefix("run")))
 	match p:
 		"bump": await _bump()
@@ -62,9 +62,9 @@ func _run(seed_: int) -> void:
 		fell += r.bails; up += int(stood[r.info.name])
 	print("  %.1f s åktid, %.0f µs per tick\n  räcken %s\n  trick %s\n  fall %s" % [n / 120.0, (Time.get_ticks_usec() - t0) / float(n), grinds, names, causes])
 	check(rv.list.all(func(r: Rival) -> bool: return r.done), "alla kommer i mål")
-	check(rv.list.all(func(r: Rival) -> bool: return r.time > 22.0 and r.time < 80.0), "på rimlig tid")
+	check(rv.list.all(func(r: Rival) -> bool: return r.time > 22.0 and r.time < (100.0 if main.course.id == "berget" else 80.0)), "på rimlig tid")
 	check(rv.list.all(func(r: Rival) -> bool: return got[r.info.name] >= 2 and r.score() > 0), "alla gör trick och får poäng")
-	check(names.size() >= 14 and grinds.size() >= 3, "olika trick (%d) och räcken (%d)" % [names.size(), grinds.size()])
+	check(names.size() >= 14 and (grinds.size() >= 3 or main.course.rails.is_empty()), "olika trick (%d) och räcken (%d)" % [names.size(), grinds.size()])
 	check(fell < 40 and up >= fell - 1, "de som faller reser sig (%d av %d)" % [up, fell])
 	check(out < (2.4 if main.course.id == "street" else 10.0) and deep < 0.6 and high < 5.0, "ingen hamnar utanför, under snön eller skjuts iväg (%.1f, %.2f, %.1f)" % [out, deep, high])
 	check(still < 2.0, "ingen blir stående (%.1f s)" % still)
@@ -93,7 +93,7 @@ func _crash() -> void:
 	var f: SnowField = main.field; var both := 0; var top := 0.0; var fast := 0.0; var deep := 0.0; var out := -99.0; var up := 0; var n := 0
 	var street: bool = main.course.id == "street"
 	for i in 10:
-		var s: float = [60.0, 75.0, 240.0, 270.0, 90.0][i % 5] if not street else [64.0, 80.0, 264.0, 275.0, 145.0][i % 5]
+		var s: float = ([60.0, 75.0, 240.0, 270.0, 90.0] if main.course.id == "hill" else [105.0, 125.0, 245.0, 290.0, 340.0])[i % 5] if not street else [64.0, 80.0, 264.0, 275.0, 145.0][i % 5]
 		var c := f.center(s)
 		var edge := i >= 5 # nära kanten: ingen får tryckas ut genom väggen
 		var kind := i % 5
@@ -107,6 +107,8 @@ func _crash() -> void:
 		else: r.launch(Vector3(x, 0, -s - 3.0), 0.0)
 		r.waiting = false; r.calm = 0.0
 		r.velocity = Vector3(other.x, 0, -other.y); r.heading = RiderBody.dir_yaw(r.velocity) if other.length() > 1.0 else 0.0
+		if main.course.id == "berget":
+			for q: RiderBody in [rider, r]: q.velocity = q.velocity.slide(f.normal(q.global_position.x, q.global_position.z)) # längs marken, annars flyger de över varandra där det är brant
 		if i == 6: rider.velocity = rider.velocity.slide(rider.ground_n) + Vector3.UP * 3.0; rider._take_off(rider.velocity) # i luften
 		var y0 := maxf(rider.global_position.y, r.global_position.y); var a := false; var b := false; var a2 := false; var b2 := false; var ms := 0.0
 		for k in 120 * 4:

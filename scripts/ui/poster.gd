@@ -6,7 +6,10 @@ const SIZE := Vector2(660, 690)
 const INFO := { # rubrik, underrad, färg, lutning
 	"hill": ["THE HILL", "Sun, snow and stupid big jumps", Tagg.CYAN, -3.0],
 	"street": ["SLASKKÖPING", "by night. Yellow means ride it", Tagg.HOT, 2.0],
+	"berget": ["BERGET", "Nobody grooms up here. Good luck", Tagg.LIME, -1.5],
 }
+const BIG := 0.94
+const SMALL := 0.74
 const DIR := "res://assets/textures/menu/"
 
 var id := ""
@@ -96,8 +99,9 @@ func slap_up(delay: float) -> void:
 	_tw = t
 
 
+## Tre banor eller fler får plats bredvid varandra genom att alla är lite mindre
 func _size_now() -> float:
-	return 1.0 if has_focus() else 0.88
+	return BIG if has_focus() else SMALL
 
 
 func _lift() -> void:
@@ -109,7 +113,7 @@ func _lift() -> void:
 	_name.slam()
 	if _tw: _tw.kill()
 	_tw = create_tween().set_parallel().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	_tw.tween_property(self, "scale", Vector2.ONE, 0.20)
+	_tw.tween_property(self, "scale", Vector2.ONE * BIG, 0.20)
 	_tw.tween_property(self, "rotation", _tilt * 0.6, 0.20)
 	_tw.tween_property(_spray, "scale", Vector2.ONE, 0.22)
 	_tw.tween_property(_spray, "modulate:a", 1.0, 0.06)
@@ -123,7 +127,7 @@ func _drop() -> void:
 	if _tw: _tw.kill()
 	modulate.a = 1.0
 	_tw = create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	_tw.tween_property(self, "scale", Vector2.ONE * 0.88, 0.16); _tw.tween_property(self, "rotation", _tilt, 0.16)
+	_tw.tween_property(self, "scale", Vector2.ONE * SMALL, 0.16); _tw.tween_property(self, "rotation", _tilt, 0.16)
 
 
 func punch() -> void:

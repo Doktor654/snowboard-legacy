@@ -17,12 +17,18 @@ animationer med Python i Blender, texturer, ljud och musik med Python.
 | A | håll och släpp = ollie | | hoppa av |
 | Höger spak | titta runt | grab, släpp före landning | |
 | LT / RT | butter: tryck ner svansen / nosen, spaken snurrar, A poppar ur | tweaka graben | vrid brädan (boardslide), hållen på väg in: landa på tvären |
-| RB | i en sväng: Eurocarve / Layback, med broms: Slash | med höger spak: svårare grepp | |
+| RB | i en sväng: Eurocarve / Layback, med broms: Slash. Håll in över ravinkanten: Handplant | med höger spak: svårare grepp | |
 | B | revert till switch | | |
 | Back / Y | sätt marker / tillbaka till marker | | |
 | Start | paus, utmaningar, garderob, inställningar | | |
 
 Tangentbord: WASD, IJKL (höger spak), Q/E, U (RB), Space, F, T, R, Esc.
+
+## Banor
+
+- **The Hill:** backen med park och rails.
+- **Slaskköping by Night:** street i stan på natten.
+- **Berget:** 1 400 m opistat med djupsnö. Kuddar till vänster, ravin i mitten, lugnt till höger, sedan klippan, skogen och hoppet över stugan. Mellan ravinen och klippan finns en grotta på höger sida.
 
 ## Om känslan är fel
 
@@ -43,6 +49,7 @@ Tryck **F1** i spelet, dra i värdet och spara. Panelen sparar för dig. Standar
 | Vill landa själv, mindre hjälp | `assist_strength`, `spin_help`, `flip_help` ner |
 | Kraschar för lätt | `bail_deg` upp |
 | Rails för svåra | `balance_fall`, `balance_wobble` ner |
+| Ravinen bär tillbaka en för mycket / för lite | `pipe_help` ner (0 = av) / upp (F1 → Ravin) |
 | Missar rails | `snap_side`, `snap_height` upp |
 | Butters för mjuka / för stela | `butter_bend` ner / upp = hur mycket brädan böjs, `butter_press` = hur snabbt |
 | Butters snurrar för trögt / för lite pop | `butter_spin`, `butter_spin_accel` / `butter_pop` upp |

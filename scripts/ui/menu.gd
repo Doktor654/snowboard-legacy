@@ -254,6 +254,10 @@ func close() -> void:
 	Game.save()
 
 
+const TO := {"hill": "To the hill", "street": "To Slaskköping", "berget": "To Berget"} ## Byta bana direkt från pausen
+const ABOUT := {"street": "Downtown after dark. Yellow means ride it.", "berget": "Deep snow and no groomer. Something is hiding under the big cliff."}
+
+
 func set_contest(c: Contest) -> void:
 	contest = c
 	c.over.connect(func(r: Dictionary) -> void: front.finish(r))
@@ -273,7 +277,9 @@ func open_pause(focus := 0) -> void:
 		items.append_array([["top", "Back to the top", func() -> void: close(); session.restart_top()], ["marker", "Go to marker", func() -> void: close(); session.go_marker()],
 			["locker", "Locker", func() -> void: front.visit("locker")]])
 	items.append(["settings", "Settings", func() -> void: front.visit("settings")])
-	if not race: items.append(["switch", "To the hill" if session.course.id == "street" else "To Slaskköping", _switch])
+	if not race:
+		for id: String in Course.LIST:
+			if id != session.course.id: items.append(["switch", TO[id], front.travel.bind(id)])
 	items.append_array([["main", "Main menu", to_front], ["quit", "Quit", _quit]])
 	for i in items.size():
 		_list.add_child(front.painted(items[i][0], items[i][1], func() -> void: row = i; sound.play("slap", 0.8); items[i][2].call(), ROW))
@@ -300,11 +306,6 @@ func _standings() -> void:
 		return {"name": "YOU" if me else d.name, "score": d.score, "you": me}), contest.left)
 
 
-## Byter bana direkt från pausen
-func _switch() -> void:
-	front.travel("hill" if session.course.id == "street" else "street")
-
-
 func _quit() -> void:
 	Game.quit()
 
@@ -316,7 +317,7 @@ func _overview() -> void:
 	if all.size(): _page.fresh("Challenges", "%d / %d" % [session.challenges.done_count(), all.size()], 1040)
 	else:
 		_page.fresh(Course.LIST[session.course.id].name, "", 1040)
-		_page.note("Downtown after dark. Yellow means ride it.", 28)
+		_page.note(ABOUT.get(session.course.id, ""), 28)
 	for i in all.size():
 		var c: Dictionary = all[i]; var done := session.challenges.is_done(c.id)
 		var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 14); _page.body.add_child(h)
@@ -333,7 +334,7 @@ func _overview() -> void:
 	_page.body.add_child(g)
 	for a: Array in [["Left stick", "Turn, spin, flip, balance"], ["{A}", "Hold and let go to ollie"], ["Stick up / down", "Tuck / brake"], ["{B}", "Revert to switch"],
 			["Right stick in air", "Grab, let go to land"], ["{RT} / {LT} on snow", "Butter: nose / tail, stick spins"], ["{LT} / {RT}", "Tweak a grab, turn on a rail"], ["{Back}", "Set session marker"], ["{Y}", "Back to marker"],
-			["Right stick on snow", "Look around"], ["{RB} + right stick", "Harder grabs"], ["{RB} in a turn", "Lay it down in the snow"], ["{RB} + brake", "Slash"], ["Stick up / down on rail", "Nose or tail"], ["{Start} / F1", "Pause / tuning panel"]]:
+			["Right stick on snow", "Look around"], ["{RB} + right stick", "Harder grabs"], ["{RB} in a turn", "Lay it down in the snow"], ["{RB} + brake", "Slash"], ["{RB} over a pipe edge", "Handplant"], ["Stick up / down on rail", "Nose or tail"], ["{Start} / F1", "Pause / tuning panel"]]:
 		var p := PanelContainer.new(); p.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		var st := Style.box(Style.INK, Style.INK, 0, 9, 10); st.content_margin_top = 1; st.content_margin_bottom = 2
 		p.add_theme_stylebox_override("panel", st); p.add_child(Pad.label(a[0], 21, Style.PAPER))
