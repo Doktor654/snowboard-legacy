@@ -27,8 +27,11 @@ def solve(name, v, q, W, inner, sleeve, u0, margin=.010):
     from mathutils.bvhtree import BVHTree
     from garments import edges
     if os.environ.get('UTAN_SITT'): return {}  # snabb provbygge när bara byxorna ändras
+    if os.environ.get('BARA') and name not in os.environ['BARA'].split(','): return {}  # räkna formerna för några plagg i taget, i flera processer, innan det riktiga bygget
     raw = open(os.path.join(HERE, 'poser.json')).read(); h = hashlib.md5(raw.encode() + open(os.path.abspath(__file__), 'rb').read())
     for a in [v] + [x[0] for x in inner]: h.update(np.round(a, 5).tobytes())
+    for w in [W] + [x[2] for x in inner]:
+        for k in sorted(w): h.update(k.encode() + np.round(w[k], 4).astype(np.float32).tobytes())
     f = os.path.join(ROOT, 'shots', 'blender', 'cloth', f'sitt_{name}_{h.hexdigest()[:10]}.npz')
     if os.path.exists(f): z = np.load(f); return {k: z[k] for k in z.files}
     P = [mats(d) for d in json.loads(raw).values()]; e = edges(q); g = np.maximum(np.bincount(e.ravel(), minlength=len(v)), 1)[:, None]; lim = smooth(1.12, 1.00, v[:, 2]) * (1 - sleeve); ix = np.nonzero(lim > .02)[0]

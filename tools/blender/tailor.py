@@ -6,7 +6,7 @@ import sdf, body
 from body import f32, left, smooth
 from skel import JN, NP, local, world
 from gear import patch, tube, surf_tree, hemmed, ring_rows, dense, fixq, un, bump
-from garments import normals, border, edges, relaxed, on_arm, u_arm, CACHE, A, E, W, AX, AX2, H, K, N, lerp, HEM, hem_z, fot
+from garments import normals, border, edges, relaxed, on_arm, u_arm, CACHE, A, E, W, AX, AX2, H, K, N, lerp, HEM, hem_z, fot, underkropp, SAG_W
 ATLAS = 1.6
 VECK = dict(tee=.30, hoodie=.18, jacket=.22)  # hur mycket av de fina vecken som är kvar
 
@@ -93,7 +93,7 @@ def byxveck(v, q, sag):
         h += .8 * A_ * smooth(.05, .75, bak) * smooth(np.where(a < 0, 1.35, 1.6), .65, bak) * np.exp(-((s - .435 - k_ * bak) / (.022 + .010 * bak)) ** 2)
     # drag från grenen ned mot knät, inte en påse mellan benen
     for t0, k_, A_ in ((.235, .070, .006), (.305, .055, .005)) if sag else ((.10, .055, .005), (.165, .050, .005)): h += A_ * smooth(1.75, .7, np.abs(a + .9)) * valk((s - t0 - k_ * (a + 1.1)) / .028)
-    kant = smooth(.004, .060, z - hem_z(v) + .008 * sag) * (smooth(.0, .06, .824 + .04 * v[:, 0] - z) if sag else 1); return v + n * (h * kant)[:, None]
+    kant = smooth(.004, .060, z - hem_z(v) + .008 * sag) * (smooth(.0, .06, SAG_W(v) - z) if sag else 1); return v + n * (h * kant)[:, None]
 
 
 def collar_ring(v0, q0, rows, mat, uvv, T=None, sub=96, wave=None, gapf=None):
@@ -162,41 +162,40 @@ def jacket(c):
 
 
 def pants(n='pants'):
-    sag = n == 'sag'; up = lambda z: .055 * smooth(.20, .824, z) * sag * 1.35  # linningens mönster ska hamna på linningen även när den sitter lågt
+    sag = n == 'sag'; up = lambda p: (.074 * smooth(.20, .824, p[..., 2]) + (.026 - .20 * p[..., 0]) * smooth(.50, .77, p[..., 2])) * sag  # linningens mönster ska hamna på linningen även när den sitter lågt och lutar
     def uvf(a, b):
         r = uv_pants(a, b)
         if sag:  # plan yta över gren och rumpa, så att mönstret inte kröker sig runt låret
             p = np.asarray(a)[b]; y = p[..., 1] * np.where(p[..., 1].mean(1, keepdims=True) >= 0, 1., -1.); col = np.floor(r[..., 0].mean(1) * ATLAS / .40)[:, None]; sg = np.where((col == 1) | (col == 2), 1., -1.); fr = np.where(col < 2, 1., -1.); s = .20 + .40 * col + (y - .125) * 1.35 * fr * sg; k = smooth(.52, .74, p[..., 2]); r[..., 0] += k * (s / ATLAS - r[..., 0])
-        r[..., 1] += up(np.asarray(a)[b][..., 2]) / ATLAS; return r
+        r[..., 1] += up(np.asarray(a)[b]) / ATLAS; return r
     v, q, v0, q0 = load(n); uv = uvf(v, q); T = surf_tree(v0, q0); t, ps = benmatt(v); fall_ = hem_z(v) - .008 * sag; out = (np.abs(ps) - np.pi / 2) * .112
     P = [part(v, q, 'pants', luv=uv, cover=0, uv2=seam(v, [(out, v[:, 2]), (np.where(t > .1, v[:, 2] - fall_ - .024, np.inf), ps * .11), (np.where((np.abs(ps) < 1.5) & (t > .2), np.abs(t - (.465 if sag else .43)) - (.07 if sag else .105), np.inf), ps * .11), (np.where(t < .1, v[:, 1], np.inf), v[:, 2])]))]; k = v[:, 2]; 
     P[0]['m'] = len(v0); ro = .16 if sag else .10  # punkter från m och uppåt är uppviket i fållen
     for sg in (1, -1):  # lårfickor med lock och bakfickor
         c = lerp(H, K, .74 if sag else .60) * [1, sg, 1]; d = un(np.array([.10, -1 * sg, -.05])); r = un(np.cross(d, K * [1, sg, 1] - H * [1, sg, 1])) * -sg; add_patch(P, T, uvf, c - d * ro, d, r, .150, .180, cover=1., thick=.004, r=.014, bulge=.011); u_ = un(H - K) * [1, sg, 1]; add_patch(P, T, uvf, c - d * ro + u_ * .088, d, r, .158, .060, cover=1., thick=.011 if sag else .017, r=.010, even=10)
-        add_patch(P, T, uvf, (-.20, .118 * sg, .752) if sag else (-.16, .080 * sg, .855), un(np.array([.97, -.15 * sg, .15])), (0, 1, 0), .108 if sag else .125, .100 if sag else .120, thick=.0035, r=.016)
-    if sag: w = v[:, 2] - .824 - .04 * v[:, 0]; k = np.abs(w + .036) < np.abs(P[0]['uv2'][:, 0]); P[0]['uv2'][k] = np.stack([np.clip(w + .036, -.03, .03), np.arctan2(v[:, 1], v[:, 0]) * .2], 1)[k]; return P
+        add_patch(P, T, uvf, (-.20, .118 * sg, .706) if sag else (-.16, .080 * sg, .855), un(np.array([.97, -.15 * sg, .15])), (0, 1, 0), .108 if sag else .125, .100 if sag else .120, thick=.0035, r=.016)
+    if sag: w = v[:, 2] - SAG_W(v); k = np.abs(w + .036) < np.abs(P[0]['uv2'][:, 0]); P[0]['uv2'][k] = np.stack([np.clip(w + .036, -.03, .03), np.arctan2(v[:, 1], v[:, 0]) * .2], 1)[k]; return P
     for p in P: kq = p['v'][p['q']][..., 2].max(1) < .955; p['q'] = p['q'][kq]; p['luv'] = p['luv'][kq]
     return P
 
 
 RUNT = 1.0  # kalsongernas tryck är 1 m runt om och 0.12 m högt
 def boxers(P):
-    """Kalsonger efter kroppen, ovanför byxornas linning, med resår överst. Ovanför dem sitter ett foder i tröjans färg, så att ingen hud syns."""
-    m = 144; th = np.linspace(-np.pi, np.pi, m + 1); S = -.0185; Z = np.r_[np.linspace(.826, .868, 8), .8695, np.linspace(.8705, .9035, 7), .905, .9045] + S; ZS = np.linspace(.903 + S, 1.03, 8); X, Y = np.meshgrid(np.linspace(-.25, .25, 126), np.linspace(-.35, .35, 176)); d = np.stack([np.cos(th), np.sin(th)], 1)
-    def ring(z): p = np.stack([X.ravel(), Y.ravel(), np.full(X.size, z)], 1); b = p[body.body(p) < 0][:, :2]; b = b[np.abs(b[:, 1]) < .24]; h = (b @ np.stack([np.cos(A2), np.sin(A2)])).max(0); return np.min(np.where((c := d @ np.stack([np.cos(A2), np.sin(A2)])) > .05, h / np.maximum(c, .05), 9.), 1)
-    A2 = np.linspace(-np.pi, np.pi, 180, endpoint=False); zz = np.linspace(.74, 1.04, 16); R = np.stack([ring(z) for z in zz])
-    for _ in range(3): R[1:-1] = .5 * R[1:-1] + .25 * (R[2:] + R[:-2])
-    at = lambda z: np.stack([np.interp(z, zz, R[:, i]) for i in range(m + 1)], 1); pv = P[0]['v']; pa = np.arctan2(pv[:, 1], pv[:, 0]); pr = np.hypot(pv[:, 0], pv[:, 1]); w = np.abs(pv[:, 2] - .815) < .012; rp = np.array([pr[w & (np.abs(np.angle(np.exp(1j * (pa - t)))) < .06)].min(initial=.4) for t in th]); rp = np.stack([np.roll(rp[:-1], k) for k in range(-3, 4)]).min(0); rp = np.r_[rp, rp[0]]
-    band = smooth(.8690, .8705, Z - S); r = at(Z) + .010 + .0028 * band[:, None]; r[-1] -= .006; r = np.where(Z[:, None] < .832, np.minimum(r, rp - .008 - .030 * smooth(.826, .806, Z)[:, None]), r); grid = lambda r, Z: np.stack([r * d[:, 0], r * d[:, 1], np.broadcast_to((Z)[:, None] + .04 * r * d[:, 0], r.shape)], -1).reshape(-1, 3)
+    """Kalsonger som ligger slätt mot kroppen, från resåren på höften till en bit under byxornas linning. Ovanför dem sitter ett foder i tröjans färg, så att ingen hud syns."""
+    m = 144; th = np.linspace(-np.pi, np.pi, m + 1); S = -.0185; Z = np.r_[.868, .8695, np.linspace(.8705, .9035, 7), .905, .9045] + S; ZS = np.linspace(.903 + S, 1.03, 8); d = np.stack([np.cos(th), np.sin(th)], 1); lut = .04; r_ = np.arange(.36, .03, -.003)
+    def at(z0, k, off):  # ytterst på kroppen åt varje håll, i planet z = z0 + k * x
+        X = np.stack([r_[None] * d[:, i:i + 1] for i in (0, 1)] + [z0 + k * r_[None] * d[:, :1]], -1); f = (underkropp(X.reshape(-1, 3)) - off).reshape(m + 1, -1); i = np.maximum((f < 0).argmax(1), 1); n = np.arange(m + 1); a, b = f[n, i - 1], f[n, i]; r = r_[i - 1] + (r_[i] - r_[i - 1]) * a / (a - b); return np.stack([r * d[:, 0], r * d[:, 1], z0 + k * r * d[:, 0]], 1)
+    t = np.linspace(0, 1, 13)[:-1]; R = [(lerp(.798 - .024, Z[0], x), lerp(.24, lut, x), .0050 - .006 * smooth(.16, .0, x)) for x in t]  # planen vrids från linningens lutning upp till resårens
+    R += [(z, lut, .0050 + .0024 * smooth(.8690, .8705, z - S) - .006 * (i == len(Z) - 1)) for i, z in enumerate(Z)]; n = len(R)
     def quads(n): i, j = np.meshgrid(np.arange(n - 1), np.arange(m), indexing='ij'); s = m + 1; return np.stack([i * s + j, i * s + j + 1, (i + 1) * s + j + 1, (i + 1) * s + j], -1).reshape(-1, 4)
-    v = grid(r, Z); f = np.repeat(1 - band, m + 1) * smooth(.77, .83, v[:, 2]); a = np.tile(th, len(Z)); v[:, :2] += (d[None].repeat(len(Z), 0).reshape(-1, 2)) * (.0022 * f * (np.sin(a * 23 + 2 * np.sin(a * 5)) + .6 * np.sin(a * 37 + v[:, 2] * 60)))[:, None]
-    g = np.hypot(*(np.diff(v[:m + 1, :2], axis=0)).T); u = np.r_[0, np.cumsum(g)] / g.sum() * RUNT; uv = np.stack([np.tile(u, len(Z)), np.repeat(Z - S - .785, m + 1)], 1); e = np.repeat(Z - S, m + 1)
-    vs = grid(at(ZS) + .004, ZS); return [part(v, quads(len(Z)), 'boxer', uv=uv, rib=np.repeat(band, m + 1), uv2=np.stack([np.clip(np.where(e > .8695, np.minimum(e - .8735, .9010 - e), e - .8735), -.03, .03), uv[:, 0]], 1)), part(vs, quads(len(ZS)), 'lining')]
+    L = np.concatenate([at(*x) for x in R]); e = L[:, 2] - lut * L[:, 0] - S; band = smooth(.8690, .8705, e) * (np.arange(len(L)) >= len(t) * (m + 1)); g = np.hypot(*(np.diff(L[len(t) * (m + 1):][:m + 1, :2], axis=0)).T); u = np.r_[0, np.cumsum(g)] / g.sum() * RUNT; uv = np.stack([np.tile(u, n), e - .785], 1)
+    vs = np.concatenate([at(z, lut, .003) for z in ZS]); return [part(L, quads(n), 'boxer', uv=uv, rib=band, uv2=np.stack([np.clip(np.where(e > .8695, np.minimum(e - .8735, .9010 - e), e - .8735), -.03, .03), uv[:, 0]], 1)), part(vs, quads(len(ZS)), 'lining')]
 
 
 def hipw(p, sag=False, **k):
     """Vikter där linning, kalsonger och fåll följer höften mer än låren."""
-    p = np.asarray(p, float); o = body.weights(p + np.array([0, 0, 1.]) * (.085 * smooth(.64, .84, p[:, 2]) * smooth(1.0, .92, p[:, 2]))[:, None], **k)
+    p = np.asarray(p, float); b_ = smooth(.06, -.07, p[:, 0]) * sag  # linningen hänger lägre bak men ska ändå följa höften hela varvet
+    o = body.weights(p + np.array([0, 0, 1.]) * ((.085 + .035 * b_) * smooth(.64 - .045 * b_, .84 - .045 * b_, p[:, 2]) * smooth(1.0, .92, p[:, 2]))[:, None], **k)
     # tyget viker sig i en större båge i knävecket än benet gör, annars går det in i sig självt
     kn = (left(p) - K) @ un(N - K); w = .060 + .060 * smooth(2.3, .9, np.pi - np.abs(benmatt(p)[1])); ks = smooth(-w, w, kn)
     ft = np.maximum(smooth(.16, .44, kn), smooth(.200, .030, p[:, 2] - hem_z(p)) * smooth(.12, .26, kn))  # hela fållen följer kängan, inte bara sidorna
