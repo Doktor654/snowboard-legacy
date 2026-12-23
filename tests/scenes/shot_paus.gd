@@ -25,6 +25,7 @@ func run() -> void:
 	m.set_process_input(false); m.set_process_unhandled_input(false)
 	Game.data.best_score = 24850; Game.data.best_score_street = 18200; Game.data.best_combo = 6400; Game.data.best_combo_street = 3150
 	Game.data.challenges = {"tracks": true, "rusty": true, "method": true}
+	if OS.get_environment("FPS") != "": Game.data.show_fps = true; main.fps.enable(true)
 	match how:
 		"mal":
 			await at(main.course.finish_s - 14.0, main.field.center(main.course.finish_s - 14.0), 12.0)

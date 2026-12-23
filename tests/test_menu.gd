@@ -183,6 +183,14 @@ func locker(m: Menu) -> void:
 	await tap(JOY_BUTTON_DPAD_LEFT)
 	check(focus().contains("Graphics") and focus().contains("Medium") and get_viewport().msaa_3d == Viewport.MSAA_2X, "grafikläget byts direkt (%s)" % focus())
 	await tap(JOY_BUTTON_DPAD_RIGHT); await tap(JOY_BUTTON_DPAD_DOWN)
+	check(focus().contains("Show FPS") and not main.fps.visible, "fps syns inte från början (%s)" % focus())
+	await tap(JOY_BUTTON_DPAD_RIGHT)
+	var from := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - from < 700: await get_tree().process_frame # räknas i riktig tid
+	check(main.fps.visible and main.fps.label.text.to_int() > 0, "Show FPS visar siffran, även i pausen (%s)" % main.fps.label.text)
+	await tap(JOY_BUTTON_DPAD_RIGHT)
+	check(not main.fps.visible and not Game.data.show_fps, "och går att stänga av")
+	await tap(JOY_BUTTON_DPAD_DOWN)
 	check(focus().contains("Look") and focus().contains("Punchy") and main.atmo.look.name == "Punchy", "looken är Punchy från start (%s)" % focus())
 	var a: Atmosphere = main.atmo
 	await tap(JOY_BUTTON_DPAD_RIGHT)

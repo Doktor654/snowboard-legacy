@@ -20,6 +20,7 @@ var comic: Comic
 var scenery: Scenery
 var rivals: Rivals
 var contest: Contest
+var fps: FpsLabel
 var riders := -1 ## Andra åkare i tester: antal, -1 = som inställningen (tester börjar tomma)
 
 
@@ -81,6 +82,9 @@ func _ready() -> void:
 		menu.comic = comic
 		menu.rivals = rivals
 		menu.set_contest(contest)
+		fps = FpsLabel.new()
+		add_child(fps)
+		menu.fps = fps
 		menu.look_changed.connect(func() -> void: vis.apply_look(Game.data.look))
 		var flag := MarkerFlag.new()
 		add_child(flag)
