@@ -97,7 +97,7 @@ def top_form(off, rows, sl, k=.05):
 
 ON = lambda t: lerp(A, E, t); OF = lambda t: lerp(E, W, t)
 def collider(off=0.0, h=.018, boots=False):
-    f = (lambda p: np.minimum(body.body(p), np.maximum(pants_form(p) + off - .006, p[:, 2] - 1.02))) if not boots else (lambda p: np.minimum(body.body(p), boot_block(p))); return sdf.mesh(lambda p: f(p) - off, (-.26, -.80, .0 if boots else .30), (.30, .80, 1.60), h)
+    f = (lambda p: np.minimum(body.body(p), np.maximum(pants_form(p) + off - .006, p[:, 2] - 1.02))) if not boots else (lambda p: np.minimum(underkropp(p) if boots == 'sag' else body.body(p), boot_block(p))); return sdf.mesh(lambda p: f(p) - off, (-.26, -.80, .0 if boots else .30), (.30, .80, 1.60), h)
 
 
 def boot_block(p):
@@ -160,20 +160,28 @@ def pants():
     return v, q, dict(pin=pin, off=0, boots=True, grow=.014, bend=60, relax=4, stiff=20, mass=.40, frames=30)
 
 
+def underkropp(p):
+    """Kroppen som ett plagg med häng sitter an mot: höft och lår i en sluten form, där tyget går rakt från rumpan ned mot låret i stället för in i vecket.
+    Kalsonger och linning räknas båda ur den här ytan och kan därför aldrig glipa mot varandra."""
+    q = left(p); d = sdf.smin(sdf.smin(body.torso(q), body.leg(q), .035), sdf.cap(q, (-.056, .070, .905), (.022, .118, .725), .070, .076), .02)
+    return sdf.smin(d, tube_z(q, [(.690, .034, .150, .000), (.745, .056, .175, .006), (.80, .088, .196, .012), (.86, .100, .200, .002), (.94, .096, .180, -.004), (1.00, .080, .140, 0)]), .03)
+
+
 def sag_form(p):
-    """Vanliga byxor som dragits ned: linningen sitter åt runt låren under rumpan, tyget följer kroppen och benen är två ben ända upp."""
-    fr = np.array([1., 0, 0]); a = lambda t: lerp(H, K, t); b = lambda t: lerp(K, N, t); q = left(p); d = tube_z(q, [(.728, .078, .150, .040), (.76, .094, .215, .038), (.80, .101, .232, .031), (.835, .103, .230, .026), (.90, .103, .230, .026)])
-    return sdf.smin(d, sdf.chain(q, [a(.20), a(.40), a(.85), K + fr * .006, b(.35), b(.72), b(1.0), b(1.0) + np.array([.004, .006, -.10])], [.102, .107, .106, .104, .105, .113, .122, .128], .02), .045)
+    """Vanliga byxor som dragits ned: linningen sitter åt mot kroppen runt om, högre fram än bak. Under den hänger sätet lite löst och benen är två vida ben."""
+    fr = np.array([1., 0, 0]); a = lambda t: lerp(H, K, t); b = lambda t: lerp(K, N, t); q = left(p); u = SAG_W(q) - q[:, 2]  # u = hur långt under linningen
+    d = np.maximum(underkropp(p) - .0110 - .014 * smooth(.035, .11, u), (.692 + .36 * np.clip(q[:, 0], -.06, .12)) - q[:, 2]); d = sdf.smin(d, np.maximum(sdf.cap(q, (-.020, .092, .722), a(.62), .082, .100), .012 - u), .035)  # sätet
+    return sdf.smin(d, np.maximum(sdf.chain(q, [a(.34), a(.48), a(.85), K + fr * .006, b(.35), b(.72), b(1.0), b(1.0) + np.array([.004, .006, -.10])], [.092, .103, .106, .104, .105, .113, .122, .128], .02), .020 - u), .035)
 
 
-SAG_W = lambda p: .824 + .04 * p[:, 0]  # linningen hänger under rumpan
+SAG_W = lambda p: .798 + .24 * p[:, 0]  # linningens höjd: fram där den alltid suttit, bak fem centimeter lägre
 
 
 @garment
 def sag():
     """Byxor med häng: låg midja, lågt gren och tyg som samlas över kängorna."""
-    v, q = build(sag_form, (-.28, -.52, .02), (.32, .52, .95), .0104, [lambda p: SAG_W(p) - p[:, 2], lambda p: p[:, 2] - hem_z(p)]); pin = smooth(-.045, -.020, v[:, 2] - SAG_W(v))
-    return v, q, dict(pin=pin, off=0, boots=True, grow=.016, bend=70, relax=4, stiff=20, mass=.42, frames=34)
+    v, q = build(sag_form, (-.28, -.52, .02), (.32, .52, .95), .0104, [lambda p: SAG_W(p) - p[:, 2], lambda p: p[:, 2] - hem_z(p)]); pin = smooth(-.055, -.025, v[:, 2] - SAG_W(v))
+    return v, q, dict(pin=pin, off=0, boots='sag', grow=.016, bend=70, relax=4, stiff=20, mass=.42, frames=34)
 
 
 def run(n):

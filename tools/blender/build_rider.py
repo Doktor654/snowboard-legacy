@@ -87,6 +87,7 @@ def mirrored(p): q = {**p, 'v': p['v'] * [1, -1, 1], 'q': np.asarray(p['q'])[:, 
 
 
 def export(name):
+    if os.environ.get('BARA'): return print('bara former, inget skrivs')  # se sitt.py
     bpy.ops.export_scene.gltf(filepath=os.path.join(ROOT, 'assets', 'models', name), export_format='GLB', export_yup=True, export_vertex_color='ACTIVE', export_all_vertex_colors=False, export_materials='EXPORT', export_image_format='NONE', export_animations=False, export_skins=True, export_def_bones=False, export_morph=True, export_morph_normal=True, export_tangents=False)
     print(name, round(os.path.getsize(os.path.join(ROOT, 'assets', 'models', name)) / 1e6, 1), 'MB', round(time.time() - T0), 's')
 
@@ -120,7 +121,7 @@ def kropp():
         ex = [bodyp] + ([P['pants'][0]] if n_ in TOP else [P['jacket_m'][0]] if n_ == 'pants' else [P['sag'][0]] if n_ == 'boxers' else [])
         hid = [p for p in P[n_] if n_ in ('pants', 'sag') and p['cover'].min() > .9]; rest = [p for p in P[n_] if not any(p is h for h in hid)]; tailor.ao(rest, ex, n=14)
         if hid: tailor.ao(hid, ex + rest, n=14)  # benfickor som kan döljas får inte skugga byxan
-        if n_ in ('pants', 'sag', 'boxers'): emit(rig, n_, P[n_], lambda p, s=n_ == 'sag': tailor.hipw(p, s)); continue
+        if n_ in ('pants', 'sag', 'boxers'): emit(rig, n_, P[n_], lambda p, s=n_ != 'pants': tailor.hipw(p, s)); continue
         if base in ('tee', 'hoodie'):  # döljs under jackan: allt utom luva och halslinning
             for i, p in enumerate(P[n_]): p['cover'] = np.where(p['cover'] < -.5, 0, 1. if not (base == 'tee' and i == 1) else 0.)
         SH = None
