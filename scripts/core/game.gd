@@ -10,7 +10,7 @@ var _last_pad := -1
 var testing := false ## Tester läser och skriver aldrig spelarens filer
 var data := {
 	"challenges": {}, "course": "hill", "best_score": 0, "best_combo": 0,
-	"goofy": false, "music": 0.6, "sfx": 0.9, "rumble": true, "fullscreen": true, "grain": 1.0, "picture": "punchy", "graffiti": true, "toon": true,
+	"goofy": false, "music": 0.6, "sfx": 0.9, "rumble": true, "fullscreen": true, "grain": 1.0, "picture": "punchy", "graffiti": true, "toon": true, "riders": true,
 	"look": Looks.DEFAULT.duplicate(),
 }
 

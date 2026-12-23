@@ -1,0 +1,181 @@
+extends TestHarness
+## De andra åkarna: tar sig ner, gör trick, faller och reser sig, krockar med spelaren.
+## Delar som börjar på s_ körs på gatan.
+
+func before() -> void:
+	main.course_id = "street" if part.begins_with("s_") else "hill"
+
+
+func run() -> void:
+	var p := part.trim_prefix("s_")
+	if p.begins_with("run"): await _run(int(p.trim_prefix("run")))
+	match p:
+		"bump": await _bump()
+		"crash": await _crash()
+		"free": await _free()
+
+
+## Åtta i taget, hela vägen ner, två åk
+func _run(seed_: int) -> void:
+	var rv: Rivals = main.rivals
+	await at(-10.0, 0.0) # bakom start, ur vägen
+	rv.start(8, true)
+	for r in rv.list: r.brain.rng.seed = 900 + seed_ * 77 + rv.list.find(r)
+	check(rv.list.size() == 8, "åtta åkare på startlinjen")
+	await secs(0.5)
+	check(rv.list.all(func(r: Rival) -> bool: return r.speed() < 0.1), "de står still tills start")
+	rv.go()
+	var f: SnowField = main.field
+	var got := {}; var stood := {}; var out := 0.0; var deep := 0.0; var high := 0.0; var fell := 0; var up := 0; var names := {}; var grinds := {}; var causes: Array = []
+	for r in rv.list:
+		got[r.info.name] = 0; stood[r.info.name] = 0.0
+		r.tracker.trick_landed.connect(func(t: Dictionary) -> void:
+			if t.name != "": got[r.info.name] += 1; names[t.name] = names.get(t.name, 0) + 1)
+		r.grind_started.connect(func(g: GrindRail) -> void: grinds[g.id] = grinds.get(g.id, 0) + 1)
+		r.bailed.connect(func(c: String) -> void: causes.append("%s %s s%.0f x%.1f" % [r.info.name, c, r.s(), r.global_position.x]))
+		r.recovered.connect(func() -> void: stood[r.info.name] += 1)
+	var n := 0; var t0 := Time.get_ticks_usec()
+	while n < 120 * 110 and not rv.list.all(func(r: Rival) -> bool: return r.done):
+		n += 1
+		await get_tree().physics_frame
+		if n % 6: continue
+		for r in rv.list:
+			var p := r.global_position; var h := f.height(p.x, p.z)
+			deep = maxf(deep, h - p.y); out = maxf(out, absf(p.x - f.center(-p.z)) - f.half(-p.z))
+			if r.state == RiderBody.State.BAIL: high = maxf(high, p.y - h)
+	for r in rv.list:
+		print("  %-11s %s %.0f s, poäng %d, %d trick, %d fall, s=%.0f" % [r.info.name, "i mål" if r.done else "INTE I MÅL", r.time, r.score(), got[r.info.name], r.bails, r.s()])
+		fell += r.bails; up += int(stood[r.info.name])
+	print("  %.1f s åktid, %.0f µs per tick\n  räcken %s\n  trick %s\n  fall %s" % [n / 120.0, (Time.get_ticks_usec() - t0) / float(n), grinds, names, causes])
+	check(rv.list.all(func(r: Rival) -> bool: return r.done), "alla kommer i mål")
+	check(rv.list.all(func(r: Rival) -> bool: return r.time > 30.0 and r.time < 100.0), "på rimlig tid")
+	check(rv.list.all(func(r: Rival) -> bool: return got[r.info.name] >= 2 and r.score() > 0), "alla gör trick och får poäng")
+	check(names.size() >= 14 and grinds.size() >= 3, "olika trick (%d) och räcken (%d)" % [names.size(), grinds.size()])
+	check(fell < 40 and up >= fell - 1, "de som faller reser sig (%d av %d)" % [up, fell])
+	check(out < (2.4 if main.course.id == "street" else 10.0) and deep < 0.6 and high < 5.0, "ingen hamnar utanför, under snön eller skjuts iväg (%.1f, %.2f, %.1f)" % [out, deep, high])
+	var st := rv.standings()
+	check(st.size() == 9 and st[0].score >= st[7].score, "ställningen är sorterad: %s" % [st.map(func(d: Dictionary) -> String: return "%s %d" % [d.name, d.score])])
+	rv.reset(); await secs(0.2)
+	check(rv.list.all(func(r: Rival) -> bool: return r.score() == 0 and not r.done and r.s() < 8.0), "reset ställer upp alla igen")
+	rv.stop(); await secs(0.1)
+	check(rv.list.is_empty() and rv.get_child_count() == 0, "stop plockar bort alla")
+
+
+## Ställer en av de andra bredvid eller framför spelaren, med given fart
+func _pair(s: float, off: Vector2, v: float, w: Vector2) -> Rival:
+	var rv: Rivals = main.rivals
+	if rv.list.is_empty(): rv.start(1, true)
+	var r := rv.list[0]
+	await at(s, 0.0, v)
+	r.brain.hold = true
+	r.launch(Vector3(off.x, 0, -s - off.y), 0.0)
+	r.waiting = false; r.calm = 0.0; r.brain.hold = false; r.brain.cap = INF; r.brain.peers.clear()
+	r.velocity = Vector3(w.x, 0, -w.y); r.heading = RiderBody.dir_yaw(r.velocity)
+	return r
+
+
+func _crash() -> void:
+	var f: SnowField = main.field; var both := 0; var top := 0.0; var fast := 0.0; var deep := 0.0; var out := -99.0; var up := 0; var n := 0
+	var street: bool = main.course.id == "street"
+	for i in 10:
+		var s: float = [60.0, 75.0, 240.0, 270.0, 90.0][i % 5] if not street else [64.0, 80.0, 264.0, 275.0, 145.0][i % 5]
+		var c := f.center(s)
+		var edge := i >= 5 # nära kanten: ingen får tryckas ut genom väggen
+		var kind := i % 5
+		var r: Rival = await _pair(s, Vector2.ZERO, 0.0, Vector2(0, 10))
+		var x := c + ((f.half(s) + (0.9 if street else -1.0)) if edge else 0.0)
+		rider.place(Vector3(x, 0, -s), 0.0); rider.waiting = false
+		var v: float = [14.0, 20.0, 12.0, 24.0, 9.0][kind]
+		rider.velocity = Vector3(0, 0, -v)
+		var other: Vector2 = [Vector2(0, 3), Vector2(0, 8), Vector2(0, -8), Vector2(0, 0.5), Vector2(6, 0)][kind] # bakifrån, i fatt, rakt mot, stillastående, från sidan
+		if kind == 4: r.launch(Vector3(x - 2.0, 0, -s - 2.2), 0.0); other = Vector2(8, 9)
+		else: r.launch(Vector3(x, 0, -s - 3.0), 0.0)
+		r.waiting = false; r.calm = 0.0
+		r.velocity = Vector3(other.x, 0, -other.y); r.heading = RiderBody.dir_yaw(r.velocity) if other.length() > 1.0 else 0.0
+		if i == 6: rider.velocity.y = 3.5; rider._take_off(rider.velocity) # i luften
+		var y0 := maxf(rider.global_position.y, r.global_position.y); var a := false; var b := false; var a2 := false; var b2 := false; var ms := 0.0
+		for k in 120 * 4:
+			await get_tree().physics_frame
+			a = a or rider.state == RiderBody.State.BAIL; b = b or r.state == RiderBody.State.BAIL
+			a2 = a2 or a and rider.state == RiderBody.State.GROUND; b2 = b2 or b and r.state == RiderBody.State.GROUND
+			for q: RiderBody in [rider, r]:
+				if q.state != RiderBody.State.BAIL: continue
+				var p := q.global_position
+				top = maxf(top, p.y - f.height(p.x, p.z)); ms = maxf(ms, q.velocity.length()); deep = maxf(deep, f.height(p.x, p.z) - p.y)
+				out = maxf(out, absf(p.x - f.center(-p.z)) - f.half(-p.z))
+		n += 1; both += int(a and b); up += int(a2 and b2); fast = maxf(fast, ms - maxf(v, other.length()))
+		print("  krock %d s%.0f: spelaren %s, den andra %s, högsta fart %.1f (in %.0f och %.0f)" % [i, s, a, b, ms, v, other.length()])
+	print("  högst över snön %.2f m, ut %.2f m, fart utöver ingången %.1f" % [top, out, fast])
+	check(both == n, "krock i fart fäller båda (%d av %d)" % [both, n])
+	check(up == n, "båda reser sig igen (%d)" % up)
+	check(top < 2.6 and fast < 5.0, "ingen skjuts iväg (%.1f m, %.1f m/s)" % [top, fast])
+	check(deep < 0.3 and (not street or out < 2.4), "ingen trycks genom snö eller vägg (%.2f, %.2f)" % [deep, out])
+
+
+func _bump() -> void:
+	var f: SnowField = main.field; var fell := 0; var apart := 0; var lost := 0.0; var jump := 0.0; var touched := [0]
+	rider.bumped.connect(func(_x: float) -> void: touched[0] += 1)
+	for i in 8:
+		var s: float = [60.0, 70.0, 80.0, 90.0][i % 4]
+		var c := f.center(s); var side := 1.0 if i % 2 else -1.0
+		var r: Rival = await _pair(s, Vector2.ZERO, 0.0, Vector2(0, 9))
+		rider.place(Vector3(c, 0, -s), 0.0); rider.waiting = false; rider.velocity = Vector3(0, 0, -10.0)
+		r.launch(Vector3(c + side * 1.0, 0, -s), 0.0); r.waiting = false; r.calm = 0.0
+		r.velocity = Vector3(-side * [1.5, 2.5, 3.5, 3.0][i % 4], 0, -10.0); r.heading = RiderBody.dir_yaw(r.velocity)
+		r.brain.hold = true
+		var v0 := rider.speed(); var last := rider.global_position; var min_d := 9.0
+		for k in 100:
+			await get_tree().physics_frame
+			fell += int(rider.state == RiderBody.State.BAIL or r.state == RiderBody.State.BAIL)
+			min_d = minf(min_d, Vector2(rider.global_position.x - r.global_position.x, rider.global_position.z - r.global_position.z).length())
+			jump = maxf(jump, rider.global_position.distance_to(last) - 0.12); last = rider.global_position
+		apart += int(min_d > 0.35); lost = maxf(lost, absf(rider.speed() - v0))
+	check(touched[0] >= 7, "de tar i varandra (%d)" % touched[0])
+	check(fell == 0, "en lätt knuff fäller ingen")
+	check(apart == 8 and lost < 4.0 and jump < 0.12, "man glider isär utan ryck (%d, fart %.1f, hopp %.2f)" % [apart, lost, jump])
+	# ensam: spelarens åkning är exakt densamma med och utan de andra ute
+	var ends: Array[Vector3] = []
+	for k in 2:
+		if k == 0: main.rivals.stop()
+		else: main.rivals.start(5)
+		await at(60, f.center(60), 10.0)
+		if k: 
+			for r: Rival in main.rivals.list: r.launch(Vector3(f.center(400), 0, -400.0 - 12.0 * main.rivals.list.find(r)), 0.0); r.brain.hold = true
+		for q in 240:
+			left(sin(q * 0.05) * 0.6)
+			await ticks(1)
+		ends.append(rider.global_position)
+	check(ends[0].distance_to(ends[1]) < 0.02, "spelaren åker likadant med andra ute (%.4f m)" % ends[0].distance_to(ends[1]))
+
+
+## Fri åkning medan spelaren åker, stannar och börjar om: gänget finns i närheten och ingen fastnar
+func _free() -> void:
+	var rv: Rivals = main.rivals
+	rv.enable(true)
+	check(rv.list.size() == Rivals.FREE, "en handfull ute")
+	main.session.restart_top()
+	var bot := RideBot.new(self)
+	var street: bool = main.course.id == "street"
+	for p: Array in ([[0, 0], [20, 8], [52, 7], [98, 12.5], [120, 12.5], [165, 1], [228, 1], [262, -2], [298, 11], [330, 11], [380, 2], [408, 0], [600, 3]] if street
+		else [[0, 0], [42, 0], [88, 13], [142, -10], [186, 0], [360, 0], [800, 0]]): bot.way.append(Vector2(p[0], p[1]))
+	var near := 0; var all := 0; var stuck := 0.0; var pops := 0; var was := {}; var hits := [0]; var tops := 0
+	rv.crashed.connect(func(a: RiderBody, _b: RiderBody) -> void: hits[0] += int(a == rider))
+	for n in 120 * 85:
+		if n > 120 * 60: neutral(); await ticks(1) # spelaren står still på slutet
+		else: await bot.drive()
+		if main.session.done or n == 120 * 60: main.session.restart_top(); was.clear()
+		if n % 12: continue
+		all += 1
+		near += int(rv.list.any(func(r: Rival) -> bool: return r.global_position.distance_to(rider.global_position) < 60.0))
+		for r in rv.list:
+			stuck = maxf(stuck, r.stuck)
+			if was.has(r) and (was[r] as Vector3).distance_to(r.global_position) > 8.0: # flyttad: får inte synas
+				pops += int(rv.seen(r.global_position) or rv.seen(was[r])); tops += 1
+			was[r] = r.global_position
+	print("  någon inom 60 m %d %% av tiden, %d nya åk, %d syntes, som mest stilla %.1f s, krockar med spelaren %d" % [near * 100 / all, tops, pops, stuck, hits[0]])
+	check(near > all * 0.8, "det finns alltid någon i närheten")
+	check(tops > 3 and pops <= 1, "nya åk börjar utom synhåll")
+	check(stuck < 9.5, "ingen blir stående")
+	check(hits[0] <= 4, "de håller undan för spelaren (%d krockar)" % hits[0])
+	rv.enable(false); await secs(0.1)
+	check(rv.list.is_empty(), "av i inställningarna: alla borta")

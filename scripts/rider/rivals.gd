@@ -1,0 +1,289 @@
+class_name Rivals
+extends Node3D
+## De andra åkarna: vilka som är ute, krockar mellan alla på banan, och tider och poäng per åkare.
+## Fri åkning: start(5). De håller sig i närheten av spelaren och börjar om från toppen när de är framme.
+## Tävling: start(8, true) ställer upp dem vid start, go() släpper iväg dem, standings() ger ställningen,
+## finished kommer när en åkare är i mål, stop() plockar bort alla. reset() börjar om i båda lägena.
+
+signal finished(r: Rival)
+signal crashed(a: RiderBody, b: RiderBody)
+
+const FREE := 5 ## Så många är ute i fri åkning
+const REACH := 0.78 ## Så nära mitt mot mitt tar man i varandra
+const CRASH := 5.0 ## m/s rakt mot varandra som fäller båda
+const INK := 8 ## Så många får tusch, samma tal som i comic.gdshader
+
+var list: Array[Rival] = []
+var race := false
+var player: RiderBody
+var course: Course
+var terrain: Terrain
+var comic: Comic
+var tracker: TrickTracker
+var map: RivalMap
+var tags := true ## Namn ovanför dem som är nära
+var _all: Array[RiderBody] = []
+var _tick := 0
+var _touch := {} ## Par som redan tar i varandra
+var _rng := RandomNumberGenerator.new()
+
+
+func setup(p: RiderBody, session: Session, t: Terrain, c: Comic) -> void:
+	player = p; course = session.course; terrain = t; comic = c; tracker = session.tracker
+	map = RivalMap.new(course)
+	_rng.seed = 41
+	session.respawned.connect(func() -> void:
+		if not race: spread())
+
+
+## Inställningen "riders": av och på mitt under åkningen
+func enable(on: bool) -> void:
+	if race: return
+	if on and list.is_empty(): start(FREE)
+	elif not on: stop()
+
+
+func start(n: int, as_race := false) -> void:
+	race = as_race
+	n = clampi(n, 0, RivalCrew.LIST.size())
+	while list.size() > n: _drop(list.pop_back())
+	while list.size() < n: _add(list.size())
+	_all.assign([player]); _all.append_array(list)
+	for r in list:
+		r.brain.peers.assign(_all.filter(func(q: RiderBody) -> bool: return q != r))
+	reset()
+
+
+func _add(i: int) -> void:
+	var r := Rival.new()
+	add_child(r)
+	r.setup_rival(RivalCrew.LIST[i], i, course, map, player.t)
+	r.place(course.start_pos(), 0.0)
+	r.vis = RivalVisual.new()
+	r.vis.rider = r; r.vis.look = r.info.look; r.vis.goofy = r.info.goofy; r.vis.turn = i
+	add_child(r.vis)
+	r.fx = RivalFx.new()
+	add_child(r.fx)
+	r.fx.setup(r, terrain)
+	var l := Label3D.new()
+	l.name = "Tag"; l.text = r.info.name; l.font = Style.fat(); l.font_size = 64; l.outline_size = 22; l.pixel_size = 0.0034
+	l.modulate = Color(r.info.color); l.outline_modulate = Color("14100f"); l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	l.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; l.top_level = true
+	r.vis.add_child(l)
+	list.append(r)
+
+
+func _drop(r: Rival) -> void:
+	r.vis.queue_free(); r.fx.queue_free(); r.queue_free()
+
+
+func stop() -> void:
+	for r in list: _drop(r)
+	list.clear(); _all.clear(); _touch.clear(); race = false
+	if comic: comic.crew([])
+
+
+## Börja om: på startlinjen i en tävling, annars utspridda kring spelaren
+func reset() -> void:
+	_touch.clear()
+	if not race:
+		spread()
+		return
+	for i in list.size():
+		var r := list[i]
+		r.fresh_run(); r.brain.hold = true; r.brain.cap = INF
+		var side := (1.0 if i % 2 else -1.0) * (1.9 + 1.9 * (i / 2)) # spelaren står i mitten
+		r.launch(Vector3(map.field.center(map.start_s) + side, 0, -map.start_s), 0.0)
+	_draw_near()
+
+
+func go() -> void:
+	for r in list: r.brain.hold = false
+
+
+## Ställningen, bäst först. Spelaren är med som "You".
+func standings() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for r in list:
+		out.append({"name": r.info.name, "score": r.score(), "time": r.time, "bails": r.bails, "done": r.done, "rider": r})
+	out.append({"name": "You", "score": tracker.total + tracker.combo_points * tracker.multiplier(), "rider": player})
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.score > b.score)
+	return out
+
+
+# ---------------------------------------------------------------- fri åkning
+
+## Bilden klipper ändå när spelaren flyttas, så då får alla nya platser
+func spread() -> void:
+	var s := -player.global_position.z
+	var at := 14.0
+	for r in list:
+		at += _rng.randf_range(12.0, 30.0)
+		r.fresh_run(); r.brain.hold = false
+		if s + at < map.finish_s - 30.0: _put(r, s + at, _rng.randf_range(7.0, 11.0))
+		else: _put(r, _behind(s), player.speed() + 2.0)
+	_draw_near()
+
+
+func _behind(s: float) -> float:
+	return maxf(map.top_s, s - _rng.randf_range(24.0, 34.0))
+
+
+## Ett ledigt ställe i sidled på s
+func _put(r: Rival, s: float, speed: float) -> void:
+	var x := map.field.center(s)
+	for i in 24:
+		var q := map.field.center(s) + _rng.randf_range(-1.0, 1.0) * map.lane(s)
+		var ok := map.clear(s, q, null, 0.8) and map.clear(s + 5.0, q, null, 0.8) and map.next_lip(s, q) > s + 6.0
+		for o in _all:
+			if o != r and absf(-o.global_position.z - s) < 7.0 and absf(o.global_position.x - q) < 3.0: ok = false
+		if ok:
+			x = q
+			break
+	r.launch(Vector3(x, 0, -s), speed)
+
+
+## Syns platsen i bild?
+func seen(p: Vector3) -> bool:
+	if p.distance_to(player.global_position) < 9.0: return true
+	var c := get_viewport().get_camera_3d()
+	return c != null and p.distance_to(c.global_position) < 190.0 and (c.is_position_in_frustum(p) or c.is_position_in_frustum(p + Vector3.UP * 1.8))
+
+
+## Nytt åk utom synhåll: från toppen om spelaren är där uppe, annars bakom hens rygg eller långt fram
+func _again(r: Rival) -> bool:
+	var s := -player.global_position.z
+	var spots: Array[float] = [map.top_s] if s < 130.0 else [_behind(s), s + _rng.randf_range(200.0, 240.0)]
+	if player.speed() < 4.0 and s >= 130.0: spots.reverse()
+	for q in spots:
+		if q > map.finish_s - 60.0: continue
+		var x := map.field.center(q)
+		if seen(Vector3(x, map.field.height(x, -q), -q)): continue
+		var room := true
+		for o in _all:
+			if o != r and absf(-o.global_position.z - q) < 8.0: room = false
+		if not room: continue
+		r.fresh_run(); r.brain.hold = false
+		_put(r, q, 5.0 if q == map.top_s else (player.speed() + 2.5 if q < s else 9.0))
+		return true
+	return false
+
+
+func _tend(r: Rival, dt: float) -> void:
+	var s := r.s(); var me := -player.global_position.z
+	r.stuck = r.stuck + dt if r.speed() < 1.0 and not r.waiting and not r.done and r.state != RiderBody.State.BAIL else 0.0
+	if not r.done and s >= map.finish_s and r.state == RiderBody.State.GROUND:
+		r.done = true; r.tracker.bank()
+		finished.emit(r)
+	if r.done:
+		r.since_done += dt
+		if s > map.finish_s + 6.0 + 3.0 * (list.find(r) % 4): r.brain.finishing = true # glid ut och ställ dig
+	var off := map.field.off_piste(r.global_position.x, r.global_position.z)
+	var lost := off > (3.0 if map.field.sink > 0.0 else 10.0) or s < map.top_s - 12.0 or s > map.end_s
+	if race:
+		if (lost or r.stuck > 3.5) and not r.done:
+			r.tracker.lose()
+			_put(r, clampf(s, map.start_s, map.finish_s - 10.0), 4.0)
+		return
+	var gap := s - me
+	r.brain.cap = maxf(player.speed() * 0.85, 7.0) if gap > 55.0 and not player.waiting else INF
+	var gone := lost or r.stuck > 3.5 or gap < -42.0 or gap > 260.0 or (r.done and r.since_done > 3.0)
+	if gone and (not seen(r.global_position) or r.since_done > 12.0 or r.stuck > 9.0 or (lost and off > 3.0)): _again(r)
+
+
+# ---------------------------------------------------------------- krockar
+
+func _physics_process(dt: float) -> void:
+	if list.is_empty(): return
+	_tick += 1
+	var n := list.size()
+	if _tick % 4 == 0: _tend(list[(_tick / 4) % n], dt * 4.0 * n)
+	for i in _all.size():
+		var a := _all[i]; var p := a.global_position
+		for j in range(i + 1, _all.size()):
+			var d := _all[j].global_position - p
+			if absf(d.z) < REACH and absf(d.x) < REACH and absf(d.y) < 1.5: _meet(a, _all[j], d)
+			elif not _touch.is_empty(): _touch.erase(i * 16 + j)
+
+
+func _off_limits(r: RiderBody) -> bool:
+	return r.state == RiderBody.State.BAIL or r.recover > 0.0 or (r is Rival and ((r as Rival).calm > 0.0 or (r as Rival).brain.hold))
+
+
+func _meet(a: RiderBody, b: RiderBody, d: Vector3) -> void:
+	d.y = 0.0
+	var l := d.length()
+	if l > REACH or a.state == RiderBody.State.BAIL or b.state == RiderBody.State.BAIL: return
+	var n := d / l if l > 0.02 else Vector3.RIGHT
+	var rel := a.velocity - b.velocity; rel.y = 0.0
+	var hit := rel.dot(n)
+	if hit > CRASH and not _off_limits(a) and not _off_limits(b):
+		_crash(a, b, n, hit)
+		return
+	var key := _all.find(a) * 16 + _all.find(b)
+	for q: Array in [[a, -n], [b, n]]: # knuff: isär, och den fart som är riktad mot den andra delas
+		var r: RiderBody = q[0]; var way: Vector3 = q[1]
+		if r.state == RiderBody.State.GRIND:
+			if not _touch.has(key): r.grind.balance_v += 0.5 * signf(way.dot(RiderBody.yaw_dir(r.heading).cross(Vector3.UP)))
+			continue
+		if r.waiting: continue
+		var step_ := way * minf((REACH - l) * 0.5, 0.05)
+		if r.move_and_collide(step_, true) == null:
+			r.global_position += step_
+			if r.state == RiderBody.State.GROUND: r.global_position.y = r.field.height(r.global_position.x, r.global_position.z)
+		if hit > 0.0: r.velocity += way * hit * 0.55
+	if not _touch.has(key):
+		_touch[key] = true
+		for r: RiderBody in [a, b]: r.bumped.emit(clampf(hit / CRASH, 0.1, 1.0) * 0.5)
+
+
+## Båda ramlar genom den vanliga bailen. Farten mot varandra delas och kropparna börjar på var sin sida om
+## smällen, så att inget trycks isär med våld.
+func _crash(a: RiderBody, b: RiderBody, n: Vector3, hit: float) -> void:
+	var mid := (a.global_position + b.global_position) * 0.5
+	for q: Array in [[a, -n, b], [b, n, a]]:
+		var r: RiderBody = q[0]; var way: Vector3 = q[1]
+		if r == player and r.waiting: continue # den som står och väntar får stå kvar
+		r.velocity = (r.velocity + way * hit * 0.6) * 0.85
+		r.velocity.y = minf(r.velocity.y, 3.0)
+		if _room(r, way): r.hit_wall = Plane(way, mid + way * 0.05)
+		r.do_bail("Crashed into %s" % ((q[2] as Rival).info.name if q[2] is Rival else "you"))
+	crashed.emit(a, b)
+
+
+## Plats för kroppen att börja en bit åt det hållet, utan vägg i vägen?
+func _room(r: RiderBody, way: Vector3) -> bool:
+	var p := r.global_position + Vector3.UP * 0.8
+	return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(p, p + way * 1.9, 2)).is_empty()
+
+
+# ---------------------------------------------------------------- bild
+
+func _process(_dt: float) -> void:
+	if list.size(): _draw_near()
+
+
+## Ju längre bort, desto glesare räknas posen. Ur bild räknas inget alls.
+func _draw_near() -> void:
+	var c := get_viewport().get_camera_3d()
+	if c == null: return
+	var eye := c.global_position; var ahead := -c.global_basis.z
+	var ink: Array[Rival] = []
+	for r in list:
+		var d := r.global_position - eye
+		var l := d.length()
+		var v := r.vis
+		v.show_me = l < 4.0 or (l < 240.0 and d.dot(ahead) > -2.0 and (c.is_position_in_frustum(r.global_position) or c.is_position_in_frustum(r.global_position + Vector3.UP * 1.7) or (l < 14.0 and d.normalized().dot(ahead) > 0.3)))
+		var busy := r.state == RiderBody.State.AIR or r.recover > 0.0
+		v.stride = 1 if l < 9.0 or (busy and l < 22.0) else (2 if l < 26.0 or (busy and l < 45.0) else (4 if l < 60.0 else 8))
+		v.set_far(l > 70.0 or not v.show_me and l > 25.0)
+		r.fx.near = v.show_me and l < 45.0
+		r.coarse = l > 55.0 or (not v.show_me and l > 12.0)
+		if v.show_me and l < 60.0: ink.append(r)
+		var tag := v.get_node("Tag") as Label3D
+		var a := smoothstep(34.0, 24.0, l) * smoothstep(2.5, 5.0, l) if tags else 0.0
+		tag.visible = a > 0.02 and v.show_me
+		if tag.visible:
+			tag.global_position = v.global_position + Vector3.UP * 2.25
+			tag.modulate.a = a; tag.outline_modulate.a = a
+	if comic: comic.crew(ink)
