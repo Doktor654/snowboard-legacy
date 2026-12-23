@@ -18,6 +18,15 @@ func run() -> void:
 
 
 ## Åtta i taget, hela vägen ner, två åk
+## Hur länge åkaren varit kvar inom en meter, mätt på platsen och inte på åkarens egen räknare
+## (den nollas när hen skjuts ifrån). Fall, väntan och målgång räknas inte.
+func _stood(r: Rival, here: Dictionary, dt: float) -> float:
+	var p := r.global_position
+	if not here.has(r) or r.state == RiderBody.State.BAIL or r.waiting or r.done or (here[r][0] as Vector3).distance_to(p) > 1.0: here[r] = [p, 0.0]
+	else: here[r][1] += dt
+	return here[r][1]
+
+
 func _run(seed_: int) -> void:
 	var rv: Rivals = main.rivals
 	await at(-10.0, 0.0) # bakom start, ur vägen
@@ -36,14 +45,14 @@ func _run(seed_: int) -> void:
 		r.grind_started.connect(func(g: GrindRail) -> void: grinds[g.id] = grinds.get(g.id, 0) + 1)
 		r.bailed.connect(func(c: String) -> void: causes.append("%s %s s%.0f x%.1f" % [r.info.name, c, r.s(), r.global_position.x]))
 		r.recovered.connect(func() -> void: stood[r.info.name] += 1)
-	var still := 0.0
+	var still := 0.0; var here := {}
 	var n := 0; var t0 := Time.get_ticks_usec()
 	while n < 120 * 110 and not rv.list.all(func(r: Rival) -> bool: return r.done):
 		n += 1
 		await get_tree().physics_frame
 		if n % 6: continue
 		for r in rv.list:
-			still = maxf(still, r.stuck)
+			still = maxf(still, _stood(r, here, 0.05))
 			var p := r.global_position; var h := f.height(p.x, p.z)
 			deep = maxf(deep, h - p.y); out = maxf(out, absf(p.x - f.center(-p.z)) - f.half(-p.z))
 			if r.state == RiderBody.State.BAIL: high = maxf(high, p.y - h)
@@ -188,7 +197,7 @@ func _free() -> void:
 	var street: bool = main.course.id == "street"
 	for p: Array in ([[0, 0], [20, 8], [52, 7], [98, 12.5], [120, 12.5], [165, 1], [228, 1], [262, -2], [298, 11], [330, 11], [380, 2], [408, 0], [600, 3]] if street
 		else [[0, 0], [42, 0], [88, 13], [142, -10], [186, 0], [360, 0], [800, 0]]): bot.way.append(Vector2(p[0], p[1]))
-	var near := 0; var all := 0; var stuck := 0.0; var pops := 0; var was := {}; var hits := [0]; var tops := 0
+	var near := 0; var all := 0; var stuck := 0.0; var pops := 0; var was := {}; var hits := [0]; var tops := 0; var here := {}
 	rv.crashed.connect(func(a: RiderBody, _b: RiderBody) -> void: hits[0] += int(a == rider))
 	for n in 120 * 100:
 		if n > 120 * 60: neutral(); await ticks(1) # spelaren står still på slutet
@@ -198,8 +207,8 @@ func _free() -> void:
 		all += 1
 		near += int(rv.list.any(func(r: Rival) -> bool: return r.global_position.distance_to(rider.global_position) < 60.0))
 		for r in rv.list:
-			stuck = maxf(stuck, r.stuck)
-			if r.stuck > 1.2: print("  stilla: %s s%.1f x%.1f läge %s fart %.2f, mål %s, linje %.1f, bromsar %s, riktning %.2f" % [r.info.name, r.s(), r.global_position.x, r.state, r.speed(), r.brain.spot.id if r.brain.spot else "-", r.brain.line(r.s() + 5.0), r.brain._brake_go, r.heading])
+			var st := _stood(r, here, 0.1); stuck = maxf(stuck, st)
+			if st > 1.2: print("  stilla: %s s%.1f x%.1f läge %s fart %.2f, mål %s, linje %.1f, bromsar %s, riktning %.2f" % [r.info.name, r.s(), r.global_position.x, r.state, r.speed(), r.brain.spot.id if r.brain.spot else "-", r.brain.line(r.s() + 5.0), r.brain._brake_go, r.heading])
 			if was.has(r) and (was[r] as Vector3).distance_to(r.global_position) > 8.0: # flyttad: får inte synas
 				var shown := rv.seen(r.global_position) or (rv.seen(was[r]) and (was[r] as Vector3).distance_to(rider.global_position) < 175.0); pops += int(shown); tops += 1
 				if shown: print("  syntes: %s %.0f -> %.0f, spelaren %.0f" % [r.info.name, -was[r].z, r.s(), -rider.global_position.z])

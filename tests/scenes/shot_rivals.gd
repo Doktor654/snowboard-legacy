@@ -35,6 +35,7 @@ func run() -> void:
 				await secs(0.5); main.comic.crew(rv.list); await secs(0.05); await shot("rivals_%s%d" % [part, k + 1]); c.queue_free()
 		"trick", "rail": await _hunt(rv, part == "rail")
 		"krock": await _krock(rv)
+		"gatan": await _gatan(rv)
 		"gata", "backe":
 			rv.start(8)
 			var i := 0
@@ -69,6 +70,23 @@ func _hunt(rv: Rivals, rail: bool) -> void:
 			await shot("rivals_%s%d" % [part, n])
 			c.position = Vector3(0, 60, 0)
 		if n >= 8: return
+
+
+## Flera åkare tätt på Gågatan, sedda framifrån med gatan bakom
+func _gatan(rv: Rivals) -> void:
+	await at(-10.0, 0.0); main.vis.visible = false
+	rv.start(8, true); rv.go()
+	for i in rv.list.size():
+		var s := 178.0 + i * 3.4; var r := rv.list[i]
+		r.launch(Vector3(main.field.center(s) + [-3.5, 2.5, -0.5, 4.5, -5.0, 1.0, -2.5, 3.5][i], 0, -s), 9.0 - i * 0.15)
+	var c := cam(Vector3.ZERO, Vector3.FORWARD, 48.0)
+	for k in 4:
+		for q in 45:
+			var m := Vector3.ZERO
+			for r in rv.list: m += r.global_position / rv.list.size()
+			var z := m.z - 16.0; var x: float = main.field.center(-z)
+			c.look_at_from_position(Vector3(x + 1.5, main.field.height(x + 1.5, z) + 1.5, z), m + Vector3(0, 1.0, 0)); await get_tree().process_frame
+		await shot("rivals_gatan%d" % (k + 1))
 
 
 ## Spelaren kör in i någon bakifrån på Gågatan, sedd ur spelets egen kamera och från sidan
