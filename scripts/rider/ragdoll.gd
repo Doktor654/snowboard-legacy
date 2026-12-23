@@ -29,6 +29,7 @@ var cur := {} ## benens läge i världen, senaste steget
 var prev := {}
 var field: SnowField
 var _anchor := {} ## led -> [punkt i föräldern, punkt i barnet], i benens rum
+var _lift := 0.0
 var _tumble := Vector3.ZERO
 var _seed := 0.0
 
@@ -143,8 +144,17 @@ func _joint(j: String, d: Array) -> void:
 
 
 ## pose: benens läge i världen. vel: åkarens fart, spin: rotation,
-func start(pose: Dictionary, vel: Vector3, spin: Vector3, tumble: Vector3) -> void:
+func start(pose: Dictionary, vel: Vector3, spin: Vector3, tumble: Vector3, wall := Plane()) -> void:
 	cur = _legal(pose)
+	if wall.normal != Vector3.ZERO: # armar och bräda kan sticka in i väggen: börja precis utanför, annars skjuts kroppen iväg
+		var into := 0.0
+		for n: String in body:
+			var x: Transform3D = (cur[n] as Transform3D) * _off(n)
+			for end: Vector3 in [Vector3(0, 0, 0.8), Vector3(0, 0, -0.8)] if n == "board" else [Vector3(0, PARTS[n][3] * 0.5, 0), Vector3(0, PARTS[n][3] * -0.5, 0)]:
+				into = maxf(into, 0.06 - wall.distance_to(x * end))
+		for n: String in cur:
+			cur[n] = Transform3D((cur[n] as Transform3D).basis, (cur[n] as Transform3D).origin + wall.normal * minf(into, 1.0))
+	_lift = maxf(vel.y, 0.0) + 1.5 + 0.25 * vel.length()
 	prev = cur.duplicate()
 	time = 0.0
 	_tumble = tumble
@@ -219,6 +229,7 @@ func _physics_process(dt: float) -> void:
 		return
 	time += dt
 	prev = cur.duplicate()
+	var rise := lerpf(_lift, 2.0, clampf(time / 1.2, 0.0, 1.0)) # ingen krasch kastar upp kroppen högre än farten räcker till
 	var deep := 0.0
 	for n: String in body:
 		var b: RigidBody3D = body[n]
@@ -228,6 +239,8 @@ func _physics_process(dt: float) -> void:
 		var top := MAX_CORE if n == "hips" or n == "chest" else MAX_SPIN
 		if b.angular_velocity.length() > top: # ingen kroppsdel piskar runt fortare än i verkligheten
 			b.angular_velocity = b.angular_velocity.limit_length(top)
+		if h > 0.3 and b.linear_velocity.y > rise:
+			b.linear_velocity.y = rise
 		deep = minf(deep, h)
 		if h < 0.0: # skyddsnät: tryck upp ur snön med fart, utan att slita i lederna
 			var up := field.normal(p.x, p.z) # räknat mot backen, inte mot lodlinjen

@@ -16,6 +16,7 @@ func _ready() -> void:
 	add_child(h)
 	h.main = load("res://scenes/main.tscn").instantiate()
 	h.main.set("test_slope", suite in ["ride", "air", "grab", "rail"])
+	if suite == "street": h.main.course_id = "street"
 	if h.has_method("before"):
 		h.call("before")
 	add_child(h.main)

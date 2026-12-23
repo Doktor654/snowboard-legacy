@@ -112,6 +112,7 @@ var bail_spin := Vector2.ZERO ## spin och flip i rad/s
 var bail_ground := true
 var _bail_off := Vector3.ZERO
 var _hit_v := Vector3.INF
+var hit_wall := Plane() ## Ytan man slog i, tom när kraschen inte var mot ett hinder
 var recover := 0.0 ## 1 -> 0 medan man reser sig
 
 # interpolation
@@ -398,6 +399,7 @@ func _move(dt: float) -> void:
 	if state != State.BAIL and hit > t.hard_hit:
 		_hit_v = velocity
 		velocity = velocity.bounce(n) * 0.35
+		hit_wall = Plane(n, col.get_position())
 		do_bail("Hit something solid")
 		return
 	global_position += col.get_travel() + n * 0.03

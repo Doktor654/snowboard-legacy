@@ -26,16 +26,25 @@ func setup(r: RiderBody, c: Course) -> void:
 	tracker = TrickTracker.new(); add_child(tracker)
 	tracker.setup(r, c)
 	challenges = Challenges.new(); add_child(challenges)
-	challenges.setup(tracker)
+	challenges.setup(tracker, course.id)
 	r.bailed.connect(func(_x: String) -> void: bails += 1)
 	tracker.trick_landed.connect(func(t: Dictionary) -> void:
 		if t.points > best_trick.get("points", 0):
 			best_trick = t)
 	tracker.combo_banked.connect(func(sum: int, _l: Array) -> void:
 		best_combo = maxi(best_combo, sum)
-		if sum > int(Game.data.best_combo):
-			Game.data.best_combo = sum
+		if sum > best("best_combo"):
+			Game.data[_key("best_combo")] = sum
 			Game.save())
+
+
+## Varje bana har egna rekord. Backens ligger kvar under sina gamla namn.
+func _key(k: String) -> String:
+	return k if course.id == "hill" else k + "_" + course.id
+
+
+func best(k: String) -> int:
+	return int(Game.data.get(_key(k), 0))
 
 
 func restart_top() -> void:
@@ -93,7 +102,8 @@ func _physics_process(dt: float) -> void:
 		_off += dt
 	else: # studsar man mellan träd ska tiden inte börja om
 		_off = 0.0 if off < 5.0 else maxf(0.0, _off - dt * 0.5)
-	if off > 40.0 or _off > 2.5 or -p.z < -25.0:
+	var lost := course.field.sink > 0.0 and off > 3.0 # bakom husen finns ingen gata
+	if lost or off > 40.0 or _off > 2.5 or -p.z < -25.0:
 		_back_on_piste()
 
 
@@ -102,7 +112,7 @@ func _back_on_piste() -> void:
 	tracker.lose()
 	_off = 0.0
 	rider.place(Vector3(course.field.center(s), 0, -s), 0.0)
-	message.emit("Back on the hill")
+	message.emit(Course.LIST[course.id].back)
 	respawned.emit()
 
 
@@ -110,9 +120,9 @@ func _finish() -> void:
 	done = true
 	tracker.bank()
 	challenges.finished()
-	var record := from_top and tracker.total > int(Game.data.best_score)
+	var record := from_top and tracker.total > best("best_score")
 	if record:
-		Game.data.best_score = tracker.total
+		Game.data[_key("best_score")] = tracker.total
 		Game.save()
 	rider.inp.enabled = false
 	finished.emit({"score": tracker.total, "time": time, "bails": bails, "best_trick": best_trick,

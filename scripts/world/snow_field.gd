@@ -10,7 +10,23 @@ class Kicker:
 	var lip: float; var end: float; var reach: float
 	var ride_on := false ## Planar ut före läppen: man glider upp på railet
 
+## Ett språng neråt tvärs över banan: takkant, kaj eller trappa. Med `ease` finns en snöramp på höger sida.
+class Drop:
+	var id := ""
+	var s: float; var fall: float; var run: float ## run = trappans längd, 0 = tvärt stup
+	var steps := 0
+	var u0 := INF; var u1 := INF; var ease_run := 0.0
+
+	func run_at(u: float) -> float:
+		return maxf(run if u0 == INF else lerpf(run, ease_run, smoothstep(u0, u1, u)), 0.004)
+
+	func at(s_: float, u: float) -> float:
+		return -fall * clampf((s_ - s) / run_at(u), 0.0, 1.0)
+
 var length := 800.0
+var drops: Array[Drop] = []
+var widths := PackedVector2Array() ## Vector2(s, halv bredd). Tom = half_width överallt
+var sink := 0.0 ## Stadens bana: marken utanför gatan ligger så här långt ner
 var half_width := 22.0
 var kickers: Array[Kicker] = []
 var path := PackedVector2Array() ## Vector2(s, x): banans mittlinje
@@ -54,6 +70,23 @@ func add_kicker(s0: float, x: float, ramp: float, height: float, deck: float, la
 	return k
 
 
+## Halva banans bredd
+func half(s: float) -> float:
+	for i in range(1, widths.size()):
+		if s < widths[i].x:
+			return lerpf(widths[i - 1].y, widths[i].y, smoothstep(widths[i - 1].x, widths[i].x, s))
+	return widths[-1].y if widths.size() else half_width
+
+
+## Marken med kanter och trappor men utan hopp och gupp
+func ground(x: float, s: float) -> float:
+	var y := base(s)
+	for d in drops:
+		if s > d.s:
+			y += d.at(s, x - center(s))
+	return y
+
+
 func center(s: float) -> float:
 	for i in range(1, path.size()):
 		if s < path[i].x:
@@ -72,14 +105,17 @@ func base(s: float) -> float:
 
 func height(x: float, z: float) -> float:
 	var s := -z
-	var y := base(s)
+	var y := ground(x, s) if drops.size() else base(s)
 	var u := x - center(s)
 	var au := absf(u)
+	var half_ := half(s)
 	# mjuka vågor, svaga i pisten och större i skogen
-	var wild := smoothstep(half_width - 2.0, half_width + 22.0, au)
+	var wild := smoothstep(half_ - 2.0, half_ + 22.0, au) if sink == 0.0 else 0.0
 	y += bumps * (0.07 + 1.1 * wild) * (sin(x * 0.21 + s * 0.09) * sin(s * 0.13 - 0.7) + 0.5 * sin(x * 0.11 - s * 0.17))
-	if au > half_width: # vallar längs kanterna
-		var e := au - half_width
+	if sink > 0.0:
+		y -= sink * smoothstep(half_ + 9.0, half_ + 11.0, au)
+	elif au > half_: # vallar längs kanterna
+		var e := au - half_
 		y += 0.03 * e * e / (1.0 + 0.07 * e)
 	for k in kickers:
 		if s > k.s0 and s < k.end:
@@ -87,6 +123,38 @@ func height(x: float, z: float) -> float:
 			if du < k.reach:
 				y += _kick(k, s, du)
 	return y
+
+
+## Samma som height() för en hel rad punkter på samma s, mycket snabbare. Används när marken byggs.
+func heights(xs: PackedFloat32Array, s: float, dx := 0.0) -> PackedFloat32Array:
+	var out := PackedFloat32Array(); out.resize(xs.size())
+	var b := base(s); var c := center(s); var half_ := half(s)
+	var ks: Array[Kicker] = []; var ds: Array[Drop] = []
+	for k in kickers:
+		if s > k.s0 and s < k.end: ks.append(k)
+	for d in drops:
+		if s > d.s: ds.append(d)
+	var w1 := s * 0.09; var w2 := sin(s * 0.13 - 0.7); var w3 := s * 0.17
+	for i in xs.size():
+		var x := xs[i] + dx
+		var u := x - c
+		var au := absf(u)
+		var y := b
+		for d in ds:
+			y += d.at(s, u)
+		var wild := smoothstep(half_ - 2.0, half_ + 22.0, au) if sink == 0.0 else 0.0
+		y += bumps * (0.07 + 1.1 * wild) * (sin(x * 0.21 + w1) * w2 + 0.5 * sin(x * 0.11 - w3))
+		if sink > 0.0:
+			y -= sink * smoothstep(half_ + 9.0, half_ + 11.0, au)
+		elif au > half_:
+			var e := au - half_
+			y += 0.03 * e * e / (1.0 + 0.07 * e)
+		for k in ks:
+			var du := absf(x - k.x)
+			if du < k.reach:
+				y += _kick(k, s, du)
+		out[i] = y
+	return out
 
 
 func _kick(k: Kicker, s: float, du: float) -> float:
@@ -103,11 +171,15 @@ func _kick(k: Kicker, s: float, du: float) -> float:
 	return k.deck_h * f
 
 
+const E := 0.12
+
 func normal(x: float, z: float) -> Vector3:
-	const E := 0.12
-	var c := height(x, z)
-	var dx := (height(x + E, z) - height(x - E, z)) / (2.0 * E)
-	var down := height(x, z - E); var up := height(x, z + E)
+	return slant(height(x, z), height(x - E, z), height(x + E, z), height(x, z - E), height(x, z + E))
+
+
+## Normalen ur höjden i mitten, vänster, höger, nedför och uppför
+func slant(c: float, left: float, right: float, down: float, up: float) -> Vector3:
+	var dx := (right - left) / (2.0 * E)
 	var dz: float
 	if down < c - 0.3: # precis före en läpp: luta som rampen, inte som stupet
 		dz = (up - c) / E
@@ -120,7 +192,7 @@ func normal(x: float, z: float) -> Vector3:
 
 ## Meter utanför pisten (0 = på pisten)
 func off_piste(x: float, z: float) -> float:
-	return maxf(0.0, absf(x - center(-z)) - half_width)
+	return maxf(0.0, absf(x - center(-z)) - half(-z))
 
 
 ## Är det en läpp inom dist meter längs färdriktningen?
@@ -128,5 +200,9 @@ func lip_ahead(p: Vector3, dir: Vector3, dist: float) -> bool:
 	for k in kickers:
 		var d := k.lip + p.z
 		if d >= 0.0 and -dir.z > 0.1 and d / -dir.z <= dist and absf(p.x - k.x) < k.width + 0.5:
+			return true
+	for e in drops:
+		var d := e.s + p.z
+		if d >= 0.0 and -dir.z > 0.1 and d / -dir.z <= dist and e.run_at(p.x - center(e.s)) < e.fall * 3.0:
 			return true
 	return false

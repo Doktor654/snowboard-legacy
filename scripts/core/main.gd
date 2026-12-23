@@ -9,6 +9,7 @@ var panel: DebugPanel
 var rails: Array[GrindRail] = []
 var course: Course
 var test_slope := false
+var course_id := "" ## Tom = den bana spelaren valt
 var vis: RiderVisual
 var atmo: Atmosphere
 var menu: Menu
@@ -41,6 +42,7 @@ func _ready() -> void:
 	fx.setup(rider, terrain, vis)
 	if session:
 		atmo.rider = rider
+		if scenery is Street: scenery.rider = rider
 		comic = Comic.new()
 		add_child(comic)
 		comic.setup(rider, vis, atmo, terrain, scenery)
@@ -85,14 +87,20 @@ func _exit_tree() -> void:
 
 func _build_course() -> void:
 	course = Course.new()
+	course.id = course_id if course_id else str(Game.data.course)
+	if not Course.LIST.has(course.id): course.id = "hill"
 	add_child(course)
+	Atmosphere.night = course.id == "street"
 	field = course.load_field()
 	course.build_rails()
 	rails = course.rails
 	_ground_and_light()
-	scenery = Scenery.new()
+	scenery = Street.new() if course.id == "street" else Scenery.new()
 	add_child(scenery)
 	scenery.build(course)
+	if Atmosphere.night: # åkarens eget ljus träffar bara lager 1, världen flyttas till lager 2
+		for root: Node in [scenery, terrain, course]:
+			for q: GeometryInstance3D in root.find_children("*", "GeometryInstance3D", true, false): q.layers = 2
 
 
 func _build_test_slope() -> void:

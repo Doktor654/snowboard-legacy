@@ -17,6 +17,9 @@ varying vec3 wp;
 varying float groom;
 varying vec4 facet; // glittrets lutning i vyrymd, styrka i w
 varying float raster; // ljusfläckarna mellan prickarna i skuggan
+varying float dotr; // avstånd till närmaste rasterprick, och hur mjuk kanten ska vara
+varying float dota;
+uniform vec3 raster_color = vec3(0.10, 0.20, 0.42);
 varying float shade; // skugga från spårens egna kanter
 
 float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
@@ -94,10 +97,11 @@ void fragment() {
 	AO = clamp(1.0 - pit * 0.42 - valley * 0.22 + max(h, 0.0) * 2.0, 0.0, 1.0);
 	AO_LIGHT_AFFECT = 0.25;
 
-	raster = 0.0;
+	raster = 0.0; dotr = 0.35; dota = 1.0;
 	if (toon > 0.0 && dist < 50.0) {
 		vec2 rg = mat2(vec2(0.7071, 0.7071), vec2(-0.7071, 0.7071)) * wp.xz / (0.055 * exp2(floor(log2(max(dist, 2.0) / 3.0))));
 		float ra = clamp(dist * 0.022, 0.06, 0.5);
+		dotr = length(fract(rg) - 0.5); dota = mix(ra, 1.0, smoothstep(30.0, 50.0, dist));
 		raster = smoothstep(-ra, ra, length(fract(rg) - 0.5) - 0.40) * (1.0 - smoothstep(18.0, 50.0, dist)) * toon;
 	}
 
@@ -118,14 +122,21 @@ void fragment() {
 void light() {
 	float nl = dot(NORMAL, LIGHT);
 	float w = clamp((nl + 0.16) / 1.16, 0.0, 1.0);
+	if (!LIGHT_IS_DIRECTIONAL) { // gatlyktor och neon: en pöl av färg som löses upp i rasterprickar
+		float a = smoothstep(0.02, 0.62, ATTENUATION * (0.55 + 0.45 * w));
+		if (toon > 0.5) { a = mix(a * 0.45, 1.0, smoothstep(-dota * 0.7, dota * 0.7, a * 1.25 - dotr)) * smoothstep(0.0, 0.06, a) * mix(1.0, a, dota * 0.6); }
+		DIFFUSE_LIGHT += a * LIGHT_COLOR / PI;
+		SPECULAR_LIGHT += smoothstep(0.972, 0.997, dot(facet.xyz, normalize(LIGHT + VIEW))) * facet.w * ATTENUATION * LIGHT_COLOR * 3.0;
+	} else {
 	float lit = ATTENUATION * shade;
 	vec3 scatter = mix(vec3(1.0, 0.74, 0.60), vec3(1.0), smoothstep(0.0, 0.42, w));
 	DIFFUSE_LIGHT += w * scatter * lit * LIGHT_COLOR / PI;
-	DIFFUSE_LIGHT += raster * (1.0 - ATTENUATION) * vec3(0.10, 0.20, 0.42);
+	DIFFUSE_LIGHT += raster * (1.0 - ATTENUATION) * raster_color;
 	vec3 hv = normalize(LIGHT + VIEW);
 	float day = lit * clamp(nl * 4.0, 0.0, 1.0);
 	// blänk i skaren när man tittar mot solen
 	SPECULAR_LIGHT += pow(max(dot(NORMAL, hv), 0.0), 22.0) * 0.11 * day * LIGHT_COLOR;
 	float s = smoothstep(0.978, 0.997, dot(facet.xyz, hv));
 	SPECULAR_LIGHT += s * facet.w * day * LIGHT_COLOR * 4.5;
+	}
 }

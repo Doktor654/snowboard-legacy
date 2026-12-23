@@ -21,6 +21,17 @@ const BASE := {
 	"post_sharpen": 0.8, "post_saturation": 0.90, "post_contrast": 0.35, "post_dark": Vector3(0.10, 0.12, 0.17),
 	"post_light": Vector3(1.0, 0.955, 0.86), "post_tint": 0.27, "post_vignette": 0.42, "post_grain": 0.0425,
 }
+## Natten i Slaskköping läggs ovanpå den valda looken: mörk lila himmel, blått månljus och varmt sken från staden
+const MOON := Vector3(-40, 197, 0)
+const KEY := Vector3(-38, -35, 0) ## På natten: ett eget ljus snett bakifrån som bara åkaren får
+const NIGHT := {
+	"sun": Color("9db4ff"), "sun_energy": 0.40, "env_ambient_light_color": Color("5b52c9"), "env_ambient_light_energy": 0.40,
+	"env_fog_light_color": Color("43288a"), "env_fog_light_energy": 0.85, "env_fog_depth_begin": 70.0, "env_fog_depth_end": 560.0, "env_fog_depth_curve": 1.4, "env_fog_density": 0.80, "env_fog_sun_scatter": 0.0,
+	"env_glow_intensity": 0.75, "env_glow_bloom": 0.02, "env_glow_hdr_threshold": 1.0,
+	"sky_zenith": Color(0.055, 0.050, 0.20), "sky_mid": Color(0.17, 0.11, 0.42), "sky_horizon": Color(0.80, 0.33, 0.50), "sky_haze": Color(0.44, 0.24, 0.56), "sky_haze_amount": 0.6,
+	"sky_cloud": Vector3(0.105, 0.060, 0.24), "sky_clouds": 0.75, "sky_peak_lit": Vector3(0.10, 0.07, 0.25), "sky_peak_shade": Vector3(0.050, 0.026, 0.14), "sky_night": 1.0,
+	"post_dark": Vector3(0.02, 0.0, 0.10), "post_light": Vector3(1.0, 0.98, 0.98), "post_vignette": 0.20,
+}
 const DEFAULT := "punchy"
 const LOOKS := {
 	"punchy": { # spelomslag från tidigt 2000-tal: varm sol, knallblå skuggor
@@ -54,6 +65,7 @@ const LOOKS := {
 	},
 }
 
+static var night := false ## Sätts av banan innan världen byggs
 var sun: DirectionalLight3D
 var env: Environment
 var sky: ShaderMaterial
@@ -64,13 +76,18 @@ var numb := 0.0
 
 
 ## Riktningen mot solen, för snöns egna skuggor
+## Ljuset åkaren formas av
+static func key_dir() -> Vector3:
+	return Basis.from_euler((KEY if night else SUN) * PI / 180.0).z
+
+
 static func sun_dir() -> Vector3:
-	return Basis.from_euler(SUN * PI / 180.0).z
+	return Basis.from_euler((MOON if night else SUN) * PI / 180.0).z
 
 
 func _ready() -> void:
 	sun = DirectionalLight3D.new()
-	sun.rotation_degrees = SUN
+	sun.rotation_degrees = MOON if night else SUN
 	sun.light_angular_distance = 0.0 # halvskuggor blir korniga och hoppar mellan skuggkartorna
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 150.0
@@ -80,6 +97,10 @@ func _ready() -> void:
 	sun.directional_shadow_split_3 = 0.42
 	sun.shadow_blur = 2.2
 	add_child(sun)
+	if night:
+		var k := DirectionalLight3D.new()
+		k.rotation_degrees = KEY; k.light_color = Color("ffe2c4"); k.light_energy = 1.2; k.light_cull_mask = 1; k.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
+		add_child(k)
 	env = Environment.new()
 	var s := Sky.new()
 	sky = ShaderMaterial.new()
@@ -128,7 +149,8 @@ func _process(dt: float) -> void:
 
 ## Byter utseende direkt. Okänt namn (gammal eller ändrad sparfil) ger standardlooken.
 func set_look(id: String) -> void:
-	apply(BASE.merged(LOOKS.get(id, LOOKS[DEFAULT]), true))
+	var l: Dictionary = BASE.merged(LOOKS.get(id, LOOKS[DEFAULT]), true)
+	apply(l.merged(NIGHT, true) if night else l)
 
 
 func apply(l: Dictionary) -> void:

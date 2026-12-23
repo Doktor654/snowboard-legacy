@@ -754,7 +754,8 @@ func _start_ragdoll() -> void:
 	var v := rider.bail_from
 	var flat := Vector3(v.x, 0, v.z)
 	var tumble := Vector3.UP.cross(flat).limit_length(20.0) * 4.0 if rider.bail_ground else Vector3.ZERO
-	_rag.start(pose, v, spin.limit_length(14.0), tumble)
+	_rag.start(pose, v, spin.limit_length(14.0), tumble, rider.hit_wall)
+	rider.hit_wall = Plane()
 	_rot = keep
 	_anim_rot = _rot.duplicate(); _anim_hips = _hips
 

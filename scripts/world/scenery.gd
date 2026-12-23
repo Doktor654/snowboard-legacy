@@ -20,7 +20,8 @@ static func material(n: String) -> Material:
 		"plywood": ["plywood", "e6dccb", 0.95, 0.0, 0.12, 0.0], "hdpe": ["", "d9b23a", 0.35, 0.0, 0.0, 0.0], "rock": ["rock", "ffffff", 1.0, 0.0, 0.8, 0.2],
 		"container": ["paint", "a8442c", 0.7, 0.1, 0.1, 0.0], "container_frame": ["paint", "8a3423", 0.7, 0.1, 0.1, 0.0], "speaker": ["", "1c1b1d", 0.9, 0.0, 0.3, 0.0],
 		"window": ["", "ffb95e", 0.4, 0.0, 0.0, 0.0], "bamboo": ["", "c9a45c", 0.8, 0.0, 0.0, 0.0], "gate": ["", "e2541f", 0.7, 0.0, 0.0, 0.0],
-		"banner": ["banner", "ffffff", 0.9, 0.0, 0.0, 0.0]}
+		"banner": ["banner", "ffffff", 0.9, 0.0, 0.0, 0.0],
+		"grey": ["", "8b8f99", 0.9, 0.0, 0.0, 0.0], "grey_light": ["", "a9adb8", 0.9, 0.0, 0.0, 0.0], "grey_dark": ["", "646873", 0.9, 0.0, 0.0, 0.0], "yellow": ["", "f2b51d", 0.7, 0.0, 0.0, 0.0]}
 	var d: Array = s.get(n, ["", "ff00ff", 1.0, 0.0, 0.0, 0.0])
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/prop.gdshader")
@@ -33,6 +34,8 @@ static func material(n: String) -> Material:
 	m.set_shader_parameter("frost", d[4]); m.set_shader_parameter("variation", d[5])
 	if n == "window":
 		m.set_shader_parameter("glow", 1.6)
+	if n == "yellow": # räcken ska synas även i skugga
+		m.set_shader_parameter("glow", 0.45)
 	if n in ["needle", "snowcap"]:
 		m.set_shader_parameter("strands", 1.0 if n == "needle" else 0.16)
 	if n in ["needle", "snowcap", "bark"]:
@@ -45,6 +48,9 @@ static func material(n: String) -> Material:
 
 static func set_toon(on: bool) -> void:
 	for n: String in _mats:
+		if n.begins_with("town") or n in ["snowfall", "water"]:
+			_mats[n].set_shader_parameter("toon", 1.0 if on else 0.0)
+			continue
 		_mats[n].shader = load("res://shaders/prop_toon.gdshader" if on else "res://shaders/prop.gdshader")
 
 
@@ -152,7 +158,7 @@ func _lips() -> void:
 			continue
 		var kx := k.x
 		_paint(st, kx - k.width, kx + k.width, k.lip - 0.75, k.lip - 0.04)
-		_paint(st, kx - k.land_width + 0.3, kx + k.land_width - 0.3, k.lip + k.deck - 0.4, k.lip + k.deck + 0.1)
+		if k.deck_h > 0.0: _paint(st, kx - k.land_width + 0.3, kx + k.land_width - 0.3, k.lip + k.deck - 0.4, k.lip + k.deck + 0.1)
 		for side: float in [-1.0, 1.0]: # streckade kanter uppför rampen
 			var d := k.ramp * 0.25
 			while d < k.ramp - 1.2:
@@ -166,6 +172,8 @@ func _lips() -> void:
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	m.roughness = 1.0
+	if Atmosphere.night: # blått syns inte mot nattsnö
+		m.albedo_color = Color("ffb21a"); m.emission_enabled = true; m.emission = Color("ff9a10"); m.emission_energy_multiplier = 0.55
 	mi.material_override = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
@@ -191,7 +199,7 @@ func _ink_lines() -> void:
 				var up: Vector3 = lift.call(u, k.lip - 0.01); var down: Vector3 = lift.call(u, k.lip + 0.01)
 				c.append(up if up.y > down.y else down) # vecket där rampens sida möter landningen
 			_curve(st, a, 0.0, 1.0); _curve(st, b, 0.0, 0.7); _curve(st, c, 1.0, 0.7)
-			if k.ride_on:
+			if k.ride_on or k.deck_h == 0.0:
 				continue
 			for i in 37:
 				var s := lerpf(k.lip + 0.05, k.end - k.land * 0.25, i / 36.0)
