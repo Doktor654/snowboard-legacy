@@ -221,7 +221,7 @@ func _overview() -> void:
 	g.add_theme_constant_override("h_separation", 26); g.add_theme_constant_override("v_separation", 6)
 	v.add_child(g)
 	if all.is_empty():
-		v.add_child(Style.label("Grey test build. Shapes and lines first, lights and neon later.", 24, Style.INK, Style.pen()))
+		v.add_child(Style.label("Downtown after dark. Yellow means ride it.", 24, Style.INK, Style.pen()))
 	for c in all:
 		var done := session.challenges.is_done(c.id)
 		var b := VBoxContainer.new()

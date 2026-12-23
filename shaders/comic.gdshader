@@ -19,6 +19,8 @@ uniform float near_plane = 0.08;
 uniform vec3 rider; // åkarens mitt
 uniform vec3 ground_p; // punkt på snön under åkaren
 uniform vec3 ground_n = vec3(0.0, 1.0, 0.0);
+uniform vec3 rim_color = vec3(1.30, 0.66, 0.16);
+uniform vec3 rim_dir = vec3(0.7357, 0.3584, -0.5748); // där kantljuset kommer ifrån
 uniform vec3 sun_dir = vec3(0.7357, 0.3584, -0.5748);
 uniform vec3 b1 : source_color = vec3(1.0, 0.2, 0.4);
 uniform vec3 b2 : source_color = vec3(0.1);
@@ -73,10 +75,10 @@ void fragment() {
 	vec2 p1 = FRAGCOORD.xy / k; vec2 wob = (vec2(vn(p1 / 23.0), vn(p1 / 23.0 + 40.0)) - 0.5) * 1.6;
 	float vary = 0.55 + 0.9 * vn(p1 / 61.0 + 9.0);
 	if (rim > 0.0 && me > 0.5) { // varm kant mot solen, bara där bakgrunden tar vid
-		vec3 sv = (VIEW_MATRIX * vec4(sun_dir, 0.0)).xyz; vec2 sd = normalize(sv.xy * vec2(1.0, -1.0) + vec2(0.0001));
+		vec3 sv = (VIEW_MATRIX * vec4(rim_dir, 0.0)).xyz; vec2 sd = normalize(sv.xy * vec2(1.0, -1.0) + vec2(0.0001));
 		float wide = clamp(24.0 / max(-v.z, 1.0), 2.5, 9.0) * k;
 		vec3 q = at(uv + sd * px * wide, INV_PROJECTION_MATRIX);
-		over(o, vec3(1.30, 0.66, 0.16), smoothstep(0.15, 0.4, v.z - q.z) * smoothstep(-0.25, 0.3, dot(wn, sun_dir) + 0.25) * rim);
+		over(o, rim_color, smoothstep(0.15, 0.4, v.z - q.z) * smoothstep(-0.25, 0.3, dot(wn, rim_dir) + 0.25) * rim);
 	}
 	if (burst > 0.0 && me < 0.5) { // smällen: taggig stjärna i brädans färger bakom åkaren
 		vec2 q = (uv - mid) * VIEWPORT_SIZE / VIEWPORT_SIZE.y; float r = length(q); float a = atan(q.y, q.x) + burst_spin;

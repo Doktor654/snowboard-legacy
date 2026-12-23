@@ -148,6 +148,6 @@ func clear_tracks() -> void:
 	wiped.emit()
 
 
-func set_snow(key: String, v: float) -> void:
+func set_snow(key: String, v: Variant) -> void:
 	for m in _mats:
 		m.set_shader_parameter(key, v)

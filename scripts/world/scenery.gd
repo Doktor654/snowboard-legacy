@@ -48,6 +48,9 @@ static func material(n: String) -> Material:
 
 static func set_toon(on: bool) -> void:
 	for n: String in _mats:
+		if n.begins_with("town") or n in ["snowfall", "water"]:
+			_mats[n].set_shader_parameter("toon", 1.0 if on else 0.0)
+			continue
 		_mats[n].shader = load("res://shaders/prop_toon.gdshader" if on else "res://shaders/prop.gdshader")
 
 
@@ -169,6 +172,8 @@ func _lips() -> void:
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	m.roughness = 1.0
+	if Atmosphere.night: # blått syns inte mot nattsnö
+		m.albedo_color = Color("ffb21a"); m.emission_enabled = true; m.emission = Color("ff9a10"); m.emission_energy_multiplier = 0.55
 	mi.material_override = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)

@@ -1,8 +1,10 @@
 class_name Street
 extends Scenery
-## Slaskköping by Night, gråversionen: rätt mått på allt man åker på, grå lådor runt om.
+## Slaskköping by Night: allt man åker på och kör in i. Husen och ljuset runt om byggs i town.gd.
 
 const WALL := 2.0 ## Meter från gatans kant till husväggen
+var town: Town
+var rider: Node3D
 
 
 func build(c: Course) -> void:
@@ -15,11 +17,26 @@ func build(c: Course) -> void:
 	for d in field.drops:
 		_drop(d)
 	_walls()
-	_houses()
 	_fountain()
 	_bridge()
-	for a: Array in [["1  P-HUSET", 44, 1], ["2  SKOLAN", 128, -1], ["3  GÅGATAN", 186, 1], ["4  TORGET", 338, -1], ["5  JÄRNVÄGSBRON", 392, 0], ["6  HAMNTRAPPAN", 506, 1]]:
-		_name(a[0], a[1], a[2])
+	town = Town.new()
+	add_child(town)
+	town.build(self)
+
+
+## Material för staden. De ligger bland de andra så att Cartoon-inställningen når dem.
+static func town_material(n: String) -> ShaderMaterial:
+	if not _mats.has(n):
+		var m := ShaderMaterial.new()
+		m.shader = load("res://shaders/%s.gdshader" % n)
+		if n == "town_sign": m.set_shader_parameter("atlas", load(TEX + "town_atlas.png"))
+		_mats[n] = m
+	return _mats[n]
+
+
+## Hur långt ner åkaren är
+func rider_s() -> float:
+	return -rider.global_position.z if is_instance_valid(rider) else 0.0
 
 
 func box(p: Vector3, size: Vector3, yaw := 0.0, mat := "grey", hard := false) -> MeshInstance3D:
@@ -92,39 +109,8 @@ func _walls() -> void:
 	solid(Vector3(field.center(e), field.ground(field.center(e), e) - 2.0, -e), Vector3(40, 12, 1))
 
 
-func _houses() -> void:
-	var tones := ["grey", "grey_dark", "grey_light"]
-	for side: float in [-1.0, 1.0]:
-		var s := -14.0; var i := 0 if side < 0 else 1
-		while s < 34.0: # parkeringstaket: låg kant och husets sida
-			var a := edge(s, side); var b := edge(s + 6.0, side)
-			box((a + b) * 0.5 + Vector3(side * 0.3, -7.0, 0), Vector3(0.6, 16.0, 6.1), 0.0, "grey_dark"); s += 6.0
-		s = 34.5
-		while s < 560.0:
-			var l := rng.randf_range(11.0, 17.0)
-			var a := edge(s, side, 0.4); var b := edge(s + l, side, 0.4)
-			var tall := rng.randf_range(9.0, 17.0)
-			var yaw := atan2(b.x - a.x, b.z - a.z)
-			var mid := (a + b) * 0.5
-			var out := Basis(Vector3.UP, yaw) * Vector3.RIGHT
-			if out.x * side < 0.0: out = -out
-			box(mid + out * 5.0 + Vector3.UP * (tall * 0.5 - 9.0), Vector3(10.0, tall + 18.0, a.distance_to(b) - 0.3), yaw, tones[i % 3])
-			box(mid + out * 5.0 + Vector3.UP * (tall + 0.2), Vector3(10.6, 0.4, a.distance_to(b) + 0.2), yaw, "snowcap")
-			i += 1; s += l
-	for k in 60: # siluett längre bort
-		var side := -1.0 if k % 2 == 0 else 1.0
-		var s := rng.randf_range(-60.0, 700.0)
-		var tall := rng.randf_range(20.0, 38.0)
-		box(Vector3(side * rng.randf_range(45.0, 95.0), field.base(s) + tall * 0.5 - 18.0, -s), Vector3(rng.randf_range(12, 20), tall + 14.0, rng.randf_range(12, 22)), 0.0, tones[k % 3])
-
-
 func _fountain() -> void:
 	var s := 320.0; var x := field.center(s)
-	var mi := MeshInstance3D.new()
-	var m := CylinderMesh.new(); m.top_radius = 2.6; m.bottom_radius = 2.6; m.height = 1.6; m.radial_segments = 32
-	mi.mesh = m; mi.material_override = Scenery.material("grey_light")
-	add_child(mi)
-	mi.position = Vector3(x, field.ground(x, s) - 0.2, -s)
 	for i in 4:
 		solid(Vector3(x, field.ground(x, s) - 0.6, -s), Vector3(5.0, 1.2, 2.1), i * PI / 4.0)
 
@@ -132,21 +118,5 @@ func _fountain() -> void:
 func _bridge() -> void:
 	var s := 401.0; var x := field.center(s)
 	var y := field.ground(x, 394.0) + 7.0
-	box(Vector3(x, y + 0.5, -s), Vector3(60, 1.0, 5.0), 0.0, "grey_dark")
-	box(Vector3(x, y + 2.7, -s), Vector3(46, 3.0, 3.2), 0.0, "grey_light")
 	for side: float in [-1.0, 1.0]:
-		var u := field.half(s) + 0.9
-		box(Vector3(x + side * u, y - 7.0, -s), Vector3(1.2, 14.0, 1.6), 0.0, "grey", true)
-
-
-## Skylt med spottens nummer och namn. side 0 = rakt över gatan
-func _name(t: String, s: float, side: int) -> void:
-	var l := Label3D.new()
-	l.text = t; l.font = Style.fat(); l.font_size = 220; l.pixel_size = 0.012; l.outline_size = 40
-	l.modulate = Style.GOLD; l.outline_modulate = Style.INK
-	add_child(l)
-	if side == 0:
-		l.position = Vector3(field.center(s), field.ground(field.center(s), s) + 7.5, -s - 4.2)
-		return
-	l.position = edge(s, side, -0.6) + Vector3.UP * 5.5
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if side > 0 else HORIZONTAL_ALIGNMENT_LEFT
+		solid(Vector3(x + side * (field.half(s) + 0.9), y - 14.0, -s), Vector3(1.2, 14.0, 1.6))

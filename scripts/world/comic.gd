@@ -24,7 +24,11 @@ func setup(r: RiderBody, v: RiderVisual, a: Atmosphere, t: Terrain, sc: Scenery)
 	material_override = mat
 	extra_cull_margin = 16000.0
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mat.set_shader_parameter("sun_dir", Atmosphere.sun_dir())
+	mat.set_shader_parameter("rim_dir", Atmosphere.sun_dir())
+	mat.set_shader_parameter("sun_dir", Atmosphere.key_dir())
+	if Atmosphere.night:
+		mat.set_shader_parameter("rim_color", Vector3(0.45, 0.85, 1.45))
+		terrain.set_snow("raster_color", Vector3(0.10, 0.09, 0.30))
 	set_style(STYLE)
 	enable(Game.data.toon)
 
