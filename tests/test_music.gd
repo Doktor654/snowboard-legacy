@@ -36,5 +36,5 @@ func run() -> void:
 	button(JOY_BUTTON_DPAD_RIGHT, true); await get_tree().create_timer(0.1).timeout; button(JOY_BUTTON_DPAD_RIGHT, false); await get_tree().create_timer(0.1).timeout
 	check(j.now == last, "styrkorset byter inte låt i menyn")
 	m._settings(); m._songs()
-	check((m._page.get_child(0).get_child(1) as GridContainer).get_child_count() >= known.size() * 3, "låtlistan visar alla låtar")
+	check((m._page.body.get_child(0) as GridContainer).get_child_count() >= known.size() * 3, "låtlistan visar alla låtar")
 	m.close()

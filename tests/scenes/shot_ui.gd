@@ -18,8 +18,9 @@ func run() -> void:
 	await at(560, 0, 15.0); await until(func() -> bool: return rider.state == RiderBody.State.GRIND, 3)
 	left(0.4); await secs(0.55); await shot("u_grind"); left(0)
 	main.menu.open_pause(); await get_tree().create_timer(0.4).timeout; await shot("u_pause")
-	main.menu._locker(); await get_tree().create_timer(0.8).timeout; await shot("u_locker")
-	main.menu._settings(); await get_tree().create_timer(0.3).timeout; await shot("u_settings")
+	main.menu.front.visit("locker"); await get_tree().create_timer(2.0).timeout; await shot("u_locker")
+	main.menu.back(); await get_tree().create_timer(1.2).timeout
+	main.menu.front.visit("settings"); await get_tree().create_timer(0.3).timeout; await shot("u_settings")
 	main.menu.close()
 	session_end()
 	await get_tree().create_timer(2.6).timeout

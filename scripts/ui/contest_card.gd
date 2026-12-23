@@ -61,3 +61,11 @@ func reveal(delay := 0.0) -> float:
 		t.tween_property(r, "rotation", rot, 0.18).set_delay(at).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		t.tween_callback(hit.emit.bind(i)).set_delay(at)
 	return delay + 0.13 * n + 0.35
+
+
+## Mitt i tävlingen: klockan i rubriken visar tiden som är kvar
+func left(t: float) -> void:
+	for c in get_children():
+		if c is Label and c.text == Contest.clock(Contest.LENGTH):
+			c.text = "%s left" % Contest.clock(t); c.uppercase = true
+			c.position.x = W - 30 - c.get_minimum_size().x

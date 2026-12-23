@@ -10,6 +10,7 @@ const NAVY := Color("14102b")
 ## Var i bokstaven det finns färg som kan rinna, som andel av bredden
 const STEMS := {"A": [0.14, 0.86], "B": [0.25, 0.6], "C": [0.5], "D": [0.25, 0.55], "E": [0.25, 0.7], "F": [0.25], "G": [0.5, 0.8], "H": [0.22, 0.78], "I": [0.5], "J": [0.45], "K": [0.22, 0.85],
 	"L": [0.25, 0.7], "M": [0.15, 0.85], "N": [0.2, 0.82], "O": [0.5], "P": [0.25], "Q": [0.55], "R": [0.22, 0.82], "S": [0.5], "T": [0.5], "U": [0.5], "V": [0.5], "W": [0.3, 0.7], "X": [0.15, 0.85], "Y": [0.5], "Z": [0.3, 0.75], "Ö": [0.5], "Ä": [0.14, 0.86], "Å": [0.14, 0.86]}
+const DIGITS := [0.5, 0.55, 0.3, 0.5, 0.65, 0.5, 0.5, 0.35, 0.5, 0.5] ## samma för siffrorna, när texten är en poäng
 
 var text := ""
 var px := 100
@@ -38,13 +39,15 @@ func put(t: String, seed_ := 1) -> void:
 	text = t
 	var f := Style.fat(); var r := RandomNumberGenerator.new(); r.seed = hash(t) + seed_
 	_x.clear(); _j.clear(); _run.clear()
+	var points := t.length() > 1 and t.replace(" ", "").is_valid_int()
 	var x := 0.0
 	for i in t.length():
 		_x.append(x)
 		var w := f.get_char_size(t.unicode_at(i), px).x
 		_j.append(Vector3(0, r.randf_range(-0.022, 0.022) * px, r.randf_range(-0.035, 0.035)) * wild)
-		if STEMS.has(t[i]):
-			for s: float in STEMS[t[i]]:
+		var stems: Array = [DIGITS[int(t[i])]] if points and t[i] != " " else STEMS.get(t[i], [])
+		if stems:
+			for s: float in stems:
 				if r.randf() < 0.75: _run.append(Vector4(x + w * s + r.randf_range(-0.03, 0.03) * px, i, r.randf_range(0.10, 0.42) * px, r.randf_range(0.030, 0.052) * px))
 		x += w + px * (0.035 if paper else 0.012)
 	custom_minimum_size = Vector2(x, px * 1.12)

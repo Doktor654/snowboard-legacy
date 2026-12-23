@@ -21,7 +21,7 @@ var cam: Camera3D
 var rider: MenuRider
 var field: SnowField
 var spot: Dictionary
-var frame := "" ## tom = huvudmenyns bild
+var frame := "" ## tom = huvudmenyns bild, left = åkaren till vänster om en tavla som på resultatsidan
 var _back: MeshInstance3D
 var _key: DirectionalLight3D
 var _flakes: GPUParticles3D
@@ -121,7 +121,7 @@ func turn(x: float, dt: float) -> void:
 func _process(dt: float) -> void:
 	dt = minf(dt, 0.05)
 	_t += dt
-	if frame == "": _spin = lerp_angle(_spin, 0.0, 1.0 - exp(-6.0 * dt))
+	if not FRAMES.has(frame): _spin = lerp_angle(_spin, WIN.hill.turn - spot.turn if frame == "left" else 0.0, 1.0 - exp(-6.0 * dt))
 	rider.rotation.y = _face + _spin
 	_splat_v += ((1.0 - _splat) * 260.0 - _splat_v * 17.0) * dt
 	_splat += _splat_v * dt
@@ -133,9 +133,10 @@ func _process(dt: float) -> void:
 func _goal(k: float) -> void:
 	var fwd := Vector3.FORWARD.rotated(Vector3.UP, _yaw)
 	var right := fwd.cross(Vector3.UP)
-	var to: Vector3 = -fwd * spot.at.y - right * spot.at.x + Vector3.UP * spot.h
-	var pitch := deg_to_rad(spot.pitch)
-	if frame != "":
+	var view: Dictionary = WIN.hill if frame == "left" else spot
+	var to: Vector3 = -fwd * view.at.y - right * view.at.x + Vector3.UP * view.h
+	var pitch := deg_to_rad(view.pitch)
+	if FRAMES.has(frame):
 		var f: Vector2 = FRAMES[frame]
 		to = -fwd * f.y - right * f.y * 0.27 + Vector3.UP * f.x
 		pitch = 0.0

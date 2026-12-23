@@ -149,8 +149,8 @@ func fps() -> void:
 func menu() -> void:
 	for id: String in ["classic", "punchy"]:
 		Game.data.picture = id; atmo.set_look(id)
-		main.menu.open_pause(); main.menu._settings(); main.menu._list.get_child(4).grab_focus()
+		main.menu.open_pause(); main.menu.front.visit("settings"); main.menu._list.get_child(4).grab_focus()
 		await frames(5); await shot("p_menu_" + id)
-		main.menu._locker(); main.menu._model.rotation.y = 0.0; main.menu.set_process(false)
-		await frames(5); await shot("p_locker_" + id); main.menu.set_process(true)
+		main.menu.back(); main.menu.front.visit("locker"); await frames(120); await shot("p_locker_" + id)
+		main.menu.back(); await frames(60)
 	done.emit()
