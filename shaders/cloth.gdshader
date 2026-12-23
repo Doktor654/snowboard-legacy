@@ -73,7 +73,7 @@ void fragment() {
 		if (map_rect.z > 0.0) {
 			vec2 mk = (m - map_rect.xy) / map_rect.zw;
 			vec4 mp = texture(map_tex, vec2(mk.x, 1.0 - mk.y));
-			if (mk.x < 0.0 || mk.x > 1.0 || mk.y < 0.0 || mk.y > 1.0) { mp.a = 0.0; }
+			if (mk.x < -0.002 || mk.x > 1.002 || /* lite marginal, annars prickar det i sömmen fram på mössor och kepsar */ mk.y < 0.0 || mk.y > 1.0) { mp.a = 0.0; }
 			c = mix(c, mp.rgb, mp.a * (map_back ? smoothstep(0.65, 0.35, COLOR.b) : 1.0));
 		}
 		// tryck, lite krackelerat på vecken
