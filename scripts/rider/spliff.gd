@@ -117,7 +117,7 @@ func _process(dt: float) -> void:
 		if _beat > DRAG + HOLD + BLOW: _beat = -1.0; _wait = randf_range(2.6, 4.8)
 	var suck := sin(clampf(_beat / DRAG, 0.0, 1.0) * PI) if _beat >= 0.0 else 0.0
 	_ember.emission_energy_multiplier = 1.6 + 5.0 * suck + 0.3 * sin(_t * 13.0)
-	_emit(0, p, dt, lerpf(0.020, 0.030, _go) * (1.0 - 0.7 * suck), Vector3(0, 0.36, 0), lerpf(1.5, 0.55, _go))
+	_emit(0, p, dt, lerpf(0.012, 0.030, _go) * (1.0 - 0.7 * suck), Vector3(0, 0.36, 0), lerpf(1.5, 0.55, _go))
 	var f := (_beat - DRAG - HOLD) / BLOW if _beat >= 0.0 else -1.0
 	if f > 0.0:
 		var puff := pow(sin(clampf(f, 0.0, 1.0) * PI), 0.6)
