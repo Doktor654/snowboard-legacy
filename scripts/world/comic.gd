@@ -21,6 +21,7 @@ func setup(r: RiderBody, v: RiderVisual, a: Atmosphere, t: Terrain, sc: Scenery)
 	mat = ShaderMaterial.new()
 	mat.shader = load("res://shaders/comic.gdshader")
 	mat.render_priority = -128
+	mat.set_shader_parameter("noise_tex", _noise())
 	material_override = mat
 	extra_cull_margin = 16000.0
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -31,6 +32,14 @@ func setup(r: RiderBody, v: RiderVisual, a: Atmosphere, t: Terrain, sc: Scenery)
 		terrain.set_snow("raster_color", Vector3(0.10, 0.09, 0.30))
 	set_style(STYLE)
 	enable(Game.data.toon)
+
+
+## Slumptal i två kanaler, för linjernas vingel
+func _noise() -> ImageTexture:
+	var r := RandomNumberGenerator.new(); r.seed = 3
+	var b := PackedByteArray(); b.resize(64 * 64 * 2)
+	for i in b.size(): b[i] = r.randi() % 256
+	return ImageTexture.create_from_image(Image.create_from_data(64, 64, false, Image.FORMAT_RG8, b))
 
 
 func enable(on: bool) -> void:

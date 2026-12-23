@@ -180,6 +180,9 @@ func locker(m: Menu) -> void:
 	await tap(JOY_BUTTON_DPAD_DOWN); await tap(JOY_BUTTON_DPAD_RIGHT); await tap(JOY_BUTTON_DPAD_RIGHT)
 	check(is_equal_approx(Game.data.music, 0.2), "två tryck är två volymsteg (%.1f)" % Game.data.music)
 	for i in 3: await tap(JOY_BUTTON_DPAD_DOWN)
+	await tap(JOY_BUTTON_DPAD_LEFT)
+	check(focus().contains("Graphics") and focus().contains("Medium") and get_viewport().msaa_3d == Viewport.MSAA_2X, "grafikläget byts direkt (%s)" % focus())
+	await tap(JOY_BUTTON_DPAD_RIGHT); await tap(JOY_BUTTON_DPAD_DOWN)
 	check(focus().contains("Look") and focus().contains("Punchy") and main.atmo.look.name == "Punchy", "looken är Punchy från start (%s)" % focus())
 	var a: Atmosphere = main.atmo
 	await tap(JOY_BUTTON_DPAD_RIGHT)

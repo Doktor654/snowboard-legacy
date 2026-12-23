@@ -25,6 +25,7 @@ var finish_s := 0.0
 var end_s := 0.0
 var pieces: Array[SnowField] = [] ## Samma snö i bitar om CELL meter: bara det som finns i närheten, så att höjden går fort att räkna
 const CELL := 25.0
+var _near: Array[Array] = [] ## Hindren i fack om 10 meter, så att clear() bara går igenom de som är i närheten
 var top_s := 0.0 ## Dit upp åker man om från början, utom synhåll bakom start
 
 
@@ -70,6 +71,9 @@ func _init(c: Course, scenery: Node) -> void:
 		var s0 := -box.end.z; var s1 := -box.position.z; var mid := (s0 + s1) * 0.5; var x := box.get_center().x
 		if absf(x - field.center(mid)) - box.size.x * 0.5 > field.half(mid) + 1.0 or s1 < -20.0 or box.end.y < field.height(x, -mid): continue
 		blocks.append(Vector4(s0 - 0.8, s1 + 0.8, x, box.size.x * 0.5 + 0.35))
+	for i in int((field.length + SnowField.PRE + 60.0) / 10.0) + 1:
+		var a := i * 10.0 - SnowField.PRE
+		_near.append(blocks.filter(func(b: Vector4) -> bool: return b.y > a and b.x < a + 10.0))
 	spots.sort_custom(func(a: Spot, b: Spot) -> bool: return a.s0 < b.s0)
 	lips.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.x < b.x)
 
@@ -98,8 +102,9 @@ func piece(s: float) -> SnowField:
 
 ## Fri väg här? own = det man själv siktar på
 func clear(s: float, x: float, own: Spot = null, wide := 0.5) -> bool:
-	if absf(x - field.center(s)) > field.half(s) - 1.6: return false
-	for b in blocks:
+	var f := piece(s)
+	if absf(x - f.center(s)) > f.half(s) - 1.6: return false
+	for b: Vector4 in _near[clampi(int((s + SnowField.PRE) / 10.0), 0, _near.size() - 1)]:
 		if s > b.x and s < b.y and absf(x - b.z) < b.w + wide:
 			if own == null or absf(b.z - own.x) > 4.0 or s < own.s0 - 1.0: return false
 	return true

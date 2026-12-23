@@ -5,6 +5,7 @@ extends Node3D
 const CHUNK := 100.0
 const TRACK_HALF := 40.0
 const EDGE := 100.0
+const CUTS := 4 ## Varje bit ritas som så många remsor, så att bara den närmaste behöver alla trianglar
 
 signal wiped ## Spåren suddades
 
@@ -24,13 +25,14 @@ func build(f: SnowField, mat: ShaderMaterial) -> void:
 	WorkerThreadPool.wait_for_group_task_completion(id)
 	for i in count:
 		var r: Array = results[i]
-		var mesh := ArrayMesh.new()
-		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, r[0])
-		var mi := MeshInstance3D.new()
-		mi.mesh = mesh
 		var m := mat.duplicate() as ShaderMaterial
-		mi.material_override = m
-		add_child(mi)
+		for part: Array in r[0]:
+			var mesh := ArrayMesh.new()
+			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, part[0], [], part[1])
+			var mi := MeshInstance3D.new()
+			mi.mesh = mesh
+			mi.material_override = m
+			add_child(mi)
 		var t := SnowTracks.new()
 		t.setup(_s0(i), CHUNK, TRACK_HALF)
 		add_child(t)
@@ -89,7 +91,6 @@ func _chunk_data(i: int) -> Array:
 	var v := PackedVector3Array(); v.resize(w * h)
 	var nr := PackedVector3Array(); nr.resize(w * h)
 	var col := PackedColorArray(); col.resize(w * h)
-	var idx := PackedInt32Array(); idx.resize((w - 1) * (h - 1) * 6)
 	var c := 0
 	const E := SnowField.E
 	for r in h:
@@ -102,19 +103,13 @@ func _chunk_data(i: int) -> Array:
 			nr[c] = field.slant(mid[q], lft[q], rgt[q], low[q], top[q])
 			col[c] = Color(1.0 - smoothstep(-1.5, 3.0, absf(xs[q] - ce) - hw), 0, 0)
 			c += 1
-	c = 0
-	for r in h - 1:
-		for q in w - 1:
-			var p := r * w + q
-			idx[c] = p; idx[c + 1] = p + w; idx[c + 2] = p + 1
-			idx[c + 3] = p + 1; idx[c + 4] = p + w; idx[c + 5] = p + w + 1
-			c += 6
-	var arr := []
-	arr.resize(Mesh.ARRAY_MAX)
-	arr[Mesh.ARRAY_VERTEX] = v
-	arr[Mesh.ARRAY_NORMAL] = nr
-	arr[Mesh.ARRAY_COLOR] = col
-	arr[Mesh.ARRAY_INDEX] = idx
+	var parts: Array = []
+	var r0_ := 0
+	for k in CUTS:
+		var r1_ := r0_
+		while r1_ < h - 1 and ss[r1_] < a + CHUNK / CUTS * (k + 1) - 0.0001: r1_ += 1
+		parts.append(_strip(v.slice(r0_ * w, (r1_ + 1) * w), nr.slice(r0_ * w, (r1_ + 1) * w), col.slice(r0_ * w, (r1_ + 1) * w), w, r1_ - r0_ + 1))
+		r0_ = r1_
 	# grövre kollision räcker: åkaren läser höjden direkt ur fältet
 	var cx := _axis_x(1.0); var cs := _axis_s(a, a + CHUNK, 1.0)
 	var faces := PackedVector3Array()
@@ -133,7 +128,30 @@ func _chunk_data(i: int) -> Array:
 			faces[c] = r0[q]; faces[c + 1] = r1[q]; faces[c + 2] = r0[q + 1]
 			faces[c + 3] = r0[q + 1]; faces[c + 4] = r1[q]; faces[c + 5] = r1[q + 1]
 			c += 6
-	return [arr, faces]
+	return [parts, faces]
+
+
+## En remsa med enklare varianter för långt håll. Kanterna rörs aldrig, så det blir inga glipor mot grannen. Varianten byts
+## först när felet är mindre än en halv bildpunkt.
+func _strip(v: PackedVector3Array, nr: PackedVector3Array, col: PackedColorArray, w: int, h: int) -> Array:
+	var idx := PackedInt32Array(); idx.resize((w - 1) * (h - 1) * 6)
+	var c := 0
+	for r in h - 1:
+		for q in w - 1:
+			var p := r * w + q
+			idx[c] = p; idx[c + 1] = p + w; idx[c + 2] = p + 1
+			idx[c + 3] = p + 1; idx[c + 4] = p + w; idx[c + 5] = p + w + 1
+			c += 6
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = v; arr[Mesh.ARRAY_NORMAL] = nr; arr[Mesh.ARRAY_COLOR] = col; arr[Mesh.ARRAY_INDEX] = idx
+	var im := ImporterMesh.new()
+	im.add_surface(Mesh.PRIMITIVE_TRIANGLES, arr)
+	im.generate_lods(20.0, 60.0, [])
+	var lods := {}
+	for k in im.get_surface_lod_count(0):
+		if im.get_surface_lod_size(0, k) < 0.5: lods[im.get_surface_lod_size(0, k) * 2.0] = im.get_surface_lod_indices(0, k)
+	return [arr, lods]
 
 
 ## Ritar en bit spår mellan två tvärsnitt, se SnowTracks.paint

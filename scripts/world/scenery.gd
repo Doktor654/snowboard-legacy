@@ -255,7 +255,7 @@ func _forest() -> void:
 		if sin(s * 0.045 + side * 2.0) + sin(s * 0.017) > 1.25 and u < 38.0: # gläntor
 			continue
 		var kind: String = "tree_a" if rng.randf() < 0.5 else ("tree_b" if rng.randf() < 0.6 else "tree_c")
-		var key := "%s|%d" % [kind, int(floor((s + 60.0) / 90.0))]
+		var key := "%s|%d|%d" % [kind, int(floor((s + 60.0) / 40.0)), int(side)] # små rutor: det som inte syns eller skuggar något ritas inte
 		if not inst.has(key):
 			inst[key] = []
 		var sc := rng.randf_range(0.72, 1.25)

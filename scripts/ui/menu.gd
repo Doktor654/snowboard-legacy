@@ -426,6 +426,7 @@ func _settings() -> void:
 	_list.add_child(_opt("Music", func() -> String: return "%d" % roundi(Game.data.music * 10), func(d: int) -> void: Game.data.music = clampf(Game.data.music + d * 0.1, 0, 1); sound.apply_volumes()))
 	_list.add_child(_opt("Sounds", func() -> String: return "%d" % roundi(Game.data.sfx * 10), func(d: int) -> void: Game.data.sfx = clampf(Game.data.sfx + d * 0.1, 0, 1); sound.apply_volumes()))
 	_list.add_child(_opt("Rumble", func() -> String: return "On" if Game.data.rumble else "Off", func(_d: int) -> void: Game.data.rumble = not Game.data.rumble; Game.rumble(0.5, 0.5, 0.2)))
+	_list.add_child(_opt("Graphics", func() -> String: return Atmosphere.QUALITY[Game.data.quality].name, func(d: int) -> void: Game.data.quality = posmod(Game.data.quality + d, Atmosphere.QUALITY.size()); atmo.set_quality(Game.data.quality)))
 	_list.add_child(_opt("Look", func() -> String: return Atmosphere.look_name(Game.data.picture), func(d: int) -> void: Game.data.picture = Atmosphere.step_look(Game.data.picture, d); atmo.set_look(Game.data.picture)))
 	_list.add_child(_opt("Grain", func() -> String: return "%d" % roundi(Game.data.grain * 10), func(d: int) -> void: Game.data.grain = clampf(Game.data.grain + d * 0.1, 0, 1.5); atmo.set_grain(Game.data.grain)))
 	_list.add_child(_opt("Cartoon", func() -> String: return "On" if Game.data.toon else "Off", func(_d: int) -> void: Game.data.toon = not Game.data.toon; comic.enable(Game.data.toon)))
@@ -472,7 +473,7 @@ func _songs() -> void:
 func _opt(t: String, get_: Callable, change: Callable) -> Button:
 	var b := _btn("", func() -> void: pass, 32)
 	b.custom_minimum_size.x = 560
-	for st: String in ["normal", "hover", "pressed"]: b.add_theme_stylebox_override(st, Style.box(Color(0, 0, 0, 0.25), Color.TRANSPARENT, 0, 8, 7))
+	for st: String in ["normal", "hover", "pressed"]: b.add_theme_stylebox_override(st, Style.box(Color(0, 0, 0, 0.25), Color.TRANSPARENT, 0, 8, 6))
 	for c: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color", "font_outline_color"]: b.add_theme_color_override(c, Color.TRANSPARENT)
 	var l := Style.label(t, 32, Style.PAPER); var val := Style.label("", 32, Style.PAPER)
 	for x: Label in [l, val]:

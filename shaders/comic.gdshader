@@ -7,6 +7,7 @@ render_mode unshaded, blend_premul_alpha, fog_disabled, depth_test_disabled, dep
 // Ritas före allt genomskinligt (render_priority -128), så att snösprut och glas hamnar ovanpå tuschen.
 uniform sampler2D depth_tex : hint_depth_texture, repeat_disable, filter_nearest;
 uniform sampler2D nr_tex : hint_normal_roughness_texture, repeat_disable, filter_nearest;
+uniform sampler2D noise_tex : filter_linear, repeat_enable; // två oberoende brus, 64 rutor
 uniform float ink = 0.0; // tusch runt åkaren
 uniform float ink_world = 0.0; // tusch runt träd och liftar
 uniform float ink_width = 2.0; // bildpunkter vid 1080 rader
@@ -33,6 +34,8 @@ uniform vec3 b3 : source_color = vec3(0.2, 0.8, 0.9);
 
 float h2(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float vn(vec2 p) { vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
+
+vec2 wn2(vec2 p) { vec2 i = floor(p); vec2 f = fract(p); return texture(noise_tex, (i + f * f * (3.0 - 2.0 * f) + 0.5) / 64.0).rg; }
 
 // lägger färgen f med täckning a ovanpå det som redan finns i lagret
 void over(inout vec4 o, vec3 f, float a) { o = vec4(mix(o.rgb, f, a), o.a + (1.0 - o.a) * a); }
@@ -87,8 +90,8 @@ void fragment() {
 		}
 	}
 	// linjen vinglar lite och är olika tjock, som ritad för hand
-	vec2 p1 = FRAGCOORD.xy / k; vec2 wob = (vec2(vn(p1 / 23.0), vn(p1 / 23.0 + 40.0)) - 0.5) * 1.6;
-	float vary = 0.55 + 0.9 * vn(p1 / 61.0 + 9.0);
+	vec2 p1 = FRAGCOORD.xy / k; vec2 wob = (wn2(p1 / 23.0) - 0.5) * 1.6;
+	float vary = 0.55 + 0.9 * wn2(p1 / 61.0 + 9.0).r;
 	if (rim > 0.0 && me > 0.5) { // varm kant mot solen, bara där bakgrunden tar vid
 		vec3 sv = (VIEW_MATRIX * vec4(rim_dir, 0.0)).xyz; vec2 sd = normalize(sv.xy * vec2(1.0, -1.0) + vec2(0.0001));
 		float wide = clamp(24.0 / max(-v.z, 1.0), 2.5, 9.0) * k;

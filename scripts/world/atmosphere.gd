@@ -132,8 +132,8 @@ func _ready() -> void:
 	post.material = pm
 	cl.add_child(post)
 	set_look(Game.data.picture)
-	get_viewport().scaling_3d_scale = 1.0
-	get_viewport().msaa_3d = Viewport.MSAA_4X
+	set_quality(Game.data.quality)
+	get_viewport().size_changed.connect(_fit_scale)
 	get_viewport().use_debanding = true # himlen är en mjuk övertoning, och de flesta lookerna saknar korn som döljer stegen
 
 
@@ -145,6 +145,38 @@ func _process(dt: float) -> void:
 	numb = move_toward(numb, 1.0 if down else 0.0, dt / (0.10 if down else 0.9))
 	if numb != was:
 		(post.material as ShaderMaterial).set_shader_parameter("numb", smoothstep(0.0, 1.0, numb))
+
+
+## Hur tungt spelet är för grafikkortet. High är spelets riktiga utseende, de andra är för svagare datorer.
+## lines = så många rader 3D-bilden ritas med som mest (0 = skärmens egna), den skalas sedan upp skarpt. HUD och menyer är alltid i full upplösning.
+const QUALITY: Array[Dictionary] = [
+	{"name": "Low", "lines": 720, "msaa": Viewport.MSAA_2X, "shadow": 2048, "blur": 0.8, "filter": RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW, "splits": DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, "far": 90.0, "lod": 2.0},
+	{"name": "Medium", "lines": 1080, "msaa": Viewport.MSAA_2X, "shadow": 4096, "blur": 1.2, "filter": RenderingServer.SHADOW_QUALITY_SOFT_LOW, "splits": DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS, "far": 130.0, "lod": 1.0},
+	{"name": "High", "lines": 0, "msaa": Viewport.MSAA_4X, "shadow": 8192, "blur": 2.2, "filter": RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, "splits": DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS, "far": 150.0, "lod": 1.0},
+]
+var _lines := 0
+
+
+func set_quality(i: int) -> void:
+	var q := QUALITY[clampi(i, 0, QUALITY.size() - 1)]
+	var vp := get_viewport()
+	vp.msaa_3d = q.msaa; vp.mesh_lod_threshold = q.lod
+	RenderingServer.directional_shadow_atlas_set_size(q.shadow, true)
+	RenderingServer.directional_soft_shadow_filter_set_quality(q.filter)
+	sun.directional_shadow_mode = q.splits; sun.directional_shadow_max_distance = q.far; sun.shadow_blur = q.blur
+	sun.directional_shadow_split_1 = 0.055 if q.splits == DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS else 0.14
+	_lines = q.lines
+	_fit_scale()
+
+
+func _fit_scale() -> void:
+	var vp := get_viewport()
+	if vp == null: return
+	var h := float((vp as Window).size.y) if vp is Window else vp.get_visible_rect().size.y
+	var k := clampf(_lines / maxf(h, 1.0), 0.4, 1.0) if _lines else 1.0
+	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if k < 0.99 else Viewport.SCALING_3D_MODE_BILINEAR
+	vp.fsr_sharpness = 0.4
+	vp.scaling_3d_scale = k if k < 0.99 else 1.0
 
 
 ## Byter utseende direkt. Okänt namn (gammal eller ändrad sparfil) ger standardlooken.

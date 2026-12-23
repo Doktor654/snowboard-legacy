@@ -42,12 +42,15 @@ void fragment() {
 		float det = dot(px, r1);
 		NORMAL = normalize(abs(det) * NORMAL - sign(det) * (bx * r1 + by * r2) * relief * 0.02 * (1.0 - smoothstep(0.02, 0.05, foot)));
 	}
-	if (strands > 0.0) {
+	if (strands > 0.0 && foot < 0.14) {
 		float s = vn3(wp * vec3(34.0, 9.0, 34.0)) * 0.6 + vn3(wp * vec3(11.0, 5.0, 11.0)) * 0.4;
 		c *= 1.0 + (s - 0.5) * strands * (1.0 - smoothstep(0.03, 0.14, foot));
 	}
-	float n = vn3(wp * 7.0) * 0.6 + vn3(wp * 23.0) * 0.4; // frosten ligger i mjuka fläckar på ovansidorna
-	c = mix(c, vec3(0.88, 0.9, 0.95), clamp(frost * 1.25, 0.0, 1.0) * smoothstep(0.45, 0.9, wn.y) * smoothstep(0.30, 0.50, n));
+	float up = clamp(frost * 1.25, 0.0, 1.0) * smoothstep(0.45, 0.9, wn.y);
+	if (up > 0.0) { // frosten ligger i mjuka fläckar på ovansidorna
+		float n = vn3(wp * 7.0) * 0.6 + vn3(wp * 23.0) * 0.4;
+		c = mix(c, vec3(0.88, 0.9, 0.95), up * smoothstep(0.30, 0.50, n));
+	}
 	if (strands > 0.5) { c = c * vec3(1.35, 1.75, 1.25) + vec3(0.0, 0.012, 0.010); } // barren blir gröna i stället för svarta
 	ALBEDO = c * mix(vec3(0.42, 0.42, 0.52), vec3(1.0), ao);
 	ROUGHNESS = bold ? 0.80 : (strands > 0.5 ? 0.70 : 1.0); METALLIC = 0.0;
