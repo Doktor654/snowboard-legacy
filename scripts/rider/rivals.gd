@@ -24,13 +24,15 @@ var map: RivalMap
 var tags := true ## Namn ovanför dem som är nära
 var _all: Array[RiderBody] = []
 var _tick := 0
+var _want := 0 ## Så många ska ut, en i taget
+var _art := {} ## Bilder som läses i bakgrunden, per åkare
 var _touch := {} ## Par som redan tar i varandra
 var _rng := RandomNumberGenerator.new()
 
 
-func setup(p: RiderBody, session: Session, t: Terrain, c: Comic) -> void:
+func setup(p: RiderBody, session: Session, t: Terrain, c: Comic, scenery: Node) -> void:
 	player = p; course = session.course; terrain = t; comic = c; tracker = session.tracker
-	map = RivalMap.new(course)
+	map = RivalMap.new(course, scenery)
 	_rng.seed = 41
 	session.respawned.connect(func() -> void:
 		if not race: spread())
@@ -39,19 +41,52 @@ func setup(p: RiderBody, session: Session, t: Terrain, c: Comic) -> void:
 ## Inställningen "riders": av och på mitt under åkningen
 func enable(on: bool) -> void:
 	if race: return
-	if on and list.is_empty(): start(FREE)
+	if on and _want > 0: return
+	if on and list.is_empty():
+		_want = FREE; warm(FREE)
 	elif not on: stop()
+
+
+## Bilderna till kläder och brädor läses i bakgrunden. Anropa i god tid före en tävling, annars läses de när start() körs.
+func warm(n: int) -> void:
+	for i in mini(n, RivalCrew.LIST.size()):
+		if _art.has(i): continue
+		_art[i] = Looks.files(RivalCrew.LIST[i].look)
+		for f: String in _art[i]: ResourceLoader.load_threaded_request(f)
+
+
+## En i taget kliver ut på banan när bilderna är lästa, så att spelet aldrig hackar
+func _join() -> void:
+	var i := list.size()
+	if _want <= i:
+		_want = 0
+		return
+	for f: String in _art[i]:
+		if ResourceLoader.load_threaded_get_status(f) == ResourceLoader.THREAD_LOAD_IN_PROGRESS: return
+	var keep: Array = _art[i].map(func(f: String) -> Resource: return ResourceLoader.load_threaded_get(f))
+	_add(i)
+	keep.clear(); _art.erase(i)
+	_meet_all()
+	var r := list[i]
+	r.fresh_run()
+	var s := -player.global_position.z
+	if not _again(r): _put(r, s + 40.0 + 35.0 * i if s + 240.0 < map.finish_s else _behind(s), 9.0)
 
 
 func start(n: int, as_race := false) -> void:
 	race = as_race
 	n = clampi(n, 0, RivalCrew.LIST.size())
 	while list.size() > n: _drop(list.pop_back())
+	_want = 0
 	while list.size() < n: _add(list.size())
-	_all.assign([player]); _all.append_array(list)
+	_meet_all()
+	reset()
+
+
+func _meet_all() -> void:
+	_touch.clear(); _all.assign([player]); _all.append_array(list)
 	for r in list:
 		r.brain.peers.assign(_all.filter(func(q: RiderBody) -> bool: return q != r))
-	reset()
 
 
 func _add(i: int) -> void:
@@ -79,7 +114,7 @@ func _drop(r: Rival) -> void:
 
 func stop() -> void:
 	for r in list: _drop(r)
-	list.clear(); _all.clear(); _touch.clear(); race = false
+	list.clear(); _all.clear(); _touch.clear(); race = false; _want = 0
 	if comic: comic.crew([])
 
 
@@ -153,7 +188,8 @@ func seen(p: Vector3) -> bool:
 ## Nytt åk utom synhåll: från toppen om spelaren är där uppe, annars bakom hens rygg eller långt fram
 func _again(r: Rival) -> bool:
 	var s := -player.global_position.z
-	var spots: Array[float] = [map.top_s] if s < 130.0 else [_behind(s), s + _rng.randf_range(200.0, 240.0)]
+	var spots: Array[float] = [map.top_s]
+	if s >= 130.0: spots.assign([_behind(s), s + _rng.randf_range(200.0, 240.0)])
 	if player.speed() < 4.0 and s >= 130.0: spots.reverse()
 	for q in spots:
 		if q > map.finish_s - 60.0: continue
@@ -187,7 +223,7 @@ func _tend(r: Rival, dt: float) -> void:
 		return
 	var gap := s - me
 	r.brain.cap = maxf(player.speed() * 0.85, 7.0) if gap > 55.0 and not player.waiting else INF
-	var gone := lost or r.stuck > 3.5 or gap < -42.0 or gap > 260.0 or (r.done and r.since_done > 3.0)
+	var gone := lost or r.stuck > 3.5 or gap < -42.0 or gap > (130.0 if player.speed() < 3.0 else 260.0) or (r.done and r.since_done > 3.0)
 	if gone and (not seen(r.global_position) or r.since_done > 12.0 or r.stuck > 9.0 or (lost and off > 3.0)): _again(r)
 
 
@@ -260,6 +296,7 @@ func _room(r: RiderBody, way: Vector3) -> bool:
 # ---------------------------------------------------------------- bild
 
 func _process(_dt: float) -> void:
+	if _want > 0 and Engine.get_process_frames() % 12 == 0: _join()
 	if list.size(): _draw_near()
 
 

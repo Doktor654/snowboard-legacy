@@ -155,7 +155,7 @@ func _ground(s: float, x: float, dt: float) -> void:
 	var set_ := spot != null and s > spot.s0 - 2.0 # på rampen: inget vinglande
 	var look := clampf(v * LOOK_T, 5.0, 13.0)
 	var aim := line(s + look) + (0.0 if set_ else _dodge)
-	var c := map.field.center(s + look); var h := map.field.half(s + look) - 1.4
+	var c := b.field.center(s + look); var h := b.field.half(s + look) - 1.4
 	aim = clampf(aim, c - h, c + h)
 	var e := angle_difference(b.heading, RiderBody.dir_yaw(Vector3(aim - x, 0, -look)))
 	steer.x = clampf(-e * 2.6, -1.0, 1.0)
@@ -220,7 +220,7 @@ func _look_around(s: float, x: float, v: float) -> void:
 		var need := (2.1 if ds > 1.5 else 1.4) * nerve
 		if absf(gap) > need: continue
 		var way := -signf(gap) if absf(gap) > 0.05 else _dir
-		var c := map.field.center(s + ds); var h := map.field.half(s + ds) - 1.8
+		var c := b.field.center(s + ds); var h := b.field.half(s + ds) - 1.8
 		if absf(p.x + way * need - c) > h: way = -way
 		var go := (p.x + way * need) - line(s + maxf(ds, 3.0))
 		if absf(go) > absf(_dodge_go): _dodge_go = clampf(go, -5.0, 5.0)

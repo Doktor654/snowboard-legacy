@@ -13,6 +13,7 @@ func run() -> void:
 		"bump": await _bump()
 		"crash": await _crash()
 		"free": await _free()
+		"cost": await _cost()
 
 
 ## Åtta i taget, hela vägen ner, två åk
@@ -88,11 +89,11 @@ func _crash() -> void:
 		var v: float = [14.0, 20.0, 12.0, 24.0, 9.0][kind]
 		rider.velocity = Vector3(0, 0, -v)
 		var other: Vector2 = [Vector2(0, 3), Vector2(0, 8), Vector2(0, -8), Vector2(0, 0.5), Vector2(6, 0)][kind] # bakifrån, i fatt, rakt mot, stillastående, från sidan
-		if kind == 4: r.launch(Vector3(x - 2.0, 0, -s - 2.2), 0.0); other = Vector2(8, 9)
+		if kind == 4: r.launch(Vector3(x - 2.4, 0, -s), 0.0); other = Vector2(10, 9) # in från sidan i samma fart nedför
 		else: r.launch(Vector3(x, 0, -s - 3.0), 0.0)
 		r.waiting = false; r.calm = 0.0
 		r.velocity = Vector3(other.x, 0, -other.y); r.heading = RiderBody.dir_yaw(r.velocity) if other.length() > 1.0 else 0.0
-		if i == 6: rider.velocity.y = 3.5; rider._take_off(rider.velocity) # i luften
+		if i == 6: rider.velocity = rider.velocity.slide(rider.ground_n) + Vector3.UP * 3.0; rider._take_off(rider.velocity) # i luften
 		var y0 := maxf(rider.global_position.y, r.global_position.y); var a := false; var b := false; var a2 := false; var b2 := false; var ms := 0.0
 		for k in 120 * 4:
 			await get_tree().physics_frame
@@ -152,6 +153,8 @@ func _bump() -> void:
 func _free() -> void:
 	var rv: Rivals = main.rivals
 	rv.enable(true)
+	for i in 80:
+		OS.delay_msec(20); await secs(0.1) # bilderna läses i verklig tid
 	check(rv.list.size() == Rivals.FREE, "en handfull ute")
 	main.session.restart_top()
 	var bot := RideBot.new(self)
@@ -160,7 +163,7 @@ func _free() -> void:
 		else [[0, 0], [42, 0], [88, 13], [142, -10], [186, 0], [360, 0], [800, 0]]): bot.way.append(Vector2(p[0], p[1]))
 	var near := 0; var all := 0; var stuck := 0.0; var pops := 0; var was := {}; var hits := [0]; var tops := 0
 	rv.crashed.connect(func(a: RiderBody, _b: RiderBody) -> void: hits[0] += int(a == rider))
-	for n in 120 * 85:
+	for n in 120 * 100:
 		if n > 120 * 60: neutral(); await ticks(1) # spelaren står still på slutet
 		else: await bot.drive()
 		if main.session.done or n == 120 * 60: main.session.restart_top(); was.clear()
@@ -179,3 +182,39 @@ func _free() -> void:
 	check(hits[0] <= 4, "de håller undan för spelaren (%d krockar)" % hits[0])
 	rv.enable(false); await secs(0.1)
 	check(rv.list.is_empty(), "av i inställningarna: alla borta")
+
+
+## Vad varje del kostar på processorn, i mikrosekunder per åkare. Bara siffror, inget krav.
+func _cost() -> void:
+	var rv: Rivals = main.rivals
+	await at(-10.0, 0.0)
+	var t0 := Time.get_ticks_usec()
+	rv.start(8, true); print("  att ställa ut åtta: %.0f ms" % ((Time.get_ticks_usec() - t0) / 1000.0)); print("  hinder: ", rv.map.blocks.size())
+	rv.go(); await secs(12.0)
+	var sum := {}
+	var clock := func(k: String, f: Callable) -> void:
+		var a := Time.get_ticks_usec(); f.call(); sum[k] = sum.get(k, 0.0) + Time.get_ticks_usec() - a
+	for n in 60:
+		await secs(0.1)
+		for r in rv.list:
+			clock.call("tanke", func() -> void: r.brain.poll(0.0))
+			clock.call("höjd x18", func() -> void: for i in 18: main.field.height(r.global_position.x, r.global_position.z))
+			clock.call("fysik", func() -> void: r.step(1.0 / 120.0))
+			clock.call("pose", func() -> void: r.vis.refresh())
+			clock.call("spår", func() -> void: r.fx._physics_process(1.0 / 120.0))
+			clock.call("sprut", func() -> void: r.fx._process(1.0 / 120.0))
+			clock.call("poäng", func() -> void: r.tracker._physics_process(0.0))
+		clock.call("krockar (alla)", func() -> void: rv._physics_process(0.0))
+		clock.call("bild (alla)", func() -> void: rv._draw_near())
+	for k: String in sum: print("  %-16s %.0f µs" % [k, sum[k] / (60.0 if "alla" in k else 480.0)])
+	# hela spelet per bild med 0, 5 och 8 ute, spelaren åker samma bit
+	var base := 0.0
+	for n: int in [0, 5, 8, 0, 5, 8]:
+		rv.stop(); await secs(0.1)
+		if n: rv.start(n)
+		main.session.restart_top(); await secs(2.0)
+		left(0, -0.8); var a := Time.get_ticks_usec(); await secs(10.0)
+		var ms := (Time.get_ticks_usec() - a) / 1200000.0; neutral()
+		if n == 0: base = ms
+		print("  %d ute: %.2f ms per tick och bild (+%.2f)" % [n, ms, ms - base])
+	check(true, "mätt")

@@ -53,7 +53,7 @@ func _ready() -> void:
 		graffiti.setup(rider, terrain, session.tracker, fx)
 		rivals = Rivals.new()
 		add_child(rivals)
-		rivals.setup(rider, session, terrain, comic)
+		rivals.setup(rider, session, terrain, comic, scenery)
 	cam = FollowCamera.new()
 	add_child(cam)
 	cam.setup(rider, Game.tuning)
