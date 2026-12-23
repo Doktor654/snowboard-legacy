@@ -1,7 +1,7 @@
 class_name FrontMenu
 extends Control
 ## Huvudmenyn och banväljaren. Åkaren står i den riktiga banan (MenuStage), spelet är pausat bakom.
-## Garderob, inställningar och utmaningar är samma sidor som i pausmenyn, se menu.gd.
+## Garderob, inställningar och utmaningar är samma sidor som i pausmenyn, se menu.gd. Pausen lånar rubriken och knappraden härifrån.
 
 ## En rad till är en rad här, plus vad den gör i choose() och vad som står bredvid i _hint().
 const ROWS := [["ride", "RIDE"], ["contest", "CONTEST"], ["challenges", "CHALLENGES"], ["locker", "LOCKER"], ["settings", "SETTINGS"], ["quit", "QUIT"]]
@@ -13,7 +13,8 @@ signal riding ## menyn är borta och åket börjar
 var menu: Menu
 var stage: MenuStage
 var on := false ## huvudmenyn är grunden, inte pausmenyn
-var page := "" ## main, pick, result eller sub (en av menu.gd:s sidor)
+var page := "" ## main, pick, result eller sub (en av menu.gd:s sidor). Tom i pausen
+var guest := false ## garderoben öppnades från pausen: åkaren står här, men åket väntar bakom
 var mode := "ride" ## vad banväljaren väljer till: ride eller contest
 var busy := false ## mitt i en övergång: inga tryck
 var wipe: Wipe
@@ -37,6 +38,7 @@ var _again: Array[Button] = []
 var _title: Tagg ## rubrik över garderob och inställningar
 var _next: Control
 var _game_cam: Camera3D
+var _train := [] ## tåget i staden, som det stod när åket pausades
 var _tw: Tween
 
 
@@ -82,12 +84,8 @@ func _build_main() -> void:
 	_logo.add_child(st)
 	_rows = _layer(_main)
 	for r: Array in ROWS:
-		var row := PaintRow.new(r[0], r[1])
+		var row := painted(r[0], r[1], choose.bind(r[0]))
 		row.position.x = 128
-		row.focus_entered.connect(func() -> void: menu.sound.play("tick", 0.6); menu.sound.play("slap", 0.22, 1.5))
-		row.gui_input.connect(menu.hover.bind(row))
-		row.pressed.connect(func() -> void:
-			if not busy: row.punch(); choose(row.id))
 		_rows.add_child(row); rows.append(row)
 	_chain(rows, SIDE_TOP, SIDE_BOTTOM)
 	_bar = Control.new(); _bar.mouse_filter = MOUSE_FILTER_IGNORE
@@ -98,6 +96,16 @@ func _build_main() -> void:
 	_who = Style.label("", 32, Style.PAPER)
 	_bar.add_child(_who)
 	_who.set_anchors_and_offsets_preset(PRESET_CENTER_RIGHT); _who.grow_horizontal = GROW_DIRECTION_BEGIN; _who.offset_right = -42
+
+
+## En rad med färg och ljud, här och i pausen
+func painted(id: String, t: String, act: Callable, k := 1.0) -> PaintRow:
+	var row := PaintRow.new(id, t, k)
+	row.focus_entered.connect(func() -> void: menu.sound.play("tick", 0.6); menu.sound.play("slap", 0.22, 1.5))
+	row.gui_input.connect(menu.hover.bind(row))
+	row.pressed.connect(func() -> void:
+		if not busy: row.punch(); act.call())
+	return row
 
 
 func _build_pick() -> void:
@@ -175,11 +183,19 @@ func _uncover() -> void:
 
 ## Ställer fram åkaren och visar huvudmenyn
 func open(focus := "ride", res := {}) -> void:
+	_raise(MenuStage.WIN[menu.session.course.id] if res else {})
+	if res: _show_result(res)
+	else: show_main(focus)
+	stage.splash()
+
+
+## Åkaren på sin plats i banan. Allt som rörs här läggs tillbaka i leave().
+func _raise(spot := {}) -> void:
 	on = true
 	visible = true
 	stage = MenuStage.new()
 	menu.get_parent().add_child(stage)
-	stage.setup(menu.session.course, MenuStage.WIN[menu.session.course.id] if res else {})
+	stage.setup(menu.session.course, spot)
 	_game_cam = get_viewport().get_camera_3d()
 	stage.cam.make_current()
 	var c := menu.comic
@@ -187,23 +203,51 @@ func open(focus := "ride", res := {}) -> void:
 	c.set_meta("vis", c.vis); c.vis = stage.rider # tuschen ritas runt den som står här
 	if stage.spot.key > 1.0: c.mat.set_shader_parameter("sun_dir", stage.light_dir())
 	if menu.rivals: menu.rivals.visible = false; c.crew([]) # bara den egna åkaren står i menyn
+	if c.scenery is Street: _train = [c.scenery.town.train_t, c.scenery.town.train_wait, c.scenery.town.train.position]
 	c.scenery.process_mode = PROCESS_MODE_ALWAYS # tåg, snöfall och ljus lever fast spelet är pausat
-	if res: _show_result(res)
-	else: show_main(focus)
-	stage.splash()
+	_numb(0.0) # pausade man mitt i en krasch är världen grå, men inte garderoben
 
 
 ## Tillbaka till spelet
 func leave() -> void:
 	if not on: return
-	on = false; visible = false; page = ""; _next.visible = false; _hide_result()
+	on = false; visible = false; guest = false; page = ""; _next.visible = false; _hide_result()
 	var c := menu.comic
 	c.vis = c.get_meta("vis"); c.vis.visible = true
 	c.mat.set_shader_parameter("sun_dir", Atmosphere.key_dir())
 	if menu.rivals: menu.rivals.visible = true
 	c.scenery.process_mode = PROCESS_MODE_INHERIT
+	if c.scenery is Street:
+		var t: Town = c.scenery.town
+		t.train_t = _train[0]; t.train_wait = _train[1]; t.train.position = _train[2]; t.train.visible = t.train_t >= 0.0
+	_numb(menu.atmo.numb)
 	if is_instance_valid(_game_cam): _game_cam.make_current()
+	if menu.rivals and menu.rivals.list.size(): menu.rivals._draw_near() # tuschen på de andra räknas annars först när spelet går igen
 	stage.queue_free(); stage = null
+
+
+func _numb(v: float) -> void:
+	(menu.atmo.post.material as ShaderMaterial).set_shader_parameter("numb", smoothstep(0.0, 1.0, v))
+
+
+## Rubrik, knapprad och ton åt en sida i menu.gd. Bakom syns åkaren, eller spelet där det pausades.
+func dress(title: String, l: Array, px := 96, col := Tagg.YEL) -> void:
+	visible = true
+	_main.visible = false; _pick.visible = false; _hide_result()
+	_grad.visible = stage == null or stage.frame != "left"; _bar.visible = true # en skugga över åkaren behövs inte där
+	_title.px = px; _title.fill = col; _title.put(title); _title.visible = true; _title.slam()
+	_fill_bar(l)
+
+
+## Ställningen mitt i en tävling, på samma tavla som resultatet
+func standings(l: Array, left: float) -> void:
+	_card.fill(_contest_name(), {"rows": l})
+	_card.left(left)
+	_card.visible = true
+
+
+func _contest_name() -> String:
+	return str(Poster.INFO[menu.session.course.id][0]) + " CONTEST"
 
 
 func show_main(focus := "ride") -> void:
@@ -224,11 +268,11 @@ func show_main(focus := "ride") -> void:
 
 
 ## Glider in med lite överslag
-func _slide(c: Control, from: float) -> void:
+func _slide(c: Control, from: float, to := 0.0) -> void:
 	if _tw: _tw.kill()
 	c.position.x = from; c.modulate.a = 0.0
 	_tw = create_tween().set_parallel()
-	_tw.tween_property(c, "position:x", 0.0, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_tw.tween_property(c, "position:x", to, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	_tw.tween_property(c, "modulate:a", 1.0, 0.10)
 
 
@@ -262,25 +306,45 @@ func choose(id: String) -> void:
 		"ride", "contest":
 			mode = id
 			show_pick()
-		"challenges": _sub("challenges", "CHALLENGES", "")
+		"challenges": _sub("challenges", "CHALLENGES", "left")
 		"locker": _sub("locker", "LOCKER", "full")
 		"settings": _sub("settings", "SETTINGS", "")
 		"quit": menu._quit()
 
 
-## Någon av menu.gd:s egna sidor, med åkaren kvar i bild
+## Någon av menu.gd:s egna sidor, med åkaren kvar i bild eller med spelet stilla bakom
 func _sub(id: String, title: String, frame: String) -> void:
 	page = "sub"
-	_main.visible = false
-	_title.put(title); _title.visible = true; _title.slam()
-	stage.frame = frame
+	if stage: stage.frame = frame
 	menu.show_front(id)
 	var l := [["A", "Enter", "Pick", Tagg.LIME, Callable()], ["B", "Esc", "Back", Color("ff5a4a"), menu.back]]
 	if id == "locker": l.append_array([["RB", "E", "Next tab", Tagg.CYAN, func() -> void: menu._locker_tab(menu._tab + 1)], ["Right stick", "Drag", "Turn around", Style.PAPER, Callable()]])
-	_fill_bar(l)
-	_slide(menu._list, 0.0)
-	menu._list.position.x = -300.0
-	_tw.tween_property(menu._list, "position:x", 120.0, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	dress(title, l)
+	_slide(menu._list, -300.0, menu._list.position.x)
+
+
+## En sida från pausen. Inställningarna läggs direkt över spelet. Garderoben är huvudmenyns egen, så dit och hem går färgen.
+func visit(id: String) -> void:
+	if id != "locker":
+		_sub(id, id.to_upper(), "")
+		return
+	busy = true
+	await wipe.cover()
+	_raise()
+	guest = true
+	_sub(id, id.to_upper(), "full")
+	stage.splash()
+	busy = false
+	wipe.reveal()
+
+
+func _home_to_pause() -> void:
+	busy = true
+	await wipe.cover()
+	leave()
+	menu.open_pause(menu.row)
+	busy = false
+	wipe.reveal()
 
 
 # ------------------------------------------------------------------ banväljaren
@@ -432,7 +496,7 @@ func _show_result(r: Dictionary) -> void:
 	page = "result"
 	menu.show_front("result")
 	_main.visible = false; _pick.visible = false; _title.visible = false; _grad.visible = false; _bar.visible = true
-	_card.fill(str(Poster.INFO[menu.session.course.id][0]) + " CONTEST", r)
+	_card.fill(_contest_name(), r)
 	_card.visible = true
 	_done.fill = [Tagg.YEL, Tagg.CYAN, Tagg.LIME].get(r.place - 1) if r.place <= 3 else Style.PAPER
 	_done.put("YOU WON!" if r.place == 1 else "%s PLACE" % Contest.nth(r.place), 3)
@@ -472,4 +536,6 @@ func back() -> void:
 		"result": show_main("contest")
 		"sub":
 			menu.sound.play("slap", 0.4, 0.85)
-			show_main(menu.last_sub)
+			if guest: _home_to_pause()
+			elif on: show_main(menu.last_sub)
+			else: menu.open_pause(menu.row)
