@@ -264,6 +264,23 @@ A['j_lslask'] = small(452, 470, 130, 50, rect(-60, -22, 120, 44, RED, 3) + fat('
 A['j_lhagel'] = small(452, 470, 110, 110, flake(0, 0, 44, BONE, 8))
 A['j_lgnag'] = small(452, 470, 130, 50, rect(-60, -22, 120, 44, INK, 3) + fat('GNAG', 0, 15, 38, MUST, 96))
 
+# ---------------- rena huvtröjor med ett enda tydligt tryck, och några nästan enfärgade
+A['h_brun'] = (360, 492, 290, 150, 1.06, 1, arc('SLASK', 420, 104, BONE, 0, 438, True, st=RED, sw=11, sp=5) + fat('SLIPPERY SINCE 2003', 0, 66, 22, MUST, 176))
+A['h_vitratt'] = small(500, 400, 130, 50, fat('RÅTTA', 0, 17, 46, INK, 112))
+B['h_vitratt'] = (1085, 525, 330, 380, 0.98, 1, g(rat('#8d8a86', RED, INK, smk='#a9a39a'), -8, -48, 0, 1.12) + fat('RÅTTA', 0, 178, 104, INK, 270))
+A['h_svartduva'] = small(500, 400, 60, 60, circ(0, 0, 27, MUST) + fat('D', 0, 16, 42, INK))
+B['h_svartduva'] = (1085, 530, 340, 380, 0.98, 1, circ(0, 34, 140, MUST) + g(pigeon(), 0, 34, 0, 1.12) + arc('DUVSLAG', 157, 54, BONE, 0, 34, True, sp=7))
+A['h_folk'] = (360, 512, 310, 180, 0.98, 1, ell(0, 0, 150, 84, MUST) + ell(0, 0, 141, 76, BONE) + ell(0, 0, 131, 67, 'none', f'stroke="{RED}" stroke-width="3.5"') + fat('FOLKÖL', 0, 24, 76, RED, 222) + fat('3,5%', 0, 52, 24, INK))
+A['h_rodfan'] = small(500, 400, 110, 56, fat('FAN', 0, 18, 48, BONE, 86))
+B['h_rodfan'] = (1085, 520, 340, 360, 0.98, 1, flake(0, -48, 118, BONE, 15) + fat('FAN VAD KALLT', 0, 160, 76, BONE, 316))
+A['h_lila'] = small(508, 404, 150, 100, g(grin(RED), 0, 0, -3, .60))
+MAP['h_salvia'] = slv(along(fat('HAGEL', 0, 34, 88, BONE, 290), 0, 300) + flake(0, 84, 30, BONE, 6), '')
+MAP['h_kol'] = slv(hoop(376, 28, BONE) + hoop(414, 28, ORNG))
+A['h_kol'] = small(510, 400, 130, 50, rect(-60, -21, 120, 42, ORNG, 3) + fat('PLOGBIL', 0, 14, 36, INK, 104))
+A['t_kladd'] = (360, 470, 310, 150, 1, 1, tag('KLADD', 0, 26, 72, INK, 14, 11, jit=.12) + path('M-140,56C-60,42 60,46 142,38', 'none', RED, 9))
+MAP['j_block'] = rect(0, 625, 1440, 14, RED) + rect(0, 639, 1440, 361, '#ddd5c2')  # skarven ligger under ärmhålet, annars blir den taggig
+B['j_block'] = (1085, 482, 310, 120, 1, 1, fat('HAGEL', 0, 40, 104, BONE, 280))
+
 def fold(im):
     """Tyget veckar sig mest i kanterna: ge de yttre bokstäverna mer plats och mitten lite mindre."""
     A = np.asarray(im).astype(np.float32); A[..., :3] *= A[..., 3:] / 255; w = A.shape[1]; x = np.linspace(-1, 1, w); s = np.clip((x * (1.15 - .15 * x * x) + 1) / 2 * (w - 1), 0, w - 1); i = s.astype(int); f = (s - i)[None, :, None]
@@ -277,4 +294,4 @@ def jobs(out_dir):
     return J
 def rects():
     """Rutorna så som de ska stå i scripts/rider/looks.gd."""
-    return {i: {n: 'Vector4(%.3f, %.3f, %.3f, %.3f)' % (D[i][0] / 1000, 1.8 - D[i][1] / 1000, D[i][2] * D[i][4] * XS * D[i][5] / 1000, D[i][3] * D[i][4] / 1000) for n, D in (('a', A), ('b', B)) if i in D} for i in {**MAP, **A}}
+    return {i: {n: 'Vector4(%.3f, %.3f, %.3f, %.3f)' % (D[i][0] / 1000, 1.8 - D[i][1] / 1000, D[i][2] * D[i][4] * XS * D[i][5] / 1000, D[i][3] * D[i][4] / 1000) for n, D in (('a', A), ('b', B)) if i in D} for i in {**MAP, **A, **B}}

@@ -176,6 +176,7 @@ def p_track():
     o = ''.join(rect(x, 0, 46, 900, BONE) + rect(x + (54 if s > 0 else -16), 0, 8, 900, BONE) for x, s in ((8, 1), (738, -1), (818, 1), (1546, -1)))
     return o + g(fat('HAGEL', 0, 0, 34, BONE, 92), 560, 90)
 def p_pipe(): return ''.join(rect(x, 0, 9, 900, RED) for x in (24, 758, 834, 1566)) + g(rect(-24, -11, 48, 22, BONE, 2) + fat('GNAG', 0, 6, 17, INK, 40), 1400, 60)
+def p_choklad(): return g(rect(-30, -13, 60, 26, BONE, 2) + fat('SLASK', 0, 9, 24, RED, 50), 1400, 60)
 
 # ---------------- vantar: vänster ritas vid x 0-160, höger 160-320
 LF, RF = (24, 47, 72, 96), (224, 248, 273, 296)
