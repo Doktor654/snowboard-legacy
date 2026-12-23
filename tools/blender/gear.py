@@ -37,6 +37,8 @@ def patch(T, c, d, right, w, h, thick=.004, r=.012, n=14, lift=.0012, shape=None
         for j in range(ny + 1):
             hit = T.ray_cast(Vector(o[i, j]), Vector(d), .30)
             if hit[0] is not None: V[i, j] = hit[0]; Nn[i, j] = hit[1]; ok[i, j] = True
+    djup = ((V - o) @ d)[ok]; ok &= (V - o) @ d < (np.median(djup) + .060 if len(djup) else 0)  # strålar som gick förbi och träffade andra benet räknas inte
+    for i, j in np.argwhere(~ok): hit = T.find_nearest(Vector(pts[i, j] + d * ((np.median(djup) if len(djup) else .12) - .12))); V[i, j], Nn[i, j] = hit[0], hit[1]; ok[i, j] = True  # utanför ytan: närmaste punkt på den, så att inga hörn sticker ut
     V[~ok] = pts[~ok]; Nn = np.where((Nn @ d)[..., None] > 0, -Nn, Nn); Nn[~ok] = -d
     for _ in range(even): V[1:-1, 1:-1] = .4 * V[1:-1, 1:-1] + .15 * (V[:-2, 1:-1] + V[2:, 1:-1] + V[1:-1, :-2] + V[1:-1, 2:]); Nn[1:-1, 1:-1] = Nn[1:-1, 1:-1] + .5 * (Nn[:-2, 1:-1] + Nn[2:, 1:-1] + Nn[1:-1, :-2] + Nn[1:-1, 2:]); Nn = un(Nn)
     e = np.minimum(w / 2 - np.abs(X), h / 2 - np.abs(Y)); q_ = np.hypot(np.maximum(np.abs(X) - w / 2 + r, 0), np.maximum(np.abs(Y) - h / 2 + r, 0)); e = np.where((np.abs(X) > w / 2 - r) & (np.abs(Y) > h / 2 - r), r - q_, e)

@@ -120,7 +120,7 @@ def kropp():
         ex = [bodyp] + ([P['pants'][0]] if n_ in TOP else [P['jacket_m'][0]] if n_ == 'pants' else [P['sag'][0]] if n_ == 'boxers' else [])
         hid = [p for p in P[n_] if n_ in ('pants', 'sag') and p['cover'].min() > .9]; rest = [p for p in P[n_] if not any(p is h for h in hid)]; tailor.ao(rest, ex, n=14)
         if hid: tailor.ao(hid, ex + rest, n=14)  # benfickor som kan döljas får inte skugga byxan
-        if n_ in ('pants', 'sag', 'boxers'): emit(rig, n_, P[n_], tailor.hipw); continue
+        if n_ in ('pants', 'sag', 'boxers'): emit(rig, n_, P[n_], lambda p, s=n_ == 'sag': tailor.hipw(p, s)); continue
         if base in ('tee', 'hoodie'):  # döljs under jackan: allt utom luva och halslinning
             for i, p in enumerate(P[n_]): p['cover'] = np.where(p['cover'] < -.5, 0, 1. if not (base == 'tee' and i == 1) else 0.)
         SH = None
@@ -152,7 +152,7 @@ def kropp():
                 SH['lyft_' + sd] = np.concatenate(O_)
             import sitt  # fållen lägger sig utanpå låren när höften böjs
             v0_ = P[n_][0]['v']; inner = [(np.concatenate([p['v'] for p in ps]), [[i + o for i in f] for p, o in zip(ps, np.cumsum([0] + [len(p['v']) for p in ps])) for f in np.asarray(p['q']).tolist()]) for ps in ([P['pants'], P['sag'] + P['boxers'][:1]] if n_[-1] != 'l' else [P['pants']])]
-            S_ = sitt.solve(n_, v0_, P[n_][0]['q'], P[n_][0]['W'], [(a, b, tailor.hipw(a)) for a, b in inner], am(v0_), un(tailor.K - tailor.H)); from mathutils.kdtree import KDTree
+            S_ = sitt.solve(n_, v0_, P[n_][0]['q'], P[n_][0]['W'], [(a, b, tailor.hipw(a, i == 1)) for i, (a, b) in enumerate(inner)], am(v0_), un(tailor.K - tailor.H)); from mathutils.kdtree import KDTree
             KD = KDTree(len(v0_)); [KD.insert(p, i) for i, p in enumerate(v0_)]; KD.balance(); al = np.concatenate([p['v'] for p in P[n_]]); nb = [KD.find_n(p, 4) for p in al]; ni = np.array([[x[1] for x in r] for r in nb]); gw = 1 / (np.array([[x[2] for x in r] for r in nb]) + .003); gw /= gw.sum(1, keepdims=True)
             for k_, D_ in S_.items(): SH[k_] = al + (D_[ni] * gw[..., None]).sum(1)
         emit(rig, n_, P[n_], shapes=SH)
@@ -170,7 +170,7 @@ def kropp():
     C_ = lambda v: np.arctan2(v[:, 1] - NP['foot.L'][1, 3], v[:, 0] - NP['foot.L'][0, 3]); bn = np.linspace(-np.pi, np.pi, 73); fall_ = np.full(73, 0.)  # byxfållens höjd runt vristen, den högsta av båda passformerna
     for n_ in ('pants', 'sag'):
         p = P[n_][0]; m_ = p['m']; b = np.unique(np.concatenate([l for l in tailor.loops(p['q'][(p['q'] < m_).all(1)]) if p['v'][l][:, 2].mean() < .3])); h = p['v'][b]; h = h[h[:, 1] > 0]; fall_ = np.maximum(fall_, [h[np.abs(np.angle(np.exp(1j * (C_(h) - t)))) < .12][:, 2].max(initial=0) for t in bn])
-    for p in L: p['cover'] = np.maximum.reduce([smooth(.165, .185, p['v'][:, 2]), smooth(.010, .016, p['v'][:, 2] - np.interp(C_(p['v']), bn, fall_) - .022 * np.clip(np.cos(C_(p['v'])), 0, 1)), smooth(-.045, -.060, local('foot.L', p['v'])[:, 1]) * (p['mat'] == 'boot')])  # allt ovanför byxfållen göms i byxbenet
+    for p in L: p['cover'] = np.maximum.reduce([smooth(.165, .185, p['v'][:, 2]), smooth(.010, .016, p['v'][:, 2] - np.interp(C_(p['v']), bn, fall_) - .022 * np.clip(np.cos(C_(p['v'])), 0, 1)), smooth(-.058, -.072, local('foot.L', p['v'])[:, 1]) * (p['mat'] == 'boot')])  # allt ovanför byxfållen göms i byxbenet
     tailor.ao(L, n=12, dist=.08); emit(rig, 'boots', [{**p, 'W': {'foot.L': np.ones(len(p['v']))}} for p in L] + [{**mirrored(p), 'W': {'foot.R': np.ones(len(p['v']))}} for p in L])
     huvud_(rig, P, bodyp)
     import board

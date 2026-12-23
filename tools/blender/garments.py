@@ -161,9 +161,9 @@ def pants():
 
 
 def sag_form(p):
-    """Häng utan påse: rak bak rakt ned från den låga linningen, ett öppet valv mellan benen och vidden i själva byxbenen."""
-    fr = np.array([1., 0, 0]); a = lambda t: lerp(H, K, t); b = lambda t: lerp(K, N, t); q = left(p); d = tube_z(q, [(.704, .080, .128, .012), (.745, .104, .172, .006), (.785, .117, .210, .003), (.824, .120, .224, .005), (.90, .120, .224, .005)]); d = sdf.smax(d, .706 + .022 * np.clip(1 - (q[:, 1] / .11) ** 2, 0, 1) - q[:, 2], .025)  # valvet är högst i mitten
-    return sdf.smin(d, sdf.chain(q, [a(.34), a(.60), a(.85), K + fr * .008, b(.35), b(.72), b(1.0), b(1.0) + np.array([.004, .006, -.10])], [.096, .106, .110, .113, .118, .127, .136, .142], .02), .080)
+    """Vanliga byxor som dragits ned: linningen sitter åt runt låren under rumpan, tyget följer kroppen och benen är två ben ända upp."""
+    fr = np.array([1., 0, 0]); a = lambda t: lerp(H, K, t); b = lambda t: lerp(K, N, t); q = left(p); d = tube_z(q, [(.728, .078, .150, .040), (.76, .094, .215, .038), (.80, .101, .232, .031), (.835, .103, .230, .026), (.90, .103, .230, .026)])
+    return sdf.smin(d, sdf.chain(q, [a(.20), a(.40), a(.85), K + fr * .006, b(.35), b(.72), b(1.0), b(1.0) + np.array([.004, .006, -.10])], [.102, .107, .106, .104, .105, .113, .122, .128], .02), .045)
 
 
 SAG_W = lambda p: .824 + .04 * p[:, 0]  # linningen hänger under rumpan
@@ -172,7 +172,7 @@ SAG_W = lambda p: .824 + .04 * p[:, 0]  # linningen hänger under rumpan
 @garment
 def sag():
     """Byxor med häng: låg midja, lågt gren och tyg som samlas över kängorna."""
-    v, q = build(sag_form, (-.28, -.52, .02), (.32, .52, .95), .0104, [lambda p: SAG_W(p) - p[:, 2], lambda p: p[:, 2] - hem_z(p) + .008]); pin = smooth(-.045, -.020, v[:, 2] - SAG_W(v))
+    v, q = build(sag_form, (-.28, -.52, .02), (.32, .52, .95), .0104, [lambda p: SAG_W(p) - p[:, 2], lambda p: p[:, 2] - hem_z(p)]); pin = smooth(-.045, -.020, v[:, 2] - SAG_W(v))
     return v, q, dict(pin=pin, off=0, boots=True, grow=.016, bend=70, relax=4, stiff=20, mass=.42, frames=34)
 
 

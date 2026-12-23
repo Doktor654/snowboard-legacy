@@ -13,7 +13,7 @@ const GRABS: Array[String] = ["nose", "tail", "melon", "indy", "method", "mute",
 const BOARD_MATS: Array[String] = ["board_top", "board_base", "board_edge", "binding"]
 const SIDES: Array[String] = ["L", "R"]
 ## Lagren inifrån och ut, i meter mot kameran (cloth.gdshader). Bara skillnaden mellan två plagg spelar roll.
-const LAYER := {"lining": -0.018, "skin": -0.012, "bust": -0.014, "boxer": -0.012, "boot": -0.012, "sole": -0.012, "lace": -0.012, "pants": 0.0, "buff": 0.006,
+const LAYER := {"lining": -0.018, "skin": -0.012, "bust": -0.014, "boxer": -0.012, "boot": -0.018, "sole": -0.012, "lace": -0.018, "pants": 0.0, "buff": 0.006,
 	"under": 0.012, "cord": 0.014, "metal": 0.014, "jacket": 0.012, "zip": 0.012, "glove": 0.0, "glove_cuff": 0.0}
 
 var rider: RiderBody

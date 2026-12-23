@@ -26,6 +26,7 @@ def solve(name, v, q, W, inner, sleeve, u0, margin=.007):
     from mathutils import Vector
     from mathutils.bvhtree import BVHTree
     from garments import edges
+    if os.environ.get('UTAN_SITT'): return {}  # snabb provbygge när bara byxorna ändras
     raw = open(os.path.join(HERE, 'poser.json')).read(); h = hashlib.md5(raw.encode() + open(os.path.abspath(__file__), 'rb').read())
     for a in [v] + [x[0] for x in inner]: h.update(np.round(a, 5).tobytes())
     f = os.path.join(ROOT, 'shots', 'blender', 'cloth', f'sitt_{name}_{h.hexdigest()[:10]}.npz')
