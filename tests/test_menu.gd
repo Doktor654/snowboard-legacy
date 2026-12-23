@@ -14,6 +14,9 @@ func focus() -> String:
 func run() -> void:
 	process_mode = PROCESS_MODE_ALWAYS
 	var m: Menu = main.menu
+	if part == "front":
+		await front(m)
+		return
 	await at(120, 0, 10.0); await secs(0.5)
 	await tap(JOY_BUTTON_START)
 	check(get_tree().paused and focus() == "Keep riding", "Start pausar (%s)" % focus())
@@ -250,3 +253,150 @@ func finished(m: Menu) -> void:
 
 func title(m: Menu) -> String:
 	return (m._page.get_child(0).get_child(0) as Label).text
+
+
+# ------------------------------------------------------------------ huvudmenyn (menu:front)
+
+## Väntar ut en övergång
+func calm(f: FrontMenu) -> void:
+	for i in 400:
+		await get_tree().process_frame
+		if not f.busy: break
+	await wait(0.05)
+
+func hints(f: FrontMenu) -> String:
+	return " ".join(f._hints.get_children().map(func(k: KeyHint) -> String: return k.shown()))
+
+func tint(r: RiderVisual) -> Color:
+	return r.mats["jacket"].get_shader_parameter("tint")
+
+func front(m: Menu) -> void:
+	var f := m.front
+	Game.data.look = Looks.DEFAULT.duplicate(); Game.data.best_score = 24850; Game.data.best_score_street = 18200; m.look_changed.emit()
+	check(not f.on and not get_tree().paused and main.cam.current, "tester börjar i backen, inte i menyn")
+	f.boot(); await calm(f); await wait(0.9)
+	check(f.on and get_tree().paused and f.page == "main" and focus() == "RIDE", "spelet startar i huvudmenyn på Ride (%s)" % focus())
+	check(f.stage.cam.current and not main.vis.visible and not main.hud.visible and main.comic.vis == f.stage.rider, "menyns kamera och åkare är framme, spelets är undan")
+	check(not f.wipe.visible, "färgen har dragits undan")
+	var r: MenuRider = f.stage.rider
+	check(r.grab_error() < 0.02 and r.foot_error() < 0.02, "handen ligger på brädan (%.3f m) och fötterna på snön (%.3f m)" % [r.grab_error(), r.foot_error()])
+	var worst := 0.0; var bad := ""
+	for i in 40: # genom hela den lilla rörelsen
+		await wait(0.12)
+		var rot := r.body_rotations()
+		for j: String in JointLimits.JOINTS:
+			if j.begins_with("ankle"): continue # räknas mot brädan under fötterna, och den står vid sidan nu
+			var e := JointLimits.excess(j, rot[JointLimits.JOINTS[j][0]], rot[JointLimits.JOINTS[j][1]])
+			if e > worst: worst = e; bad = j
+	check(worst < 6.0, "alla leder håller sig inom vad en kropp klarar (%.1f grader över i %s)" % [worst, bad])
+	# kontroll
+	var order: Array[String] = []
+	for i in 5: await tap(JOY_BUTTON_DPAD_DOWN); order.append(focus())
+	check(order == (["CHALLENGES", "LOCKER", "SETTINGS", "QUIT", "QUIT"] as Array[String]), "styrkors går rad för rad %s" % [order])
+	for i in 2: await tap(JOY_BUTTON_DPAD_UP)
+	left(0, -1); await wait(0.1); left(0); await wait(0.05)
+	check(focus() == "CHALLENGES", "spaken också (%s)" % focus())
+	await tap(JOY_BUTTON_B)
+	check(f.on and focus() == "QUIT", "B pekar på Quit men stänger inget")
+	await tap(JOY_BUTTON_START)
+	check(f.on and get_tree().paused, "Start gör inget i huvudmenyn")
+	# tangentbord och mus
+	await key(KEY_UP); await key(KEY_UP)
+	check(focus() == "LOCKER" and KeyHint.keys and "Enter" in hints(f), "piltangenter, och knapparna visar tangenter (%s)" % hints(f))
+	await wait(0.4); mouse(f.rows[0].get_global_rect().get_center(), Vector2(3, 0)); await wait(0.05)
+	check(focus() == "RIDE", "musen väljer rad (%s)" % focus())
+	await wait(0.4); await click(f.rows[0].get_global_rect().get_center()); await calm(f)
+	check(f.page == "pick" and focus() == "THE HILL", "klick på Ride öppnar banväljaren på banan man är på (%s)" % focus())
+	check(f.posters[0]._best.text == "Best run  24 850" and f.posters[1]._best.text == "Best run  18 200", "varje bana visar sitt eget bästa åk (%s, %s)" % [f.posters[0]._best.text, f.posters[1]._best.text])
+	await tap(JOY_BUTTON_DPAD_RIGHT)
+	check(focus() == "SLASKKÖPING" and "A" in hints(f).split(" "), "höger väljer nästa affisch (%s)" % focus())
+	await tap(JOY_BUTTON_DPAD_RIGHT); await key(KEY_LEFT)
+	check(focus() == "THE HILL", "vänsterpil tillbaka (%s)" % focus())
+	left(1); await wait(0.1); left(0); await wait(0.05)
+	check(focus() == "SLASKKÖPING", "spaken byter affisch (%s)" % focus())
+	await tap(JOY_BUTTON_B); await calm(f)
+	check(f.page == "main" and focus() == "RIDE" and main.course.id == "hill" and f.stage != null, "B går tillbaka utan att byta bana (%s)" % focus())
+	# garderoben: samma åkare byter kläder direkt
+	for i in 2: await tap(JOY_BUTTON_DPAD_DOWN)
+	await tap(JOY_BUTTON_A); await wait(0.1)
+	check(f.page == "sub" and m._sub == "locker" and focus().begins_with("Face") and m._model == r, "garderoben klär på åkaren som står där (%s)" % focus().replace("\n", " "))
+	await tap(JOY_BUTTON_RIGHT_SHOULDER); await tap(JOY_BUTTON_DPAD_DOWN)
+	var was := tint(r)
+	button(JOY_BUTTON_DPAD_RIGHT, true); await get_tree().process_frame; await get_tree().process_frame
+	var now := tint(r)
+	button(JOY_BUTTON_DPAD_RIGHT, false); await wait(0.05)
+	check(Game.data.look.jacket == 1 and now != was and tint(main.vis) == now, "jackan byts på en gång, på menyns åkare och i spelet")
+	await key(KEY_E)
+	check(m._tab == 2, "E byter flik på tangentbordet")
+	await key(KEY_Q); await key(KEY_Q); await key(KEY_Q)
+	check(m._tab == 3 and focus().begins_with("Board"), "Q går åt andra hållet, runt till brädan")
+	var deck: MeshInstance3D = r._deck.get_child(0)
+	var top := deck.get_surface_override_material(0)
+	var pic: Variant = top.get_shader_parameter("tex") if top is ShaderMaterial else null
+	await tap(JOY_BUTTON_DPAD_RIGHT); await wait(0.05)
+	check(r.parts["Board"].layers == 0 and Game.data.look.board == 1 and deck.get_surface_override_material(0) == r.parts["Board"].get_surface_override_material(0), "brädan i handen är den valda (%s)" % [pic])
+	var a := f.stage._spin; right(1); await wait(0.4); right(0); await wait(0.05)
+	check(f.stage._spin - a > 0.5, "höger spak vrider åkaren (%.2f rad)" % (f.stage._spin - a))
+	await tap(JOY_BUTTON_B); await wait(0.1)
+	check(f.page == "main" and focus() == "LOCKER" and not is_instance_valid(m._name), "tillbaka till raden man kom från (%s)" % focus())
+	await tap(JOY_BUTTON_DPAD_DOWN); await tap(JOY_BUTTON_A); await wait(0.1)
+	check(m._sub == "settings" and focus().begins_with("Stance"), "inställningarna öppnas (%s)" % focus())
+	await key(KEY_ESCAPE); await wait(0.1)
+	check(f.page == "main" and focus() == "SETTINGS" and get_tree().paused, "Esc går tillbaka (%s)" % focus())
+	for i in 2: await tap(JOY_BUTTON_DPAD_UP)
+	await tap(JOY_BUTTON_A); await wait(0.1)
+	check(m._sub == "challenges" and focus() == "Back" and m._page.visible and title(m).begins_with("Challenges"), "utmaningarna öppnas (%s)" % title(m))
+	await tap(JOY_BUTTON_A); await wait(0.1)
+	check(f.page == "main" and focus() == "CHALLENGES" and not m._page.visible, "Back går tillbaka (%s)" % focus())
+	await tap(JOY_BUTTON_Y); await wait(0.1)
+	check(m._sub == "locker", "Y går rakt till garderoben")
+	await tap(JOY_BUTTON_START); await wait(0.1)
+	check(f.page == "main" and get_tree().paused, "Start backar ut")
+	Pad.use(get_tree(), "ps4"); await wait(0.05)
+	check("Cross" in hints(f) and "Triangle" in hints(f), "PS4-namn i huvudmenyn (%s)" % hints(f))
+	Pad.use(get_tree(), "xbox")
+	# åk på samma bana
+	f.rows[0].grab_focus(); await tap(JOY_BUTTON_A); await calm(f); await tap(JOY_BUTTON_A)
+	check(f.busy, "färgen sveper in")
+	await tap(JOY_BUTTON_B); await calm(f); await wait(0.9)
+	check(not f.on and not get_tree().paused and main.cam.current and main.vis.visible and main.hud.visible and main.comic.vis == main.vis and f.stage == null, "affischen släpper ner en i backen")
+	check(rider.waiting and rider.state == RiderBody.State.GROUND and main.comic.scenery.process_mode == PROCESS_MODE_INHERIT and not f.wipe.visible, "åkaren väntar på toppen")
+	# pausen -> huvudmenyn
+	await at(200, 0, 12.0); await secs(0.4); await tap(JOY_BUTTON_START)
+	for i in 6: await tap(JOY_BUTTON_DPAD_DOWN)
+	check(focus() == "Main menu", "pausen har raden Main menu (%s)" % focus())
+	await tap(JOY_BUTTON_A); await calm(f); await wait(0.9)
+	check(f.on and get_tree().paused and focus() == "RIDE" and -rider.global_position.z < 20.0 and is_instance_valid(f.stage), "pausen leder till huvudmenyn och åket är slut")
+	# tillbaka till pausen: lappen är lika stor som innehållet varje gång
+	f.leave(); m.close(); await wait(0.1)
+	for i in 2:
+		m.open_pause(); await wait(0.1)
+		check(m._page.size.y >= (m._page.get_child(0) as Control).size.y and m._page.size.y > 400.0 and m._list.modulate.a == 1.0, "pausens lapp får plats med allt (%.0f px)" % m._page.size.y)
+		m.close(); await wait(0.1)
+	f.open(); await wait(0.1)
+	# byt bana: världen byggs om och man börjar åka direkt
+	m = await other(m, "street", JOY_BUTTON_DPAD_RIGHT); f = m.front
+	f.open(); await wait(0.1)
+	check(f.stage.rider.is_inside_tree() and f.rows[0]._sub.text == "Slaskköping by Night", "huvudmenyn står i staden (%s)" % f.rows[0]._sub.text)
+	m = await other(m, "hill", JOY_BUTTON_DPAD_LEFT); f = m.front
+	f.open(); await wait(0.1); f.leave(); m.close(); await wait(0.1)
+	check(not get_tree().paused and main.cam.current and main.vis.visible, "menyn lämnar inget efter sig")
+
+
+## Väljer den andra banan i menyn och bygger en ny värld, som när spelet laddar om
+func other(m: Menu, id: String, dir: JoyButton) -> Menu:
+	var hit := [0]
+	m.front.reload = func() -> void: hit[0] += 1
+	m.front.rows[0].grab_focus(); await tap(JOY_BUTTON_A); await calm(m.front)
+	await tap(dir); await tap(JOY_BUTTON_A)
+	for i in 600:
+		await get_tree().process_frame
+		if hit[0]: break
+	check(hit[0] == 1 and Game.data.course == id and FrontMenu.arrive == "ride" and not get_tree().paused and m.front._next.visible, "%s väljs och världen byggs om" % id)
+	main.queue_free(); await get_tree().process_frame; await get_tree().process_frame
+	main = load("res://scenes/main.tscn").instantiate(); main.course_id = id; add_child(main); rider = main.rider
+	await get_tree().physics_frame
+	await wait(1.4)
+	var n: Menu = main.menu
+	check(main.course.id == id and not n.front.on and FrontMenu.arrive == "" and rider.waiting and main.hud.visible and not n.front.wipe.visible, "framme: %s, redo att åka" % id)
+	return n

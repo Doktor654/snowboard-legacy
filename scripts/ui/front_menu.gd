@@ -66,13 +66,13 @@ func _build_main() -> void:
 	_grad.texture = g; _grad.set_anchors_and_offsets_preset(PRESET_FULL_RECT); _grad.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(_grad)
 	_main = _layer()
-	_logo = Control.new(); _logo.position = Vector2(88, 84); _logo.rotation = deg_to_rad(-5); _logo.scale = Vector2.ONE * 0.94
+	_logo = Control.new(); _logo.position = Vector2(88, 118); _logo.rotation = deg_to_rad(-5); _logo.scale = Vector2.ONE * 0.88
 	_main.add_child(_logo)
 	var blob := TextureRect.new(); blob.texture = load("res://assets/textures/menu/splat_1.png"); blob.modulate = Color(1.0, 1.9, 0.35); blob.scale = Vector2(0.62, 0.95); blob.position = Vector2(-70, 60)
 	blob.mouse_filter = MOUSE_FILTER_IGNORE; _logo.add_child(blob); blob.visible = false
 	var a := Tagg.new("SNOWBOARD", 168, Tagg.HOT, 0.8, true, 4); a.position = Vector2(0, 0); _logo.add_child(a)
 	var b := Tagg.new("LEGACY", 208, Tagg.CYAN, 1.0, true, 9); b.position = Vector2(150, 156); _logo.add_child(b)
-	var st := TextureRect.new(); st.texture = load("res://assets/textures/menu/star.png"); st.position = Vector2(a.size.x - 26, -62); st.scale = Vector2.ONE * 0.72; st.rotation = 0.2; st.mouse_filter = MOUSE_FILTER_IGNORE
+	var st := TextureRect.new(); st.texture = load("res://assets/textures/menu/star.png"); st.position = Vector2(a.size.x - 34, -44); st.scale = Vector2.ONE * 0.66; st.rotation = 0.2; st.mouse_filter = MOUSE_FILTER_IGNORE
 	_logo.add_child(st)
 	_rows = _layer(_main)
 	for r: Array in ROWS:
@@ -99,8 +99,11 @@ func _build_pick() -> void:
 	move_child(_bar, -1)
 	_wall = Wipe.new(load("res://assets/textures/menu/wall.png"))
 	_pick.add_child(_wall)
-	_head = Tagg.new("PICK YOUR SPOT", 140, Tagg.YEL, 1.0, true, 6); _head.position = Vector2(92, 26); _head.rotation = deg_to_rad(-1.5)
+	_head = Tagg.new("PICK YOUR SPOT", 116, Tagg.YEL, 1.0, true, 6); _head.position = Vector2(92, 24); _head.rotation = deg_to_rad(-1.5)
 	_pick.add_child(_head)
+	var gnag := TextureRect.new(); gnag.name = "Gnag"; gnag.texture = load("res://assets/textures/menu/gnag.png"); gnag.scale = Vector2.ONE * 0.5; gnag.mouse_filter = MOUSE_FILTER_IGNORE
+	_pick.add_child(gnag)
+	gnag.set_anchors_and_offsets_preset(PRESET_TOP_RIGHT); gnag.offset_left = -440; gnag.offset_top = 14
 	var rat := TextureRect.new(); rat.name = "Rat"; rat.texture = load("res://assets/textures/menu/rat.png"); rat.scale = Vector2.ONE * 0.52; rat.mouse_filter = MOUSE_FILTER_IGNORE
 	_pick.add_child(rat)
 	rat.set_anchors_and_offsets_preset(PRESET_BOTTOM_RIGHT); rat.offset_left = -300; rat.offset_top = -330; rat.rotation = 0.12
@@ -112,6 +115,7 @@ func _build_pick() -> void:
 			if not busy: drop_in(p.id))
 		_pick.add_child(p); posters.append(p)
 	_chain(posters, SIDE_LEFT, SIDE_RIGHT)
+	_pick.move_child(_head, -1) # rubriken ska alltid gå att läsa
 	_pick.visible = false
 
 
@@ -263,8 +267,9 @@ func show_pick() -> void:
 	_head.slam(0.20)
 	for p in posters: p.best(best_of(p.id))
 	_fill_bar([["A", "Enter", "Drop in", Tagg.LIME, Callable()], ["B", "Esc", "Back", Color("ff5a4a"), menu.back]])
-	var rat: Control = _pick.get_node("Rat"); rat.modulate.a = 0.0
-	create_tween().tween_property(rat, "modulate:a", 1.0, 0.12).set_delay(0.42)
+	for n: String in ["Rat", "Gnag"]:
+		var c: Control = _pick.get_node(n); c.modulate.a = 0.0
+		create_tween().tween_property(c, "modulate:a", 1.0, 0.12).set_delay(0.42)
 	var i := 0
 	for p in posters:
 		if p.id == menu.session.course.id: p.grab_focus()
@@ -295,7 +300,7 @@ func leave_pick() -> void:
 		var t := p.create_tween().set_parallel().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
 		t.tween_property(p, "scale", Vector2.ONE * 0.5, 0.16); t.tween_property(p, "modulate:a", 0.0, 0.16)
 	_head.still(); _head.visible = false
-	(_pick.get_node("Rat") as Control).modulate.a = 0.0
+	for n: String in ["Rat", "Gnag"]: (_pick.get_node(n) as Control).modulate.a = 0.0
 	menu.sound.play("slap", 0.4, 0.8)
 	_main.visible = true; _grad.visible = true
 	await _wall.reveal(0.36)

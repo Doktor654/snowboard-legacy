@@ -59,19 +59,14 @@ func _blend(sum: float, dt: float) -> void:
 		_rot[i] = skel.get_bone_rest(i).basis.get_rotation_quaternion()
 	var breath := sin(_t * 1.55)
 	var sway := sin(_t * 0.53) * 0.6 + sin(_t * 0.31 + 1.0) * 0.4
-	# tyngden på högerbenet, höften ut åt samma håll, axlarna tillbaka åt andra
-	_hips = Vector3(-0.01, 0.902 + breath * 0.0025 + bump * 0.6, 0.045 + sway * 0.012)
-	_add("hips", Vector3.BACK, 0.055 + sway * 0.012)
-	_add("hips", Vector3.UP, -0.10)
-	_add("spine", Vector3.BACK, -0.075 - sway * 0.012)
-	_add("spine", Vector3.RIGHT, -0.03)
-	_add("chest", Vector3.BACK, -0.045)
-	_add("chest", Vector3.UP, 0.16)
-	_add("chest", Vector3.RIGHT, breath * 0.016 - bump * 0.8)
-	_add("neck", Vector3.RIGHT, 0.05 - breath * 0.008)
-	_add("head", Vector3.UP, lerpf(-0.10, 0.34, glance) + sway * 0.05)
-	_add("head", Vector3.RIGHT, lerpf(0.02, 0.10, glance) - breath * 0.006 + bump * 0.9)
-	_add("head", Vector3.BACK, 0.07)
+	# Avslappnat: tyngden på högerbenet med höften utskjuten, axlarna lutar åt andra hållet, vänsterknät är mjukt.
+	# Var åttonde sekund ungefär flyttas tyngden lite. roll > 0 = överkroppen åt höger, yaw > 0 = vrids åt vänster, lean > 0 = bakåt.
+	_hips = Vector3(0.015, 0.893 + breath * 0.0025 + bump * 0.6, 0.072 + sway * 0.020)
+	_swing("hips", -0.13 - sway * 0.030, -0.14, 0.04)
+	_swing("spine", 0.12 + sway * 0.022, 0.06, 0.07)
+	_swing("chest", 0.11 + sway * 0.030 + bump * 0.3, 0.20 + sway * 0.02, -0.17 + breath * 0.014 - bump * 0.8)
+	_swing("neck", -0.05, 0.0, -0.07 - breath * 0.006)
+	_swing("head", -0.13 - sway * 0.035 - glance * 0.05, lerpf(-0.22, 0.34, glance) + sway * 0.06, 0.17 + breath * 0.008 + bump * 0.9 - glance * 0.05)
 	for s in SIDES: # axlarna lyfts i andetaget
 		_add("shoulder_" + s, Vector3.BACK, (breath * 0.010 + 0.02) * (1.0 if s == "R" else -1.0))
 	_free_arm(breath, sway)
@@ -79,11 +74,17 @@ func _blend(sum: float, dt: float) -> void:
 	_board(sway)
 
 
+## Vrider ett ben (och allt ovanför) i åkarens egna riktningar, oberoende av hur benet är byggt
+func _swing(bone: String, roll: float, yaw: float, lean: float) -> void:
+	var i: int = _b[bone]
+	_set_global_rot(i, Quaternion(Vector3.UP, yaw) * Quaternion(Vector3.RIGHT, roll) * Quaternion(Vector3.BACK, lean) * _global(i).basis.get_rotation_quaternion())
+
+
 ## Den fria armen hänger avslappnat med böjd armbåge
 func _free_arm(breath: float, sway: float) -> void:
-	_point("uarm_R", Vector3(-0.10 + sway * 0.015, -1.0, 0.24 + breath * 0.008), Vector3(-1.0, -0.1, 0.35))
-	_point("farm_R", Vector3(0.30 + sway * 0.02 + bump * 0.6, -1.0, 0.05), Vector3(-1.0, -0.2, 0.3))
-	_point("hand_R", Vector3(0.18, -1.0, 0.0), Vector3(-0.15, 0.0, -1.0))
+	_point("uarm_R", Vector3(-0.20 + sway * 0.03, -1.0, 0.36 + breath * 0.010), Vector3(-1.0, 0.0, 0.45))
+	_elbow("R", 0.62 + sway * 0.06 + bump * 0.6)
+	_point("hand_R", Vector3(0.16, -1.0, -0.16), Vector3(-0.15, 0.0, -1.0))
 
 
 ## Riktar ett ben: dir längs benet, z dit benets z ska peka
@@ -93,11 +94,16 @@ func _point(bone: String, dir: Vector3, z: Vector3) -> void:
 	_set_global_rot(_b[bone], Basis(x, y, x.cross(y)).get_rotation_quaternion())
 
 
+## Underarmen böjs rakt i armbågens gångjärn
+func _elbow(s: String, a: float) -> void:
+	_set_global_rot(_b["farm_" + s], _global(_b["uarm_" + s]).basis.get_rotation_quaternion() * Quaternion(Vector3.RIGHT, -a))
+
+
 func _stand() -> void:
 	for s in SIDES:
 		var sg := -1.0 if s == "L" else 1.0
-		var out := 0.30 if s == "L" else 0.16
-		var p := Vector3(0.10 if s == "L" else -0.05, 0.0, sg * (0.205 if s == "L" else 0.135))
+		var out := 0.48 if s == "L" else 0.14
+		var p := Vector3(0.17 if s == "L" else -0.03, 0.0, sg * (0.215 if s == "L" else 0.105))
 		p.y = ground.call(global_transform * p) - global_position.y
 		var rest: Transform3D = _foot_rest[s]
 		var toe := sg * -out - atan2(rest.basis.y.z, rest.basis.y.x) * -1.0
@@ -109,7 +115,7 @@ func _board(sway: float) -> void:
 	var foot := Vector3(0.20, 0.0, -0.64)
 	foot.y = ground.call(global_transform * foot) - global_position.y - 0.03
 	foot.y = clampf(foot.y, -0.12, 0.0) # i en brant backe sticks den ner i snön i stället för att stå högre än åkaren
-	var lean := 0.045 + sway * 0.012
+	var lean := 0.07 + sway * 0.012
 	var up := Vector3(-0.045, cos(lean), sin(lean)).normalized() # toppen lutar lite in mot åkaren
 	var face := Vector3(1.0, 0.0, 0.22).rotated(Vector3.UP, flip * TAU)
 	face = (face - up * face.dot(up)).normalized()
@@ -117,8 +123,8 @@ func _board(sway: float) -> void:
 	_deck.transform = Transform3D(b, foot + up * TIP)
 	_grab_hand = HOLD; _grab_w = 1.0
 	_grab_pt = foot + up * (TIP * 2.0 + 0.01) + Vector3(-0.01, 0.0, 0.03)
-	_point("uarm_L", Vector3(-0.55, -0.55, -0.8), Vector3(-1.0, -0.5, -0.2)) # armbågen bakom brädan
-	_point("farm_L", Vector3(0.55, 0.7, -0.5), Vector3(-1.0, 0.2, -0.4))
+	_point("uarm_L", Vector3(-0.45, -0.45, -0.8), Vector3(-0.6, -1.0, 0.1)) # armbågen bakom brädan
+	_elbow("L", 1.7)
 	_point("hand_L", Vector3(1.0, -0.12, -0.55), Vector3(-0.1, -1.0, 0.0))
 	for f: String in ["fing_L", "fing2_L", "thumb_L"]:
 		_rot[_b[f]] = _lib["grab_nose"][0][_b[f]]

@@ -1,5 +1,6 @@
 extends TestHarness
 ## Huvudmenyn på en bana: --shot front:street eller front:hill. Varje del: menyn, banväljaren, garderoben, inställningar.
+## front:street_10 och front:hill_21 ger samma sidor i 16:10 och 21:9, bara de viktigaste.
 
 func before() -> void:
 	main.course_id = part.get_slice("_", 0)
@@ -13,11 +14,19 @@ func pic(file: String, s: float) -> void:
 
 func run() -> void:
 	process_mode = PROCESS_MODE_ALWAYS
-	DisplayServer.window_set_size(Vector2i(1920, 1080)); main.panel.visible = false
+	DisplayServer.window_set_size({"10": Vector2i(1680, 1050), "21": Vector2i(1920, 823), "4": Vector2i(1280, 960)}.get(part.get_slice("_", 1), Vector2i(1920, 1080))); main.panel.visible = false
 	var m: Menu = main.menu; var f := m.front
 	m.set_process_input(false); m.set_process_unhandled_input(false)
 	Game.data.best_score = 24850; Game.data.best_score_street = 18200
 	f.open(); await pic("main", 2.6)
+	if part.contains("_"):
+		f.show_pick(); await pic("pick", 1.8)
+		f.back(); await get_tree().create_timer(0.6).timeout
+		f.choose("locker"); m._locker_tab(2); await pic("hatt", 1.3); m._locker_tab(1); await pic("jacka", 1.3)
+		m.back(); f.choose("settings"); await pic("settings", 0.7)
+		m.back(); f.choose("challenges"); await pic("challenges", 0.7)
+		f.leave(); m.open_pause(); await pic("paus", 0.5)
+		return
 	f.rows[2].grab_focus(); await pic("rad", 0.7)
 	f.show_pick(); await pic("vagg", 0.2); await pic("pick", 1.6)
 	f.side(-1 if main.course.id == "street" else 1); await pic("pick2", 1.2)

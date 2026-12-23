@@ -264,7 +264,7 @@ func _quit() -> void:
 func _page_new(t: String) -> VBoxContainer:
 	_clear(_page)
 	_page.visible = true
-	_page.reset_size()
+	_page.reset_size.call_deferred() # efter att innehållet lagts in, annars blir lappen kvar i fel storlek
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 8)
 	_page.add_child(v)
@@ -412,6 +412,7 @@ func _locker_tab(i: int) -> void:
 func _show_item(ch: Chooser) -> void:
 	_name.put(ch.item_name(), Looks.TITLES[ch.cat])
 	_name.pivot_offset = Vector2.ZERO # vänsterkanten ligger still när namnet byter längd
+	if front.on: _name.position = Vector2(clampf(_root.size.x * 0.5 + 180.0 - _name.get_combined_minimum_size().x, 655.0, 740.0), _root.size.y - 200.0) # håller sig till vänster om åkaren
 	_frame = CLOSE.get(ch.cat, FULL)
 	if front.on: front.stage.frame = "head" if _frame == HEAD else ("waist" if _frame == WAIST else ("board" if ch.cat == "board" else "full"))
 

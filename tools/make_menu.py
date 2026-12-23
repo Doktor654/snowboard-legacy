@@ -88,10 +88,9 @@ for j in range(H // bh + 1):
         for (px, py) in ((X0, Y0), (X1 - 3, Y0), (X0, Y1 - 3), (X1 - 3, Y1 - 3)): lum[py:py + 3, px:px + 3] = rgb('#21153f')
 lum *= (.90 + .20 * N + .25 * (big - .5))[..., None]; y, x = np.mgrid[0:H, 0:W]; g_ = 13; u, v = (x + y) / 1.4142 / g_, (x - y) / 1.4142 / g_; r = np.hypot(u % 1 - .5, v % 1 - .5) * g_
 edge = np.clip(np.hypot((x - W / 2) / (W * .56), (y - H * .46) / (H * .62)) - .55, 0, 1); lum *= (1.18 - .75 * edge)[..., None]; dots = np.clip(6.4 * np.clip(edge * 1.5, 0, 1) - r + .5, 0, 1); lum = lum * (1 - .55 * dots[..., None]) + rgb('#140c2c') * .55 * dots[..., None]
-def stencil(c, op): return dict(f='grunge', op=op)
 def tagg(s, x, y, size, c, w): return fat(s, x + 9, y + 11, size, INK, w, INK, size * .22, an='start') + fat(s, x, y, size, PAP, w, PAP, size * .17, an='start') + fat(s, x, y, size, INK, w, INK, size * .085, an='start') + fat(s, x, y, size, c, w, an='start')
-ov = g(tagg('GNAG', 0, 0, 150, LIME, 350) + drips(20, 330, 0, LIME, 8, 30, 110, 7, 3), 1770, 190, 7, 1)
-ov += g(tag('SLASK', 0, 0, 74, CYAN, 9, 5, slant=.2), 250, 1130, -6, 1, op=.55) + g(tag('RÅTTA 03', 0, 0, 44, HOT, 6, 7, slant=.1), 1180, 72, 3, 1, op=.55) + g(tag('FOLKÖL', 0, 0, 52, YEL, 7, 9, slant=.15), 1960, 640, 8, 1, op=.45)
+render([(OUT + 'gnag.png', g(tagg('GNAG', 0, 0, 150, LIME, 350) + drips(20, 330, 0, LIME, 8, 30, 110, 7, 3), 34, 180, 7, 1, f='rough'), 440, 350, 880, 700, None)], 1)
+ov = g(tag('SLASK', 0, 0, 74, CYAN, 9, 5, slant=.2), 250, 1130, -6, 1, op=.55) + g(tag('RÅTTA 03', 0, 0, 44, HOT, 6, 7, slant=.1), 1180, 72, 3, 1, op=.55) + g(tag('FOLKÖL', 0, 0, 52, YEL, 7, 9, slant=.15), 1960, 640, 8, 1, op=.45)
 ov += g(path('M-60,30L-66,-34L-30,-4L0,-48L30,-4L66,-34L60,30Z', 'none', YEL, 9), 1690, 90, -14, .6, op=.8) + g(path('M-90,0L70,0M30,-34L74,0L30,34', 'none', PAP, 9), 120, 680, -78, .7, op=.35) + g(flake(0, 0, 70, CYAN, 8), 1140, 1130, 12, 1, op=.4)
 ov += splat(1700, 1180, 60, HOT, 5, 30).replace('/>', ' opacity=".55"/>') + splat(90, 330, 50, CYAN, 8, 26).replace('/>', ' opacity=".45"/>')
 os.makedirs('shots/menu', exist_ok=True); render([('shots/menu/klotter.png', g(ov, f='rough'), W, H, W, H, None)], 1)

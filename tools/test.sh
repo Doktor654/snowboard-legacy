@@ -2,7 +2,7 @@
 # sh tools/test.sh svit[:del] ...   Utan argument körs allt. Importerar en gång, stannar vid kodfel,
 # kör sedan delarna parallellt (högst 6 åt gången).
 cd "$(dirname "$0")/.." || exit 1
-[ $# -eq 0 ] && set -- poses ride air:a air:b grab rail course:left course:right challenges:run challenges:jumps challenges:chain challenges:rules stuck graffiti toon menu music smooth:ride smooth:bail carry:flat carry:kick carry:rail carry:spin angle flow:ride flow:edges butter:still butter:ride butter:spin butter:land butter:pop butter:smooth butter:bail bail:ground bail:air bail:hard bail:grab
+[ $# -eq 0 ] && set -- poses ride air:a air:b grab rail course:left course:right challenges:run challenges:jumps challenges:chain challenges:rules stuck graffiti toon menu menu:front music smooth:ride smooth:bail carry:flat carry:kick carry:rail carry:spin angle flow:ride flow:edges butter:still butter:ride butter:spin butter:land butter:pop butter:smooth butter:bail bail:ground bail:air bail:hard bail:grab
 err=$(timeout 100 sh tools/godot.sh --headless --import 2>&1 | grep -E -A1 'SCRIPT ERROR|Parse Error|^ERROR.*res://|WARNING.*GDScript' | head -30)
 if [ -n "$err" ]; then echo "KODFEL:"; echo "$err"; exit 1; fi
 printf '%s\n' "$@" | xargs -P 6 -I{} sh -c '
