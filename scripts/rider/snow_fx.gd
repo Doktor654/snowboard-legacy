@@ -224,7 +224,7 @@ func _process(dt: float) -> void:
 		var plow := m.dot(v) # så fort kanten skrapar i sidled
 		var toside := signf(plow) if absf(plow) > 1.2 else -signf(rider.lean) # utåt i svängen
 		m *= toside if toside != 0.0 else 1.0
-		var scrape := absf(plow)
+		var scrape := absf(plow) + rider.slash * 9.0 + rider.laid * 3.0
 		var cut := e * e * spd # ren carve: kanten skär och kastar mindre
 		var pow_ := rider.in_powder * spd
 		var throw := scrape * 0.62 + cut * 0.26 + pow_ * 0.16

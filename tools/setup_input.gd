@@ -29,6 +29,7 @@ func _init() -> void:
 		"tweak_left": [_axis(JOY_AXIS_TRIGGER_LEFT, 1), _key(KEY_Q)],
 		"tweak_right": [_axis(JOY_AXIS_TRIGGER_RIGHT, 1), _key(KEY_E)],
 		"jump": [_btn(JOY_BUTTON_A), _key(KEY_SPACE)],
+		"style": [_btn(JOY_BUTTON_RIGHT_SHOULDER), _key(KEY_U)],
 		"revert": [_btn(JOY_BUTTON_B), _key(KEY_F)],
 		"marker_set": [_btn(JOY_BUTTON_BACK), _key(KEY_T)],
 		"marker_go": [_btn(JOY_BUTTON_Y), _key(KEY_R)],

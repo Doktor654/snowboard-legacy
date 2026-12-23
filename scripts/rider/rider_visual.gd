@@ -9,7 +9,9 @@ const THIGH := 0.43
 const SHIN := 0.40
 const UARM := 0.285
 const FARM := 0.265
-const GRABS: Array[String] = ["nose", "tail", "melon", "indy", "method", "mute", "stalefish", "seatbelt"]
+const GRABS: Array[String] = ["nose", "tail", "melon", "indy", "method", "mute", "stalefish", "seatbelt", "rocket", "dracula", "truck", "japan", "nuclear", "roast", "crail"]
+## Grepp där hela brädan vinklas: grader nos upp och hälsidan upp. Bara bilden, fysiken märker inget
+const GRAB_TILT := {RiderInput.Grab.ROCKET: Vector2(42, 0), RiderInput.Grab.DRACULA: Vector2(26, 0), RiderInput.Grab.JAPAN: Vector2(8, 38), RiderInput.Grab.NUCLEAR: Vector2(14, 10), RiderInput.Grab.CRAIL: Vector2(-14, 0)}
 const BOARD_MATS: Array[String] = ["board_top", "board_base", "board_edge", "binding"]
 const SIDES: Array[String] = ["L", "R"]
 ## Lagren inifrån och ut, i meter mot kameran (cloth.gdshader). Bara skillnaden mellan två plagg spelar roll.
@@ -55,6 +57,9 @@ var _grab_w := 0.0
 var _let_go := 1.0 ## 0 = släppte nyss en grab: armarna sätts i rörelse mjukt i stället för med ett ryck
 var _grab_hand := ""
 var _grab_pt := Vector3.ZERO
+var _tip := Vector2.ZERO
+var _grab_two := false ## Båda händerna håller i brädan
+var _grab_pt2 := Vector3.ZERO
 var _rag: Ragdoll
 var _anim_rot: Array[Quaternion] = []
 var _anim_hips := Vector3.ZERO
@@ -63,6 +68,7 @@ var _rag_hips := Vector3.ZERO
 var _rag_xf := Transform3D.IDENTITY
 var _t := 0.0
 var _spliff: Spliff
+var _bit: MouthBit
 var _lift: Array = [] ## [mesh, form, namn] för tyget under armarna och fållen över låren
 
 
@@ -240,6 +246,10 @@ func apply_look(look: Dictionary) -> void:
 		if _spliff == null: _spliff = Spliff.new(); skel.add_child(_spliff)
 		_spliff.setup(self, face_i)
 	if _spliff: _spliff.visible = it.buff.mesh == "spliff"
+	if it.buff.mesh in MouthBit.KINDS:
+		if _bit == null: _bit = MouthBit.new(); skel.add_child(_bit)
+		_bit.setup(self, face_i, it.buff.mesh)
+	if _bit: _bit.visible = it.buff.mesh in MouthBit.KINDS
 	# hud, ögon, hår
 	var hc: Vector3 = it.haircol.col
 	for n: String in ["skin", "face", "bust"]:
@@ -347,6 +357,7 @@ func _targets() -> Dictionary:
 			g[("carve_toe" if toe else "carve_heel") + sx] = clampf(a * 1.6, 0.0, 1.0) * (1.0 - deep)
 			g[("deep_toe" if toe else "deep_heel") + sx] = deep
 			_mix(g, "tuck" + sx, rider.tuck * 0.9)
+			_mix(g, ("eurocarve" if (rider.laid_side > 0.0) == lead_l else "layback") + sx, smoothstep(0.0, 1.0, rider.laid))
 			if rider.brake > 0.05:
 				_mix(g, ("carve_heel" if (rider.brake_side > 0.0) == lead_l else "carve_toe") + sx, rider.brake)
 			_mix(g, "stoked" + sx, smoothstep(0.0, 0.3, _stoked) * smoothstep(1.0, 0.85, _stoked) * (1.0 - a) * 0.9)
@@ -375,6 +386,8 @@ func _targets() -> Dictionary:
 			var sl := absf(sin(rider.grind.turn))
 			g["grind" + sx] = 1.0 - sl
 			g["slide" + sx] = sl
+			_mix(g, ("noseslide" if ((rider.grind.shift > 0.0) == is_goofy()) == lead_l else "tailslide") + sx, sl * clampf(absf(rider.grind.shift) / GrindState.REACH, 0.0, 1.0))
+			if rider.grind.end != 0.0 and sl < 0.5: _press_pose(g, lead_l, sx)
 			_mix(g, "crouch" + sx, rider.crouch * 0.8)
 			_mix(g, "wobble" + sx, smoothstep(0.55, 1.0, absf(rider.grind.balance)) * 0.8)
 		RiderBody.State.BAIL:
@@ -389,7 +402,7 @@ func is_goofy() -> bool:
 
 ## Vikten över änden som är nere. L sitter vid modellens nos (minus z).
 func _press_pose(g: Dictionary, lead_l: bool, sx: String) -> void:
-	_mix(g, ("nose_press" if (_model_end() < 0.0) == lead_l else "tail_press") + sx, press_weight(rider.flex) if rider.butter or rider.state == RiderBody.State.AIR else 0.0)
+	_mix(g, ("nose_press" if (_model_end() < 0.0) == lead_l else "tail_press") + sx, press_weight(rider.flex) if rider.butter or rider.state != RiderBody.State.GROUND else 0.0)
 
 
 ## Kroppen går före: höften är över änden innan brädan är färdigböjd
@@ -466,6 +479,7 @@ func _process(dt: float) -> void:
 	_feet()
 	if _grab_w > 0.01:
 		_reach(_grab_hand, _grab_pt, smoothstep(0.0, 1.0, _grab_w))
+		if _grab_two: _reach("R" if _grab_hand == "L" else "L", _grab_pt2, smoothstep(0.0, 1.0, _grab_w))
 	if rider and ((_rag and _rag.active) or rider.recover > 0.0) and force_pose == "":
 		_ragdoll_layer(dt)
 	_commit()
@@ -540,17 +554,22 @@ func _place(dt: float) -> void:
 	_dip_go = lerpf(_dip_go, minf(dip, 0.3), 1.0 - exp(-40.0 * dt))
 	_dip = lerpf(_dip, _dip_go, 1.0 - exp(-40.0 * dt))
 	pos.y += _dip
-	_arch = lerpf(_arch, -BoardFlex.low(_curve) if rider.state == RiderBody.State.GROUND else 0.0, 1.0 - exp(-24.0 * dt))
+	_arch = lerpf(_arch, -BoardFlex.low(_curve) if rider.state == RiderBody.State.GROUND or rider.state == RiderBody.State.GRIND else 0.0, 1.0 - exp(-24.0 * dt))
 	pos += up0 * _arch
 	var air := rider.state == RiderBody.State.AIR
 	var goal := minf(clampf(rider.air_time / 0.18, 0.0, 1.0), clampf(rider.land_eta / 0.22, 0.0, 1.0)) if air else 0.0
 	_pivot = lerpf(_pivot, goal, 1.0 - exp(-14.0 * dt))
+	var tip: Vector2 = GRAB_TILT.get(rider.grab, Vector2.ZERO) * smoothstep(0.12, 0.45, rider.land_eta) if air else Vector2.ZERO
+	_tip = _tip.lerp(tip, 1.0 - exp(-9.0 * dt))
+	if _tip.length_squared() > 0.01:
+		q = q * Quaternion(Vector3.RIGHT, deg_to_rad(_tip.x) * (1.0 if rider.lead_left() else -1.0)) * Quaternion(Vector3.BACK, -deg_to_rad(_tip.y))
 	var up := q * Vector3.UP
 	pos += (Vector3.UP - up) * RiderBody.COM * _pivot + up * maxf(0.0, 0.78 - _hips.y) * 0.75 * _pivot
 	# kantning: brädan reser sig på kanten men skär aldrig ner i snön
 	var e := rider.lean * 0.62 if rider.state == RiderBody.State.GROUND else (rider.grind.balance * 0.4 if rider.state == RiderBody.State.GRIND else 0.0)
 	if rider.state == RiderBody.State.GROUND:
 		e += rider.brake * rider.brake_side * -0.32 + rider.slip * 0.4
+	if rider.laid > 0.0: e = lerpf(e, rider.laid_side * (0.96 if (rider.laid_side > 0.0) == rider.lead_left() else 0.87), smoothstep(0.0, 1.0, rider.laid))
 	_edge = lerpf(_edge, e, 1.0 - exp(-16.0 * dt))
 	var travel := RiderBody.yaw_dir(rider.heading)
 	var axis := (travel - up * travel.dot(up)).normalized() if rider.state != RiderBody.State.AIR else -Basis(q).z
@@ -603,7 +622,7 @@ func _springs(dt: float) -> void:
 	_add("chest", Vector3.RIGHT, -_sink * 0.9)
 	for s in SIDES: # armarna gungar lite för sig
 		var sg := 1.0 if s == "L" else -1.0
-		var free := 1.0 - smoothstep(0.0, 0.7, _grab_w) if s == _grab_hand else 1.0 # handen som håller i brädan gungar inte
+		var free := 1.0 - smoothstep(0.0, 0.7, _grab_w) if s == _grab_hand or _grab_two else 1.0 # handen som håller i brädan gungar inte
 		_add("uarm_" + s, Vector3.RIGHT, (_arm_v * 0.10 + _twist * 0.4 * sg + sin(_t * 2.1 + sg) * 0.03) * free)
 		_add("farm_" + s, Vector3.RIGHT, (_arm_v * 0.08 + sin(_t * 2.7 + sg * 2.0) * 0.04) * free)
 
@@ -669,6 +688,8 @@ func _grab_target(dt: float) -> void:
 			_grab_w = 0.0; _grab_go = 0.0
 		_grab_hand = hand
 		_grab_pt = Vector3(m.point[0], m.point[1], m.point[2] if lead_l else -m.point[2])
+		_grab_two = m.has("point2")
+		if _grab_two: _grab_pt2 = Vector3(m.point2[0], m.point2[1], m.point2[2] if lead_l else -m.point2[2])
 		if not _curve.is_empty(): _grab_pt = BoardFlex.xf(_curve, _grab_pt.z) * _grab_pt
 	_grab_go = lerpf(_grab_go, 1.0 if on else 0.0, 1.0 - exp(-rider.t.grab_speed * 1.9 * dt))
 	_grab_w = lerpf(_grab_w, _grab_go, 1.0 - exp(-rider.t.grab_speed * 1.9 * dt))

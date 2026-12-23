@@ -14,7 +14,12 @@ var time := 0.0
 var turn := 0.0 ## Brädans vinkel mot färdriktningen
 var turn_to := 0.0
 var turn_v := 0.0 ## Hur fort brädan vrids just nu
+var end := 0.0 ## Änden som bär: 1 = brädans nos, -1 = svansen, 0 = mitten
+var nose := false ## Och om det är den främre änden
+var shift := 0.0 ## Så långt brädan skjutits längs sig själv, meter
+var over := false ## Kom in med bakänden över räcket: lipslide i stället för boardslide
 var _seed := 0.0
+const REACH := 0.55
 
 
 func start(b: RiderBody, r: GrindRail) -> void:
@@ -29,6 +34,11 @@ func start(b: RiderBody, r: GrindRail) -> void:
 	turn = wrapf(RiderBody.dir_yaw(-Basis(b.cur_q).z) - RiderBody.dir_yaw(_travel()), -PI, PI)
 	# närmaste kvarts varv: 0/180 = 50-50, +-90 = boardslide
 	turn_to = roundf(turn / (PI * 0.5)) * PI * 0.5
+	end = 0.0; shift = 0.0; over = false
+	if is_slide():
+		var from := (b.left_at - r.at(r.closest(b.left_at))).dot(right) # sidan man hoppade från
+		var front := (-Basis(b.cur_q).z).dot(right) * (-1.0 if b.switch_stance else 1.0)
+		over = absf(from) > 0.35 and from * front > 0.0
 	balance = clampf(lat * 0.5 + randf_range(-0.12, 0.12), -0.35, 0.35)
 	balance_v = 0.0
 	turn_v = 0.0
@@ -62,14 +72,15 @@ func step(b: RiderBody, dt: float) -> Result:
 	var was := turn
 	turn = lerpf(turn, turn_to, 1.0 - exp(-t.rail_turn_speed * dt))
 	turn_v = (turn - was) / dt
+	_end_step(b, dt)
 	var travel := _travel()
 	b.velocity = travel * absf(spd)
 	b.heading = RiderBody.dir_yaw(travel)
 	var right := travel.cross(Vector3.UP).normalized()
-	b.global_position = rail.at(clampf(dist, 0.0, rail.length)) + right * lat + Vector3.UP * 0.02
+	b.global_position = rail.at(clampf(dist, 0.0, rail.length)) + right * lat + Vector3.UP * 0.02 + travel.rotated(Vector3.UP, turn) * shift
 	# balans: omvänd pendel som blir svårare med tiden, lugnare på bred box
 	var ease_in := smoothstep(0.0, 0.5, time)
-	var hard := (0.55 if rail.kind == GrindRail.Kind.BOX else 1.0) * (1.0 + t.balance_harder * time) * ease_in
+	var hard := (t.press_harder if end != 0.0 else 1.0) * (0.55 if rail.kind == GrindRail.Kind.BOX else 1.0) * (1.0 + t.balance_harder * time) * ease_in
 	var noise := sin(time * 2.3 + _seed) + 0.6 * sin(time * 5.1 + _seed * 2.0)
 	balance_v += (balance * t.balance_fall * 3.0 * hard + noise * t.balance_wobble * hard \
 		+ b.inp.steer.x * t.balance_control) * dt
@@ -82,6 +93,17 @@ func step(b: RiderBody, dt: float) -> Result:
 	if dist <= 0.0 or dist >= rail.length:
 		return Result.END
 	return Result.ON
+
+
+## Spaken framåt lägger vikten på främre änden, bakåt på den bakre. På tvären skjuts brädan så att räcket hamnar under änden.
+func _end_step(b: RiderBody, dt: float) -> void:
+	var y := b.inp.steer.y
+	if absf(y) < (0.35 if end != 0.0 else 0.55) or time < 0.12: end = 0.0
+	else:
+		nose = y < 0.0
+		end = 1.0 if nose else -1.0
+		if (b.switch_stance if is_slide() else cos(turn_to) < 0.0): end = -end
+	shift = lerpf(shift, -end * REACH if is_slide() else 0.0, 1.0 - exp(-11.0 * dt))
 
 
 func orientation() -> Quaternion:

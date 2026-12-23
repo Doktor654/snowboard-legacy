@@ -1,5 +1,6 @@
 """Poser: önskad stil per pose, sedan optimeras hela kroppen så att lederna håller sig inom JointLimits, handen når greppet
-och armar, ben och bål inte går in i varandra. Kör: blender -b -P tools/blender/poses.py [-- namn ...] -> data/poses.json"""
+och armar, ben och bål inte går in i varandra. Kör: blender -b -P tools/blender/poses.py [-- namn ...] -> läggs in i data/poses.json
+I delar: -- namn ... del0/4 (och 1/4 osv samtidigt) -> shots/poser_0_4.json, sedan -- ihop4 som lägger in delarna."""
 import sys, os, json, math, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
@@ -71,8 +72,8 @@ KEYS = ['px', 'py', 'pz', 'hy', 'hp', 'hr', 'cy', 'cp', 'cr', 'ly', 'lp', 'lr'] 
 IX = {k: i for i, k in enumerate(KEYS)}
 
 
-def fk(T, hand=None):
-    """T: (B, n) -> matriser och ledpunkter. hand: (sida, handens matris, handledens punkt) låser greppet."""
+def fk(T, hands=()):
+    """T: (B, n) -> matriser och ledpunkter. hands: [(sida, handens matris, handledens punkt)] låser greppen, en eller båda händerna."""
     g = lambda k: T[:, IX[k]]; M, P = {}, {}; B = len(T); vec = lambda m, v: (m @ np.asarray(v)[..., None])[..., 0]
     p = np.stack([g('px'), g('py'), g('pz')], -1); hr = rot('Z', g('hy')) @ rot('X', g('hr')) @ rot('Y', g('hp')); rel = lambda k: rot('Z', g('cy') * k) @ rot('X', g('cr') * k) @ rot('Y', g('cp') * k); half = hr @ rel(.45); cr = hr @ rel(1.0)
     M['hips'] = hr @ R0['hips']; P['hips'] = p; P['spine'] = p + vec(hr, O0['spine'] - O0['hips']); M['spine'] = half @ R0['spine']; P['chest'] = P['spine'] + vec(half, O0['chest'] - O0['spine']); M['chest'] = cr @ R0['chest']; f = lambda q: P['chest'] + vec(cr, q - O0['chest'])
@@ -82,7 +83,7 @@ def fk(T, hand=None):
         a = p + vec(hr, O0['thigh.' + s] - O0['hips']); t = FEET[s][1]; pole = np.stack([np.cos(g('kn' + s) * D), sg * np.sin(g('kn' + s) * D), 0 * a[:, 0]], -1); k, e = two(a, np.broadcast_to(t, a.shape), THIGH, SHIN, pole)
         P['thigh.' + s] = a; P['shin.' + s] = k; P['foot.' + s] = np.broadcast_to(t, a.shape); M['thigh.' + s] = fr(k - a, e); M['shin.' + s] = fr(t - k, e); M['foot.' + s] = np.broadcast_to(FEET[s][0] @ R0['foot.' + s], (B, 3, 3))
         cl = cr @ rot('Z', sg * g('fw' + s)) @ rot('X', sg * g('up' + s)); s0 = f(O0['shoulder.' + s]); ua = s0 + vec(cl, O0['uarm.' + s] - O0['shoulder.' + s]); P['shoulder.' + s] = s0; M['shoulder.' + s] = cl @ R0['shoulder.' + s]; P['uarm.' + s] = ua
-        locked = hand is not None and hand[0] == s
+        hand = next((h for h in hands if h[0] == s), None); locked = hand is not None
         w = np.broadcast_to(hand[2], a.shape) if locked else np.stack([g('ax' + s), g('ay' + s), g('az' + s)], -1)
         # armbågens riktning: runt linjen axel-handled, 0 = rakt ner, + = utåt/bakåt
         ln = un(w - ua); dn = -Z - ln * (ln @ -Z)[:, None]; bk = -(cr @ X); bk = bk - ln * (bk * ln).sum(-1, keepdims=True); e0 = un(dn * .8 + bk * .8); e1 = np.cross(ln, e0) * sg; sw = g('sw' + s)[:, None] * D; pole = e0 * np.cos(sw) + e1 * np.sin(sw)
@@ -103,7 +104,23 @@ def segdist(a, b, c, d):
     u, v, w = b - a, d - c, a - c; A, B_, C, D_, E_ = (u * u).sum(-1), (u * v).sum(-1), (v * v).sum(-1), (u * w).sum(-1), (v * w).sum(-1); den = A * C - B_ * B_ + 1e-9; s = np.clip((B_ * E_ - C * D_) / den, 0, 1); t = np.clip((B_ * s + E_) / (C + 1e-9), 0, 1); s = np.clip((B_ * t - D_) / (A + 1e-9), 0, 1); return np.linalg.norm(a + u * s[:, None] - c - v * t[:, None], axis=-1)
 
 
-def cost(T, T0, W, hand):
+def plane(kind):
+    """Snön i brädans rum när brädan står på kant. kind: grader, + = tåsidan. Ger punkt och normal (bort från snön)."""
+    a = abs(kind) * D; sg = np.sign(kind); return np.array([sg * BW, 0, .012]), np.array([-sg * np.sin(a), 0, np.cos(a)])
+
+
+# så nära snön får kroppens delar komma, i meter
+CLEAR = {'hips': .165, 'chest': .165, 'neck': .12, 'head': .15, 'top': .13, 'uarm.L': .09, 'uarm.R': .09, 'farm.L': .065, 'farm.R': .065, 'hand.L': .045, 'hand.R': .045, 'palm.L': .030, 'palm.R': .030, 'tip.L': .022, 'tip.R': .022, 'shin.L': .095, 'shin.R': .095}
+
+
+def snow_cost(M, P, snow):
+    """Aldrig under snön. snow: (grader, handen som släpar i snön)."""
+    o, n = plane(snow[0]); s = snow[1]; P = {**P, **{'tip.' + q: P['hand.' + q] + M['hand.' + q][..., 1] * .165 for q in 'LR'}}; d = lambda k: (P[k] - o) @ n
+    c = sum(np.maximum(0, r - d(k)) ** 2 for k, r in CLEAR.items()) * 60000
+    return c + ((d('palm.' + s) - .032) ** 2 + (d('tip.' + s) - .026) ** 2) * 30000 + 25 * (1 + M['hand.' + s][..., 2] @ n)
+
+
+def cost(T, T0, W, hand, snow=None):
     M, P = fk(T, hand); c = (((T - T0) / W) ** 2).sum(-1); pen = 0
     for n, (_, _, a, b) in JOINTS.items():
         s, t = measure(n, M); pen = pen + np.maximum(0, s - a + 3) ** 2 + np.maximum(0, t - b + 3) ** 2
@@ -117,13 +134,14 @@ def cost(T, T0, W, hand):
         for q in 'LR': th = (P['thigh.' + q] + (P['shin.' + q] - P['thigh.' + q]) * .25, P['shin.' + q]); col = col + hit(*fa, *th, .150) + hit(*fa, P['shin.' + q], P['foot.' + q], .135) + .5 * hit(*th, *chest, .205 if False else .185)
         col = col + hit(*fa, *chest, .205) + hit(*fa, *belly, .195) + hit(P['uarm.' + s] + (P['farm.' + s] - P['uarm.' + s]) * .5, P['farm.' + s], *chest, .19) + hit(*fa, P['head'], P['top'], .165)
     col = col + hit(P['farm.L'], P['palm.L'], P['farm.R'], P['palm.R'], .13) + hit(P['shin.L'], (P['shin.L'] + P['foot.L']) / 2, P['shin.R'], (P['shin.R'] + P['foot.R']) / 2, .20)
+    if snow: c = c + snow_cost(M, P, snow)
     return c + .25 * pen + 9000 * col * 4
 
 
-def solve(T0, W, hand=None, it=260):
-    T = T0.copy(); m = np.zeros_like(T); v = np.zeros_like(T); n = len(T); st = W * .045; I = np.eye(n); best = (1e18, T)
+def solve(T0, W, hand=(), it=260, snow=None, start=None):
+    T = (T0 if start is None else start).copy(); m = np.zeros_like(T); v = np.zeros_like(T); n = len(T); st = W * .045; I = np.eye(n); best = (1e18, T)
     for i in range(it):
-        h = W * .01; c = cost(np.concatenate([T[None], T + I * h, T - I * h]), T0, W, hand)
+        h = W * .01; c = cost(np.concatenate([T[None], T + I * h, T - I * h]), T0, W, hand, snow)
         if c[0] < best[0]: best = (c[0], T.copy())
         g = (c[1:n + 1] - c[n + 1:]) / (2 * h) * W; m = .85 * m + .15 * g; v = .95 * v + .05 * g * g; T = T - st * (1 - i / it) ** .7 * 2.2 * m / (np.sqrt(v) + 1e-6)
     return best[1], best[0]
@@ -153,10 +171,18 @@ P_ = {
  # press: höften över änden som ligger mot snön, andra benet långt. press = vilken ände (1 = nos, -1 = svans)
  'nose_press': dict(press=1, p=(-.09, .60, .60), h=(20, 14, -16), c=(18, 10, -4), l=(82, -4, 0), L=(.16, 1.14, .66), R=(-.16, -.06, 1.22), swR=40, upR=12, kn=30, f=.3),
  'tail_press': dict(press=-1, p=(-.09, -.60, .60), h=(2, 12, 18), c=(6, 8, 10), l=(74, 2, 0), L=(.10, -.02, 1.24), R=(-.02, -1.14, .66), swL=40, upL=12, kn=30, f=.3),
+ # lagda svängar: snow = (kantvinkel, + är tåsidan, handen som släpar), se plane()
+ 'eurocarve': dict(snow=(55, 'R'), p=(.44, .0, .77), h=(8, 38, 2), c=(24, -6, 8), l=(84, 0, -30), L=(.86, .68, 1.26), R=(.86, -.52, 1.02), swL=40, swR=60, upL=14, fwL=4, kn=14, wfR=0, f=.15),
+ 'layback': dict(snow=(-50, 'R'), p=(-.29, -.02, .47), h=(14, -14, 4), c=(20, -4, 8), l=(76, 0, 10), L=(-.02, .62, 1.04), R=(-.62, -.52, .62), swL=45, swR=30, upL=8, kn=24, wfR=-20, f=.2),
+ # räcket ligger tvärs under nosen eller svansen, färden går åt sidan
+ 'noseslide': dict(p=(-.08, .38, .56), h=(8, 20, -14), c=(-4, 12, 2), l=(4, 8, 0), L=(.12, .98, .86), R=(-.02, -.28, 1.20), swL=45, swR=45, upR=12, kn=28, f=.25),
+ 'tailslide': dict(p=(-.08, -.38, .56), h=(-4, 20, 14), c=(10, 12, -2), l=(6, 8, 0), L=(.02, .28, 1.22), R=(.18, -.98, .84), swL=45, swR=45, upL=12, kn=28, f=.25),
  'stoked': dict(p=(-.045, 0, .82), h=(8, 6, 0), c=(8, 2, 0), l=(40, -4, 0), L=(.16, .30, 1.66), R=(.10, -.38, .86), upL=22, swL=30, f=1.0),
 }
 GX = BW + .006; GZ = .062
-def edge(sx, sy=0): return un(np.array([-sx * .42, -sy * .42, -.90])), un(np.array([-sx * .9, -sy * .9, -.42]))  # fingrarna ner, handflatan mot brädan
+def edge(sx, sy=0, over=0):
+    if over: return un(np.array([sx * .75, sy * .75, -.65])), un(np.array([-sx * .65, -sy * .65, -.75]))  # handen kommer över brädan från andra sidan: fingrarna ut över kanten
+    return un(np.array([-sx * .42, -sy * .42, -.90])), un(np.array([-sx * .9, -sy * .9, -.42]))  # fingrarna ner, handflatan mot brädan
 G = {  # hand, punkt, stil
  'nose': ('L', (0, .752, .098), (0, 1), dict(p=(-.06, .07, .50), h=(12, 30, -10), c=(14, 24, -14), l=(66, 6, 0), R=(-.10, -.58, 1.06), f=.3)),
  'tail': ('R', (0, -.752, .098), (0, -1), dict(p=(-.06, -.07, .50), h=(-2, 30, 10), c=(-10, 24, 14), l=(62, 4, 0), L=(.04, .62, 1.10), f=.3)),
@@ -166,6 +192,14 @@ G = {  # hand, punkt, stil
  'mute': ('L', (GX, .07, GZ), (1, 0), dict(p=(-.13, .0, .49), h=(10, 36, 0), c=(8, 24, -8), l=(68, 4, 0), R=(-.08, -.62, 1.08), kn=30, f=.3)),
  'stalefish': ('R', (-GX, -.08, GZ), (-1, 0), dict(p=(.02, .03, .50), h=(-14, 18, 4), c=(-18, 14, 14), l=(52, 4, 0), L=(.18, .62, 1.08), kn=18, f=.3)),
  'seatbelt': ('L', (.150, -.42, .070), (1, 0), dict(p=(-.12, -.10, .48), h=(-12, 38, 6), c=(-24, 26, 8), l=(10, 8, 0), R=(-.24, -.52, .98), kn=30, f=.3)),
+ 'japan': ('L', (GX, .41, GZ), (1, 0), dict(p=(.06, .0, .43), h=(8, -4, -26), c=(-4, -26, -24), l=(56, -14, 0), R=(-.26, -.50, 1.14), upR=12, knL=-4, knR=14, hold='hp cp cr', f=.2)),
+ 'nuclear': ('R', (-GX, .43, GZ), (-1, 0, 1), dict(p=(-.06, .06, .50), h=(34, 30, -8), c=(40, 26, -10), l=(84, 6, 0), L=(-.44, .30, 1.16), swL=20, kn=26, f=.3)),
+ 'roast': ('R', (-GX, .02, GZ), (-1, 0, 1), dict(p=(-.17, .03, .50), h=(6, 40, 2), c=(-4, 30, 8), l=(50, 4, 0), L=(-.04, .64, 1.02), kn=36, hold='cy', f=.3)),
+ 'crail': ('R', (GX, .43, GZ), (1, 0), dict(p=(-.10, .16, .50), h=(26, 34, -10), c=(26, 26, -10), l=(78, 6, 0), L=(-.32, .56, 1.10), swL=40, kn=26, f=.3)),
+ # två händer: vänster och höger
+ 'rocket': ('LR', ((-.118, .70, .075), (.118, .70, .075)), ((-.7, .7), (.7, .7)), dict(p=(-.08, .32, .50), h=(40, 30, -14), c=(34, 26, -10), l=(80, -6, 0), kn=24, f=.3)),
+ 'dracula': ('LR', ((-.132, -.65, .068), (.132, -.65, .068)), ((-1, 0), (1, 0)), dict(p=(-.06, -.32, .45), h=(44, -12, 22), c=(44, -10, 22), l=(84, -8, 0), swL=0, swR=0, kn=20, f=.3)),
+ 'truck': ('LR', ((-GX, .08, GZ), (GX, .0, GZ)), ((-1, 0), (1, 0)), dict(p=(-.04, .0, .48), h=(36, 24, 0), c=(36, 24, 0), l=(82, 4, 0), kn=30, f=.3)),
 }
 WT = dict(px=.05, py=.05, pz=.05, hy=12, hp=14, hr=10, cy=12, cp=12, cr=10, ly=16, lp=10, lr=12); WA = dict(ax=.09, ay=.09, az=.09, sw=30, up=10, fw=10, wf=22, wd=14, wt=35, kn=14)
 
@@ -174,7 +208,8 @@ def vec_of(s):
     s = {**BASE, **s}; T = np.zeros(len(KEYS)); W = np.zeros(len(KEYS))
     for k, v in zip(KEYS[:12], [*s['p'], *s['h'], *s['c'], *s['l']]): T[IX[k]] = v; W[IX[k]] = WT[k]
     for S in 'LR':
-        for k, v in dict(ax=s[S][0], ay=s[S][1], az=s[S][2], sw=s['sw' + S], up=s['up' + S], fw=s['fw' + S], wf=s['wf' + S], wd=s['wd' + S], wt=s['wt' + S], kn=s['kn']).items(): T[IX[k + S]] = v; W[IX[k + S]] = WA[k]
+        for k, v in dict(ax=s[S][0], ay=s[S][1], az=s[S][2], sw=s['sw' + S], up=s['up' + S], fw=s['fw' + S], wf=s['wf' + S], wd=s['wd' + S], wt=s['wt' + S], kn=s.get('kn' + S, s['kn'])).items(): T[IX[k + S]] = v; W[IX[k + S]] = WA[k]
+    for k in s.get('hold', '').split(): W[IX[k]] *= .4  # det här bär stilen: håll hårt i det
     return T, W, s
 
 
@@ -183,11 +218,14 @@ def fingers(f):  # 0 = öppen, 1 = knuten näve (grader för knoge, led, tumme)
 
 
 def make(name, spec, grab=None):
-    T0, W, s = vec_of(spec); hand = None; FEET.update(press_feet(s['press']) if 'press' in s else FLAT)
-    if grab: h, pt, (sx, sy) = grab; y, z = edge(sx, sy); H = fr(y[None], z[None])[0]; hand = (h, H, np.array(pt) - H @ (GRIP * [1, 1, 1]))
-    T, c = solve(T0, W, hand); M, P = fk(T[None], hand); M = {k: v[0] for k, v in M.items()}; worst = max(max(a - l[2], b - l[3]) for n, l in JOINTS.items() for a, b in [[float(v[0]) for v in measure(n, {k: v[None] for k, v in M.items()})]])
-    err = max(float(P['gap.' + S][0]) for S in 'LR'); f = {S: (.80 if grab and grab[0] == S else s['f']) for S in 'LR'}
-    print(f'{name:18s} kostnad {c:7.1f}  led {worst:6.1f}  glapp {err * 1000:4.0f} mm  höft {P["hips"][0].round(2)}  handled {float(P["wsw.L"][0]):.0f}/{float(P["wsw.R"][0]):.0f} vrid {float(P["wtw.L"][0]):.0f}/{float(P["wtw.R"][0]):.0f}', flush=True)
+    T0, W, s = vec_of(spec); hand = []; snow = s.get('snow'); FEET.update(press_feet(s['press']) if 'press' in s else FLAT)
+    for h, pt, e in grab or (): y, z = edge(*e); H = fr(y[None], z[None])[0]; hand.append((h, H, np.array(pt) - H @ GRIP))
+    start = None
+    if 'near' in s: B0_ = vec_of(s['near'])[0]; start = solve(B0_, W, hand)[0] + (T0 - B0_) * .5  # tweaken utgår från grundgreppets lösning, så att kroppen inte byter sida
+    T, c = solve(T0, W, hand, 600 if snow or len(hand) > 1 else 260, snow, start); M, P = fk(T[None], hand); M = {k: v[0] for k, v in M.items()}; worst = max((max(a - l[2], b - l[3]), n) for n, l in JOINTS.items() for a, b in [[float(v[0]) for v in measure(n, {k: v[None] for k, v in M.items()})]])
+    err = max(float(P['gap.' + S][0]) for S in 'LR'); f = {S: (.80 if any(h[0] == S for h in hand) else s['f']) for S in 'LR'}
+    miss = [np.linalg.norm(P['hand.' + h][0] + M['hand.' + h] @ GRIP - pt) * 1000 for h, pt, _ in grab or ()]; low = min((float((P[k][0] - plane(snow[0])[0]) @ plane(snow[0])[1]), k) for k in CLEAR if k in P) if snow else ''
+    print(f'{name:18s} kostnad {c:7.1f}  led {worst[0]:6.1f} {worst[1]:10s}  glapp {err * 1000:4.0f} mm  höft {P["hips"][0].round(2)}  handled {float(P["wsw.L"][0]):.0f}/{float(P["wsw.R"][0]):.0f} vrid {float(P["wtw.L"][0]):.0f}/{float(P["wtw.R"][0]):.0f}  hand fel {" ".join(f"{m:.0f}" for m in miss)} mm  snö {low}', flush=True)
     return dict(M=M, hips=P['hips'][0], f=f)
 
 
@@ -207,19 +245,37 @@ def out(o):
     h = o['hips']; return dict(hips=[round(float(v), 5) for v in (h[0], h[2], -h[1])], rot=r)
 
 
+def grips(h, pt, e):
+    """Ett eller två grepp: [(hand, punkt, kant)]"""
+    return [(h, pt, e)] if len(h) == 1 else list(zip(h, pt, e))
+
+
+def save(res):
+    """Lägger in poserna och alla grepp i data/poses.json, resten av filen rörs inte."""
+    path = os.path.join(ROOT, 'data', 'poses.json'); d = json.load(open(path)); d['poses'].update(res)
+    for n, (h, pt, e, _) in G.items(): d['grabs'][n] = {k + (str(i + 1) if i else ''): v for i, (a, p, _) in enumerate(grips(h, pt, e)) for k, v in (('hand', a), ('point', [p[0], p[2], -p[1]]))}
+    json.dump(d, open(path, 'w'), separators=(',', ':')); print('sparade', len(res), 'av', len(d['poses']))
+
+
 def specs():
     A = [(n, s, None) for n, s in P_.items()]
     for n, (h, pt, e, s) in G.items():
-        A.append(('grab_' + n, s, (h, pt, e)))
+        hold = grips(h, pt, e); A.append(('grab_' + n, s, hold))
         for tn, d in (('a', 1), ('b', -1)):  # tweak: brädan och benen trycks åt ena hållet, överkroppen håller emot
-            q = {**BASE, **s}; q['p'] = (q['p'][0], q['p'][1] - .13 * d, q['p'][2] + .03); q['h'] = (q['h'][0] + 14 * d, q['h'][1], q['h'][2] + 16 * d); q['c'] = (q['c'][0], q['c'][1], q['c'][2] - 14 * d); A.append((f'grab_{n}_{tn}', q, (h, pt, e)))
+            q = {**BASE, **s}; q['p'] = (q['p'][0], q['p'][1] - .13 * d, q['p'][2] + .03); q['h'] = (q['h'][0] + 14 * d, q['h'][1], q['h'][2] + 16 * d); q['c'] = (q['c'][0], q['c'][1], q['c'][2] - 14 * d)
+            if 'hold' in s: q['near'] = s
+            A.append((f'grab_{n}_{tn}', q, hold))
     return A
 
 
 if __name__ == '__main__':
-    want = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []; t = time.time(); path = os.path.join(ROOT, 'data', 'poses.json'); res = {}
+    want = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []; t = time.time(); res = {}; file = lambda i, n: os.path.join(ROOT, 'shots', f'poser_{i}_{n}.json')
+    if want and want[0][:4] == 'ihop':
+        for i in range(int(want[0][4:])): res.update(json.load(open(file(i, want[0][4:]))))
+        save(res); sys.exit()
     part = next((w for w in want if w.startswith('del')), None); want = [w for w in want if not w.startswith('del')]; A = [a for a in specs() if not want or any(a[0].startswith(w) for w in want)]
     if part: i, n = map(int, part[3:].split('/')); A = A[i::n]
     for n, s, g in A: o = make(n, s, g); res[n] = out(o); res[n + '_sw'] = out(mirror(o))
-    if part: json.dump(res, open(os.path.join(ROOT, 'shots', f'poser_{part[3:].replace("/", "_")}.json'), 'w'))
+    if part: json.dump(res, open(file(*part[3:].split('/')), 'w'))
+    else: save(res)
     print('TID', round(time.time() - t, 1), len(A))

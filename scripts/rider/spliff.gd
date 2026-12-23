@@ -42,7 +42,7 @@ func setup(vis: RiderVisual, face_i: int) -> void:
 	if get_child_count() == 0: _build()
 	var b := vis.skel.find_bone("head")
 	bone_idx = b
-	if not _at.has(face_i): _at[face_i] = vis.skel.get_bone_global_rest(b).affine_inverse() * _mouth(vis.parts.face, face_i)
+	find(vis, face_i)
 	var rest := vis.skel.get_bone_global_rest(b).basis.inverse()
 	var out := (rest * Vector3(1.0, -0.07, 0.40)).normalized() # framåt, lite ut åt sidan och lite hängande
 	var stick: Node3D = get_child(0)
@@ -52,8 +52,14 @@ func setup(vis: RiderVisual, face_i: int) -> void:
 	_lips.transform = Transform3D(Basis(side, ahead, side.cross(ahead)), _at[face_i] + rest * Vector3(0.006, 0, -SIDE))
 
 
+## Munnens läge i huvudets rum, räknas ut en gång per ansikte
+static func find(vis: RiderVisual, face_i: int) -> Vector3:
+	if not _at.has(face_i): _at[face_i] = vis.skel.get_bone_global_rest(vis.skel.find_bone("head")).affine_inverse() * _mouth(vis.parts.face, face_i)
+	return _at[face_i]
+
+
 ## Mitt i springan mellan läpparna, vid läpparnas yta
-func _mouth(m: MeshInstance3D, face_i: int) -> Vector3:
+static func _mouth(m: MeshInstance3D, face_i: int) -> Vector3:
 	var best := Vector3(0.10, MOUTH, SIDE); var top := -INF
 	var mesh: ArrayMesh = m.mesh
 	for s in mesh.get_surface_count():
@@ -90,12 +96,12 @@ func _build() -> void:
 		add_child(o)
 
 
-func _mat(col: String) -> StandardMaterial3D:
+static func _mat(col: String) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new(); m.albedo_color = Color(col); m.roughness = 0.95
 	return m
 
 
-func _part(to: Node3D, r0: float, r1: float, long: float, at: float, m: Material) -> void:
+static func _part(to: Node3D, r0: float, r1: float, long: float, at: float, m: Material) -> void:
 	var c := CylinderMesh.new(); c.bottom_radius = r0; c.top_radius = r1; c.height = long; c.radial_segments = 14; c.rings = 1; c.material = m
 	var i := MeshInstance3D.new(); i.mesh = c; i.position.y = at; to.add_child(i)
 

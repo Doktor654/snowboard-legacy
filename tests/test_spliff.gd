@@ -51,3 +51,9 @@ func run() -> void:
 	check(us < 700.0, "kostar %.0f µs per bild" % us)
 	vis.apply_look(look.merged({"buff": 0}, true)); await ticks(2)
 	check(not s.visible, "av igen")
+	for k in MouthBit.KINDS: # tandpetare, klubba och snus sitter i samma mun och byts rent
+		vis.apply_look(look.merged({"buff": Looks.ITEMS.buff.find_custom(func(d: Dictionary) -> bool: return d.mesh == k)}, true)); await ticks(4)
+		var b := vis._bit
+		check(b.visible and not s.visible and b.kind == k and b._in.position.distance_to(Spliff._at[Looks.index("face", look)]) < 0.0001 and b._in.get_child_count() > 0, "%s sitter i munnen" % k)
+	vis.apply_look(look.merged({"buff": 0}, true)); await ticks(2)
+	check(not vis._bit.visible, "allt av igen")

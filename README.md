@@ -13,15 +13,16 @@ animationer med Python i Blender, texturer, ljud och musik med Python.
 
 | Knapp | På snön | I luften | På rail |
 |---|---|---|---|
-| Vänster spak | sväng, fram = tuck, bak = broms | spin och flip | balans |
+| Vänster spak | sväng, fram = tuck, bak = broms | spin och flip | balans, fram / bak = vikten på nosen / svansen |
 | A | håll och släpp = ollie | | hoppa av |
 | Höger spak | titta runt | grab, släpp före landning | |
 | LT / RT | butter: tryck ner svansen / nosen, spaken snurrar, A poppar ur | tweaka graben | vrid brädan (boardslide) |
+| RB | i en sväng: Eurocarve / Layback, med broms: Slash | med höger spak: svårare grepp | |
 | B | revert till switch | | |
 | Back / Y | sätt marker / tillbaka till marker | | |
 | Start | paus, utmaningar, garderob, inställningar | | |
 
-Tangentbord: WASD, IJKL (höger spak), Q/E, Space, F, T, R, Esc.
+Tangentbord: WASD, IJKL (höger spak), Q/E, U (RB), Space, F, T, R, Esc.
 
 ## Om känslan är fel
 

@@ -93,6 +93,12 @@ extends Resource
 @export_range(0.0, 5.0, 0.05) var butter_drag := 0.6 ## Fart som en press kostar
 @export_range(0.0, 1.0, 0.01) var butter_steer := 0.6 ## Sväng med lite spak under pressen
 
+@export_group("Stil")
+@export_range(3.0, 25.0, 0.5) var lay_speed := 9.0 ## Så fort måste man åka för att lägga ner svängen
+@export_range(0.5, 2.0, 0.01) var lay_steer := 1.15 ## Tätare sväng nerlagd
+@export_range(0.0, 8.0, 0.1) var bonk_pop := 3.0 ## Studs från en tunna
+@export_range(1.0, 3.0, 0.05) var press_harder := 1.35 ## Svårare balans på änden av brädan
+
 @export_group("Graffiti")
 @export_range(1.0, 15.0, 1.0) var graffiti_streak := 5.0 ## Så många tricks i combon innan färgen kommer
 @export_range(1.0, 30.0, 0.5) var graffiti_life := 6.0 ## Sekunder innan färgen börjar försvinna

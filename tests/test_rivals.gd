@@ -56,6 +56,7 @@ func _run(seed_: int) -> void:
 			var p := r.global_position; var h := f.height(p.x, p.z)
 			deep = maxf(deep, h - p.y); out = maxf(out, absf(p.x - f.center(-p.z)) - f.half(-p.z))
 			if r.state == RiderBody.State.BAIL: high = maxf(high, p.y - h)
+	await until(func() -> bool: return rv.list.all(func(r: Rival) -> bool: return r.state != RiderBody.State.BAIL), 5.0) # två kan krocka precis efter mål
 	for r in rv.list:
 		print("  %-11s %s %.0f s, poäng %d, %d trick, %d fall, s=%.0f" % [r.info.name, "i mål" if r.done else "INTE I MÅL", r.time, r.score(), got[r.info.name], r.bails, r.s()])
 		fell += r.bails; up += int(stood[r.info.name])

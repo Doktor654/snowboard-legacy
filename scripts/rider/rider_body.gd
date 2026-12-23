@@ -20,6 +20,9 @@ signal butter_ended(popped: bool)
 signal grab_started(grab: RiderInput.Grab)
 signal grab_ended(grab: RiderInput.Grab)
 signal teleported
+signal bonked ## Brädan nuddade toppen av något hårt
+signal laid_down(toe: bool, time: float) ## En nerlagd sväng är över
+signal slashed
 
 const COM := 0.9
 const UP := Vector3.UP
@@ -51,6 +54,12 @@ var crouch := 0.0
 var in_powder := 0.0
 var revert_t := 0.0 ## 1 -> 0 medan brädan svingas runt
 var revert_dir := 1.0
+var laid := 0.0 ## 0..1, hur långt ner i snön kroppen lagt sig i svängen (RB)
+var laid_time := 0.0
+var laid_side := 1.0 ## 1 = höger
+var slash := 0.0 ## 1 -> 0 efter en slash, för snön
+var _slash_ok := true
+var _bonk_wait := 0.0
 var _press_buf := 9.0
 var _release_buf := 9.0
 var _release_charge := 0.0
@@ -69,6 +78,7 @@ var air_time := 0.0
 var land_eta := 9.0
 var land_n := UP
 var from_rail := false
+var left_at := Vector3.ZERO ## Här lämnade man marken
 var _kept := false ## Vinkeln från avstampet hålls tills spelaren vrider själv
 var _flip_armed := false
 var _air_tick := 0
@@ -165,6 +175,7 @@ func place(pos: Vector3, yaw: float, sw := false) -> void:
 	cur_q = _ground_q()
 	prev_q = cur_q; prev_pos = global_position; prev_recover = recover
 	yaw_rate = 0.0; wind = 0.0; _lean_v = 0.0; _brake_v = 0.0; _ease = 0.0; _up_left = 0.0
+	laid = 0.0; laid_time = 0.0; slash = 0.0; _slash_ok = true; _bonk_wait = 0.0
 	_drop_butter()
 	flex = 0.0; prev_flex = 0.0; _flex_v = 0.0; _goal = 0.0; focus = Vector3.ZERO; prev_focus = Vector3.ZERO
 	cur_q = _ground_q(); prev_q = cur_q
@@ -205,6 +216,7 @@ func step(dt: float) -> void:
 		State.GRIND: _grind(dt)
 		State.BAIL: _bail(dt)
 	_flex_step(dt)
+	_lay_step(dt)
 	if state == State.GROUND:
 		var by := _board_yaw()
 		if time_in_state > 0.0:
@@ -226,6 +238,16 @@ static func dir_yaw(d: Vector3) -> float:
 
 func nose_yaw() -> float:
 	return heading + (PI if switch_stance else 0.0)
+
+
+## Höger fot fram? De andra åkarna har sin egen, se rival.gd
+func is_goofy() -> bool:
+	return Game.data.goofy
+
+
+## Vänster fot främst just nu
+func lead_left() -> bool:
+	return switch_stance == is_goofy()
 
 
 func speed() -> float:
@@ -290,7 +312,7 @@ func _ground(dt: float) -> void:
 		brake = lerpf(brake, 0.85 if spd > 0.8 else 0.0, 1.0 - exp(-4.0 * dt))
 	var hs := clampf(spd / t.turn_high_speed, 0.0, 1.0)
 	var rate := lerpf(t.turn_low, t.turn_high, sqrt(hs)) * steer_s
-	rate *= lerpf(1.0, t.charge_steer, charge) * (1.0 - 0.35 * tuck) * smoothstep(-0.5, 2.5, spd)
+	rate *= lerpf(1.0, t.lay_steer, laid) * lerpf(1.0, t.charge_steer, charge) * (1.0 - 0.35 * tuck) * smoothstep(-0.5, 2.5, spd)
 	heading -= rate * dt
 	_up_left = maxf(0.0, _up_left - dt)
 	if (spd < 3.5 or _up_left > 0.0) and absf(x) < 0.2 and not butter and not inp.jump: # nästan stilla eller nyss uppe: vänd lugnt nedför
@@ -483,6 +505,7 @@ func _take_off(v: Vector3) -> void:
 	var hd := Vector3(v.x, 0, v.z)
 	var travel := hd.normalized() if hd.length() > 0.5 else yaw_dir(heading)
 	air_right = travel.cross(UP).normalized()
+	left_at = global_position
 	air_time = 0.0
 	land_eta = 9.0
 	_air_peak = 0.0
@@ -525,6 +548,7 @@ func _air(dt: float) -> void:
 	_orbit(spin_rate * dt)
 	_grab_step(dt)
 	_rail_magnet(dt)
+	_bonk(dt)
 	_move(dt)
 	if state != State.AIR:
 		return
@@ -841,6 +865,8 @@ func _flex_step(dt: float) -> void:
 	var way := _press_dir
 	if butter:
 		goal = absf(_press_want())
+	elif state == State.GRIND and grind.end != 0.0 and not grind.is_slide(): # press på räcket
+		goal = 0.7; way = grind.end
 	elif state == State.AIR and land_eta < 0.3 and air_time > 0.2 and grab == RiderInput.Grab.NONE and _press_want() != 0.0:
 		# änden sträcks ner strax före landningen, så att den möter snön först
 		goal = absf(_press_want()) * 0.4 * smoothstep(0.3, 0.05, land_eta)
@@ -864,6 +890,42 @@ func _flex_step(dt: float) -> void:
 	if arm == 0.0 and absf(_lever) + absf(_lever_v) < 0.0005:
 		_lever = 0.0; _lever_v = 0.0
 	focus = -Basis(cur_q).z * _lever
+
+
+# ---------------------------------------------------------------- stil på snön
+
+## RB i en sväng lägger ner kroppen i snön, RB i en inbromsning kastar upp en vägg av snö.
+func _lay_step(dt: float) -> void:
+	slash = move_toward(slash, 0.0, dt / 0.45)
+	var on := state == State.GROUND and inp.style and not butter and not inp.jump and recover <= 0.0 and brake < 0.3 and speed() > t.lay_speed * (0.7 if laid > 0.0 else 1.0)
+	var side := signf(lean)
+	on = on and absf(steer_s) > (0.25 if laid > 0.0 else 0.45) and (laid < 0.05 or side == laid_side)
+	if on:
+		if laid < 0.05: laid_side = side
+		laid_time += dt
+	elif laid_time > 0.0:
+		if laid_time > 0.35 and state != State.BAIL: laid_down.emit((laid_side > 0.0) == lead_left(), laid_time)
+		laid_time = 0.0
+	laid = move_toward(laid, 1.0 if on else 0.0, dt / (0.30 if on else 0.22)) if state == State.GROUND else 0.0
+	if not inp.style or brake < 0.2: _slash_ok = true
+	if _slash_ok and state == State.GROUND and inp.style and brake > 0.6 and speed() > 6.0 and not butter:
+		_slash_ok = false; slash = 1.0
+		slashed.emit()
+
+
+## Ner på toppen av en tunna eller stolpe: brädan smäller i och studsar vidare
+func _bonk(dt: float) -> void:
+	_bonk_wait -= dt
+	if _bonk_wait > 0.0 or velocity.y > 2.0 or air_time < 0.1: return
+	var p := global_position + velocity * dt
+	var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(p + UP * 0.45, p - UP * 0.12, collision_mask))
+	if hit.is_empty() or hit.normal.y < 0.7: return
+	for r in rails: # räcken, trappkanter och boxar ska man landa på, inte studsa från
+		if absf(p.z - r.points[0].z) < r.length + 3.0 and Vector2(p.x, p.z).distance_to(Vector2(r.at(r.closest(p)).x, r.at(r.closest(p)).z)) < 1.2: return
+	_bonk_wait = 0.2
+	global_position.y = maxf(global_position.y, hit.position.y + 0.02)
+	velocity.y = maxf(velocity.y * -0.25, t.bonk_pop)
+	bonked.emit()
 
 
 # ---------------------------------------------------------------- rails
@@ -926,6 +988,7 @@ func _leave_rail(fell: bool) -> void:
 	air_yaw = yaw
 	spin_rate = clampf(grind.turn_v, -spin_cap, spin_cap)
 	from_rail = true
+	if absf(inp.steer.y) >= 0.35: _flip_armed = false # spaken höll en press, det ska inte bli en flip
 	grind.rail = null
 	grind_ended.emit(r, fell)
 

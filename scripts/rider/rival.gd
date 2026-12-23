@@ -100,3 +100,7 @@ func _snow(p: Vector3) -> Array:
 	const E := SnowField.E
 	var y := field.height(p.x, p.z)
 	return [y, field.slant(y, field.height(p.x - E, p.z), field.height(p.x + E, p.z), field.height(p.x, p.z - E), field.height(p.x, p.z + E))]
+
+
+func is_goofy() -> bool:
+	return info.goofy
