@@ -90,3 +90,39 @@ B[12] = (bg('#c23a2a') + rect(0, 250, W, 50, BONE) + rect(0, 238, W, 8, BONE) + 
 # 13 Skitsamma: slem som rinner och en vante som säger sitt
 B[13] = (bg(PURP) + half(0, 40, W, 260, '#4a3470', 13, .5, 5.4) + g(path('M0,0H1560V60' + ''.join(f'c-6,0 -8,{30 + (i * 37) % 90} -20,{30 + (i * 37) % 90}s-14,{-(30 + (i * 37) % 90)} -20,{-(30 + (i * 37) % 90)}h-12' for i in range(30)) + 'V0Z', SLIME, '#22301a', 8)) + ''.join(ell(1546 - i * 52, 40, 3, 13, '#d8f0a8') for i in range(30)) + g(finger(INK, PINK, BONE), 780, 172, 0, 1.12) + tag('SKIT', 210, 246, 84, BONE, 19, 6, st='#22182f', sw=14) + tag('SAMMA', 1345, 244, 68, BONE, 17, 9, st='#22182f', sw=14),
         bg(SLIME) + g(tag('WHATEVER', 780, 250, 200, '#22182f', 40, 2), f='rough') + splat(90, 60, 34, PURP, 3) + splat(1470, 226, 30, PURP, 8))
+
+# ---------------- 14-18: rena brädor, en färg eller två, en tunn linje och ett litet märke
+NAVY, SKYB, PINE, COBALT = '#26324c', '#8fb4cc', '#2b4a3b', '#2a4cab'
+def slant(s, x, y, a=-12): return f'<g transform="translate({x} {y}) skewX({a})">{s}</g>'
+# 14 Bone Line (Slask)
+B[14] = (bg(BONE) + rect(0, 204, W, 6, RED) + fat('SLASK', 780, 172, 74, INK, 186),
+         bg(RED) + rect(0, 232, W, 6, BONE) + fat('SLASK', 780, 192, 132, BONE, 330))
+# 15 Half and Half (Hagel)
+B[15] = (rect(0, 0, W, 150, SKYB) + rect(0, 150, W, 150, NAVY) + rect(0, 146, W, 8, BONE) + circ(780, 150, 62, BONE) + flake(780, 150, 43, NAVY, 8),
+         bg(NAVY) + rect(0, 0, 520, H, SKYB) + rect(516, 0, 8, H, BONE) + fat('HAGEL', 1010, 184, 92, BONE, 236))
+# 16 Birch (Gnag): ljust trä med svarta spetsar
+def grain(c, cols, seed=5):
+    R = random.Random(seed); return bg(c) + ''.join(path(f'M0,{y}C{R.uniform(300, 500):.0f},{y + R.uniform(-9, 9):.1f} {R.uniform(900, 1200):.0f},{y + R.uniform(-9, 9):.1f} {W},{y + R.uniform(-4, 4):.1f}', 'none', cols[i % len(cols)], R.uniform(1, 2.4)) for i, y in enumerate(range(6, 300, 12)))
+B[16] = (grain('#dcbf92', ['#d0af7e', '#e5cca4', '#cda977']) + rect(0, 0, 210, H, INK) + rect(1350, 0, 210, H, INK) + rect(224, 0, 6, H, INK) + rect(1330, 0, 6, H, INK) + g(rect(-84, -32, 168, 64, INK, 4) + fat('GNAG', 0, 22, 56, MUST, 138), 780, 150),
+         grain('#dcbf92', ['#d0af7e', '#e5cca4', '#cda977']) + rect(0, 0, W, 78, INK) + rect(0, 222, W, 78, INK) + fat('GNAG', 780, 186, 92, INK, 230))
+# 17 Pine Line (Duvslag): en tunn linje runt om
+B[17] = (bg(PINE) + rect(74, 62, 1412, 176, 'none', 88, f'stroke="{MUST}" stroke-width="6"') + fat('DUVSLAG', 780, 172, 58, BONE, 212),
+         bg(MUST) + g(pigeon(), 772, 140, 0, 1.0))
+# 18 Lights Out: svart ovansida, röd belag
+B[18] = (bg('#1d1d20') + rect(733, 103, 94, 94, RED, 3) + fat('FAN', 780, 172, 56, BONE, 70),
+         bg(RED) + fat('FAN VAD KALLT', 780, 188, 100, '#1d1d20', 560))
+# ---------------- 19-21: en enda jättelogga längs hela brädan
+# 19 Big Slask
+def run(x, w, l, y=204): return path(f'M{x - w * .95},{y}C{x - w * .5},{y + l * .12:.1f} {x - w * .42},{y + l * .3:.1f} {x - w * .4},{y + l * .75:.1f}C{x - w * .7},{y + l} {x + w * .7},{y + l} {x + w * .4},{y + l * .75:.1f}C{x + w * .42},{y + l * .3:.1f} {x + w * .5},{y + l * .12:.1f} {x + w * .95},{y}Z', TEAL)
+B[19] = (bg(TEAL) + fat('SLASK', 780, 268, 300, BONE, 1340),
+         bg(BONE) + fat('SLASK', 780, 212, 236, TEAL, 1340) + ''.join(run(*q) for q in ((215, 21, 74), (292, 15, 44), (440, 21, 66), (524, 14, 38), (642, 21, 76), (846, 16, 46), (985, 21, 70), (1080, 15, 40), (1232, 20, 62), (1424, 15, 48))))
+# 20 Big Hagel
+B[20] = (bg(COBALT) + slant(fat('HAGEL', 0, 0, 296, BONE, 1280), 780 - 24, 267),
+         bg(BONE) + slant(fat('HAGEL', 0, 0, 296, COBALT, 1280), 780 - 24, 267))
+# 21 Big Grin (Gnag): hela belaget är läppar, med flinet tvärs över
+def mouth(line, teeth, gold):
+    m = 'M96,118C400,34 1160,34 1464,118C1330,262 1060,266 780,266C500,266 230,262 96,118Z'; T = lambda x, y, c: rect(x - 50, y, 100, 116, c, 20, f'stroke="{line}" stroke-width="8"')
+    o = rect(60, 20, 1440, 260, line) + ''.join(T(x, 34, gold if x == 640 else teeth) for x in range(140, 1480, 100)) + ''.join(T(x, 162, teeth) for x in range(190, 1400, 100) if x != 990)
+    return clip(path(m), o) + path(m, 'none', line, 11) + path('M66,96C74,116 74,132 64,150M1494,96C1486,116 1486,132 1496,150', 'none', line, 9)
+B[21] = (bg(BONE) + fat('GNAG', 780, 268, 300, RED, 1290),
+         bg(RED) + mouth(INK, '#f3ead0', '#e0b13a'))
