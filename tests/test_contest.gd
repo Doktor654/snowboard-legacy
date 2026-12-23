@@ -121,8 +121,16 @@ func _menu() -> void:
 	check(focus() == "CONTEST", "Contest ligger under Ride (%s)" % focus())
 	await press(JOY_BUTTON_A); await calm(f); await wait(0.2)
 	check(f.page == "pick" and f.mode == "contest" and f._rules.visible and "2ND" in f.posters[0]._best.text, "banvalet visar bästa placeringen (%s)" % f.posters[0]._best.text)
+	await press(JOY_BUTTON_LEFT_SHOULDER); await press(JOY_BUTTON_LEFT_SHOULDER)
+	check(Contest.level() == 0 and f.posters[0]._best.text == "No contest yet", "LB sänker nivån och stannar på Chill, med egna rekord")
+	for i in 4: await press(JOY_BUTTON_RIGHT_SHOULDER)
+	check(Contest.level() == 3 and "Good luck" in f._rules.text, "RB höjer till Legend (%s)" % f._rules.text.get_slice("\n", 1))
+	await press(JOY_BUTTON_LEFT_SHOULDER); await press(JOY_BUTTON_LEFT_SHOULDER)
+	check(Contest.level() == 1 and "2ND" in f.posters[0]._best.text, "tillbaka på Solid står rekordet kvar")
+	await press(JOY_BUTTON_RIGHT_SHOULDER)
 	await press(JOY_BUTTON_A); await wait(0.4); await calm(f)
 	check(c.on() and not f.on and not get_tree().paused and main.rivals.list.size() == 8, "tävlingen drar igång")
+	check(main.rivals.level == 2 and main.rivals.list.all(func(r: Rival) -> bool: return is_equal_approx(r.brain.save, 0.68 * (0.75 + 0.27 * r.info.skill))), "de andra åker på vald nivå")
 	await secs(1.0)
 	await press(JOY_BUTTON_START); await wait(0.1)
 	var t := c.count
@@ -160,12 +168,13 @@ func _par(seed_: int) -> void:
 	for x in c.over.get_connections(): c.over.disconnect(x.callable)
 	c.start()
 	for r in main.rivals.list: r.brain.rng.seed = 500 + seed_ * 91 + main.rivals.list.find(r)
-	var why := {}; var ends := {}
+	var why := {}; var ends := {}; var walls := []
 	for r in main.rivals.list:
 		r.bailed.connect(func(x: String) -> void:
 			var k := "%s %s" % [x.get_slice(" into", 0), "luft" if r.air_time > 0.05 and r.brain._was == RiderBody.State.AIR else "mark"]
 			if x.begins_with("Came"): k += " spin%d flip%d %s" % [absi(int(r.brain._trick.get("spin", 0.0) / PI + 0.1 * signf(r.brain._trick.get("spin", 0.0)))), absi(int(r.brain._trick.get("flip", 0.0) / 6.0)), "slarv" if r.brain._trick.get("oops", false) else ""]
-			why[k] = why.get(k, 0) + 1)
+			why[k] = why.get(k, 0) + 1
+			if x.begins_with("Hit"): walls.append("s%.0f x%.0f %s" % [-r.global_position.z, r.global_position.x, "luft" if r.brain._was == RiderBody.State.AIR else "%.1fs" % r.time_in_state]))
 		r.tracker.combo_banked.connect(func(_t: int, l: Array) -> void: ends[mini(l.size(), 12)] = ends.get(mini(l.size(), 12), 0) + 1)
 	await until(func() -> bool: return c.phase == Contest.Phase.RUN, 5.0)
 	rider.place(Vector3(main.field.center(-9.0), 0, 9.0), 0.0); rider.inp.enabled = false
@@ -175,5 +184,6 @@ func _par(seed_: int) -> void:
 	var rows_: Array = c.result.rows.filter(func(d: Dictionary) -> bool: return not d.you)
 	print("  NIVÅ %s %s: %s" % [main.course.id, Contest.LEVELS[Contest.level()].name, ", ".join(rows_.map(func(d: Dictionary) -> String: return "%s %d" % [d.name, d.score]))])
 	print("    ", ", ".join(main.rivals.list.map(func(r: Rival) -> String: return "%s combo %d fall %d" % [r.info.name, r.longest, r.bails])))
+	walls.sort(); print("     hinder ", walls)
 	print("     fall ", why, " combolängder ", ends)
 	check(rows_.all(func(d: Dictionary) -> bool: return d.score > 0), "alla tar poäng")

@@ -22,7 +22,10 @@ func fill(title: String, result: Dictionary) -> void:
 	var top := Panel.new(); top.mouse_filter = MOUSE_FILTER_IGNORE; top.size = Vector2(W, 88); add_child(top)
 	var ts := Style.box(Style.INK, Style.INK, 0, 14, 0); ts.corner_radius_bottom_left = 0; ts.corner_radius_bottom_right = 0
 	top.add_theme_stylebox_override("panel", ts)
-	_text(self, title, 52, Tagg.YEL, Vector2(30, 10), false)
+	var ti := _text(self, title, 52, Tagg.YEL, Vector2(30, 10), false)
+	if result.has("level"):
+		var lv: Dictionary = Contest.LEVELS[result.level]
+		_text(self, lv.name, 34, Color(lv.color), Vector2(46 + ti.get_minimum_size().x, 24), false)
 	_text(self, Contest.clock(Contest.LENGTH), 48, Style.PAPER, Vector2(W - 30, 12), true)
 	for i in n:
 		var d: Dictionary = result.rows[i]

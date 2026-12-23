@@ -15,6 +15,7 @@ var stage: MenuStage
 var on := false ## huvudmenyn är grunden, inte pausmenyn
 var page := "" ## main, pick, result eller sub (en av menu.gd:s sidor). Tom i pausen
 var guest := false ## garderoben öppnades från pausen: åkaren står här, men åket väntar bakom
+var _levels: LevelRow ## tävlingens svårighetsgrad
 var mode := "ride" ## vad banväljaren väljer till: ride eller contest
 var busy := false ## mitt i en övergång: inga tryck
 var wipe: Wipe
@@ -115,8 +116,9 @@ func _build_pick() -> void:
 	_pick.add_child(_wall)
 	_head = Tagg.new("PICK YOUR SPOT", 116, Tagg.YEL, 1.0, true, 6); _head.position = Vector2(92, 24); _head.rotation = deg_to_rad(-1.5)
 	_pick.add_child(_head)
-	_rules = Style.label("You vs 8. Three minutes.\nHighest score wins.", 32, Style.PAPER, Style.pen()); _rules.add_theme_color_override("font_outline_color", Tagg.NAVY); _rules.add_theme_constant_override("outline_size", 14)
+	_rules = Style.label("You vs 8. Three minutes.\n", 32, Style.PAPER, Style.pen()); _rules.add_theme_color_override("font_outline_color", Tagg.NAVY); _rules.add_theme_constant_override("outline_size", 14)
 	_rules.add_theme_constant_override("line_spacing", -12); _rules.position = Vector2(560, 34); _rules.rotation = deg_to_rad(-1.5); _pick.add_child(_rules)
+	_levels = LevelRow.new(); _levels.position = Vector2(100, 176); _levels.picked.connect(pick_level); _pick.add_child(_levels)
 	var gnag := TextureRect.new(); gnag.name = "Gnag"; gnag.texture = load("res://assets/textures/menu/gnag.png"); gnag.scale = Vector2.ONE * 0.5; gnag.mouse_filter = MOUSE_FILTER_IGNORE
 	_pick.add_child(gnag)
 	gnag.set_anchors_and_offsets_preset(PRESET_TOP_RIGHT); gnag.offset_left = -440; gnag.offset_top = 14
@@ -132,6 +134,7 @@ func _build_pick() -> void:
 		_pick.add_child(p); posters.append(p)
 	_chain(posters, SIDE_LEFT, SIDE_RIGHT)
 	_pick.move_child(_head, -1) # rubriken ska alltid gå att läsa
+	_pick.move_child(_levels, -1)
 	_pick.visible = false
 
 
@@ -241,7 +244,7 @@ func dress(title: String, l: Array, px := 96, col := Tagg.YEL) -> void:
 
 ## Ställningen mitt i en tävling, på samma tavla som resultatet
 func standings(l: Array, left: float) -> void:
-	_card.fill(_contest_name(), {"rows": l})
+	_card.fill(_contest_name(), {"rows": l, "level": Contest.level()})
 	_card.left(left)
 	_card.visible = true
 
@@ -358,9 +361,14 @@ func show_pick() -> void:
 	_rules.visible = mode == "contest"
 	if mode == "contest": menu.rivals.warm(RivalCrew.LIST.size()) # kläderna läses medan man väljer bana
 	for p in posters:
-		if mode == "contest": p.finish(Contest.saved(p.id))
-		else: p.best(best_of(p.id))
-	_fill_bar([["A", "Enter", "Drop in", Tagg.LIME, Callable()], ["B", "Esc", "Back", Color("ff5a4a"), menu.back]])
+		if mode != "contest": p.best(best_of(p.id))
+	_levels.visible = mode == "contest"
+	var bar := [["A", "Enter", "Drop in", Tagg.LIME, Callable()], ["B", "Esc", "Back", Color("ff5a4a"), menu.back]]
+	if mode == "contest":
+		_levels.show_level(); _finishes(); _rules.text = _rule()
+		bar.append(["LB", "Q", "Easier", Tagg.CYAN, func() -> void: pick_level(Contest.level() - 1)])
+		bar.append(["RB", "E", "Harder", Tagg.HOT, func() -> void: pick_level(Contest.level() + 1)])
+	_fill_bar(bar)
 	for n: String in ["Rat", "Gnag"]:
 		var c: Control = _pick.get_node(n); c.modulate.a = 0.0
 		create_tween().tween_property(c, "modulate:a", 1.0, 0.12).set_delay(0.42)
@@ -375,6 +383,24 @@ func show_pick() -> void:
 	if page != "pick": return
 	_main.visible = false; _grad.visible = false
 	busy = false
+
+
+## Hur bra de andra är: LB/RB, Q/E, eller klick på nivån
+func pick_level(l: int) -> void:
+	if busy or page != "pick" or mode != "contest": return
+	l = clampi(l, 0, Contest.LEVELS.size() - 1)
+	if l == Contest.level(): return
+	Game.data.contest_level = l; Game.save()
+	menu.sound.play("slap", 0.7, 0.85 + l * 0.13)
+	_levels.show_level(true); _finishes(); _rules.text = _rule()
+
+
+func _rule() -> String:
+	return "You vs 8. Three minutes.\n%s." % Contest.LEVELS[Contest.level()].sub
+
+
+func _finishes() -> void:
+	for p in posters: p.finish(Contest.saved(p.id))
 
 
 ## Bästa åket på en bana som inte är laddad. Samma namn i sparfilen som Session använder.

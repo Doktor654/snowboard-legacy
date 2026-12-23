@@ -17,14 +17,17 @@ var cap := INF ## Fartgräns som håller ihop gänget i fri åkning
 var spot: RivalMap.Spot
 ## Nivån: hur ofta hen hoppar till på plan mark, hur gärna hen håller liv i combon, hur ofta det går snett, och om hen tuckar
 const LEVELS: Array[Dictionary] = [
-	{"skill": -0.25, "flash": 0.25, "chain": 0.25, "bail": 1.4, "tuck": false},
-	{"skill": 0.0, "flash": 0.60, "chain": 0.62, "bail": 0.8, "tuck": true},
-	{"skill": 0.12, "flash": 0.90, "chain": 0.84, "bail": 0.35, "tuck": true},
-	{"skill": 0.25, "flash": 1.00, "chain": 0.95, "bail": 0.12, "tuck": true},
+	{"skill": -0.25, "flash": 0.25, "chain": 0.25, "save": 0.0, "bail": 1.4, "tuck": false},
+	{"skill": 0.0, "flash": 0.60, "chain": 0.62, "save": 0.25, "bail": 0.8, "tuck": true},
+	{"skill": 0.12, "flash": 0.90, "chain": 0.84, "save": 0.68, "bail": 0.35, "tuck": true},
+	{"skill": 0.25, "flash": 1.00, "chain": 0.95, "save": 0.93, "bail": 0.12, "tuck": true},
 ]
 var flash := 0.6
 var chain := 0.6
 var bail := 0.1
+var save := 0.0 ## Hur ofta hen räddar en combo med en revert när tiden håller på att gå ut
+var tracker: TrickTracker
+var _saved := false
 var tucks := true
 var last_run := {} ## Det man tog förra åket väljs mer sällan
 
@@ -35,6 +38,7 @@ var _wave := Vector2(0.0, 30.0) ## Hur brett och hur långt hen svänger på vä
 var _dodge := 0.0
 var _dodge_go := 0.0
 var _brake_go := false
+var _wall_go := INF ## Hit i sidled för att gå fri från något hårt
 var _tick := 0
 var _was := RiderBody.State.GROUND
 var _lip := INF
@@ -61,7 +65,7 @@ func set_level(l: int) -> void:
 	# var och en är olika bra på det också: Doris och Gun-Britt håller igång längst, Slasken tappar det
 	flash = clampf(d.flash * (0.7 + 0.45 * info.skill), 0.0, 1.0)
 	chain = clampf(d.chain * (0.82 + 0.22 * info.skill), 0.0, 0.985)
-	bail = info.bail * d.bail; tucks = d.tuck
+	bail = info.bail * d.bail; save = d.save * (0.75 + 0.27 * info.skill); tucks = d.tuck
 
 
 func restart() -> void:
@@ -100,7 +104,7 @@ func _landed(s: float) -> void:
 	_lip = INF
 	var on := rng.randf() < chain # håller igång combon, eller låter den landa på kontot
 	if _trick.get("name", false) and rng.randf() < (0.15 + 0.35 * skill if on else 0.1): _revert_at = 0.25 # en revert håller liv i combon
-	_show = -1.0; _rest = rng.randf_range(0.12, 0.45) if on else rng.randf_range(2.1, 3.4)
+	_show = -1.0; _rest = rng.randf_range(0.06, 0.2 + 0.3 * (1.0 - skill)) if on else rng.randf_range(2.1, 3.4)
 	_trick = {}
 	if spot == null or s > spot.s0 + 1.0 and (spot.rail == null or s > spot.rail.points[0].z * -1.0): _end = -INF
 
@@ -170,8 +174,9 @@ func _plan(s: float, x: float) -> void:
 
 
 func _ground(s: float, x: float, dt: float) -> void:
-	if finishing:
-		enabled = false
+	if finishing: # bromsa in och ställ dig
+		if b.speed() > 9.0: steer.y = 1.0
+		else: enabled = false
 		return
 	var v := b.speed()
 	if s >= _end: _plan(s, x)
@@ -180,13 +185,20 @@ func _ground(s: float, x: float, dt: float) -> void:
 	var set_ := spot != null and s > spot.s0 - 2.0 # på rampen: inget vinglande
 	var look := clampf(v * LOOK_T, 5.0, 19.0)
 	var aim := line(s + look) + (0.0 if set_ else _dodge)
+	if _wall_go < INF: aim = _wall_go; look = minf(look, 11.0)
 	var c := b.field.center(s + look); var h := b.field.half(s + look) - 1.4
 	aim = clampf(aim, c - h, c + h)
+	if map.finish_s - s < 60.0 or s < 14.0 and absf(x - c) < 3.4: aim = clampf(aim, c - 3.2, c + 3.2) # mitt i bågarna
 	var e := angle_difference(b.heading, RiderBody.dir_yaw(Vector3(aim - x, 0, -look)))
 	steer.x = clampf(-e * 2.6, -1.0, 1.0)
 	if v < 6.0: steer.y = -0.8
 	elif not set_ and (_brake_go or v > cap + 1.0): steer.y = 0.7
 	elif absf(e) < 0.16 and v < cap - 1.5 and (set_ or tucks or info.get("fast", false)): steer.y = -0.8
+	if tracker and tracker.combo.size() > 1:
+		if tracker.combo_left > 0.5: _saved = false
+		elif not _saved and not b.butter and _show < 0.0 and not jump: # sista chansen
+			_saved = true
+			if rng.randf() < save: revert_pressed = true
 	if _revert_at >= 0.0:
 		_revert_at -= dt
 		if _revert_at < 0.0: revert_pressed = true
@@ -216,22 +228,26 @@ func _pose(s: float, x: float, v: float, dt: float) -> void:
 		_set_jump(_show > 0.0)
 		if _show < 0.18 and info.love.get("spin", 0.5) > 0.2: steer.x = -_dir # vrid upp
 		return
-	if b.time_in_state < _rest or jump or jump_released or not _butter.is_empty() or b.butter or v < 7.0 or absf(_dodge_go) > 0.5: return
+	if b.time_in_state < _rest or b.revert_t > 0.0 or jump or jump_released or not _butter.is_empty() or b.butter or v < 7.0 or absf(_dodge_go) > 0.5: return
 	if b.time_in_state > _rest + 0.6: # hoppade inte över chansen, men ville inte
 		_rest = b.time_in_state + 0.5
 		return
-	var far := v * 1.45 + 2.0 # laddning, luft och lite marginal
+	var load_ := rng.randf_range(0.28, 0.5)
+	var far := v * (load_ + 0.8 + 0.25 * (1.0 - skill)) + 1.5 # laddning, luft och lite marginal
+	if spot and s + far > spot.s0 and s < spot.s0: # ett kort skutt kanske hinns med ändå
+		load_ = 0.24; far = v * (0.98 + 0.25 * (1.0 - skill)) + 1.5
 	if spot and s > spot.s0 - far and s < spot.s1: return
 	if map.lip_within(s, x, far): return
-	var d := 3.0
+	var drift := clampf(b.velocity.x / maxf(-b.velocity.z, 1.0), -1.0, 1.0) # i luften går det rakt fram
+	var d := 2.0
 	while d < far:
-		if not map.clear(s + d, line(s + d) if s + d < _end else x): return
-		d += 3.0
+		if not map.clear(s + d, line(s + d) if s + d < _end else x) or not map.clear(s + d, x + drift * d, null, 0.8): return
+		d += 2.0
 	if rng.randf() > flash:
 		_rest = b.time_in_state + rng.randf_range(0.5, 1.2)
 		return
 	_dir = 1.0 if rng.randf() < 0.5 else -1.0
-	_show = rng.randf_range(0.28, 0.5)
+	_show = load_
 
 
 ## Laddar före kanten och släpper precis på den. Upp på ett räcke utan ramp räknas avstampet ut ur farten.
@@ -276,6 +292,23 @@ func _look_around(s: float, x: float, v: float) -> void:
 		var go := (p.x + way * need) - line(s + maxf(ds, 3.0))
 		if absf(go) > absf(_dodge_go): _dodge_go = clampf(go, -5.0, 5.0)
 		if ds < 6.0 and ds > 0.5 and gain > 1.0 and absf(gap) < 1.0: _brake_go = nerve > 0.6
+	_wall_go = _around(s, x, v)
+
+
+## Något hårt rakt fram? Då styr hen ut på närmaste sidan där det är fritt, vad planen än säger. INF = fri väg.
+func _around(s: float, x: float, v: float) -> float:
+	var own: RivalMap.Spot = spot if spot and s > spot.s0 - 25.0 else null
+	var drift := clampf(b.velocity.x / maxf(-b.velocity.z, 1.0), -1.0, 1.0)
+	var d := 2.0
+	while d < clampf(v * 1.6, 8.0, 48.0):
+		if not map.clear(s + d, x + drift * d, own, 0.7) and not map.clear(s + d, lerpf(x, line(s + d) if s + d < _end else x, 0.5), own, 0.7):
+			for k in range(1, 9):
+				for e: float in [signf(line(s + minf(d, 12.0)) - x + 0.01), 0.0]:
+					var way := e if e != 0.0 else -signf(line(s + minf(d, 12.0)) - x + 0.01)
+					if map.clear(s + d, x + way * k * 0.9, own, 0.9) and map.clear(s + d * 0.6, x + way * k * 0.5, own, 0.6): return x + way * k * 0.9
+			return b.field.center(s + d)
+		d += 2.0
+	return INF
 
 
 # ---------------------------------------------------------------- luft
@@ -294,9 +327,9 @@ func _pick(s: float) -> void:
 	var turns := 0; var flips := 0
 	if rng.randf() < love.get("spin", 0.5) or absf(b.spin_rate) > 1.6:
 		turns = int(room / PI)
-		if turns > 1 and rng.randf() < 0.45: turns -= rng.randi_range(1, turns - 1)
+		if turns > 1 and rng.randf() < 0.6 * (1.2 - skill): turns -= rng.randi_range(1, turns - 1)
 	if time > 1.3 and not b.from_rail and rng.randf() < love.get("flip", 0.3):
-		flips = 2 if time > 2.1 and skill > 0.75 and rng.randf() < 0.3 + 0.6 * skill else 1
+		flips = 2 if time > 2.45 and skill > 0.75 and rng.randf() < 0.3 + 0.6 * skill else 1
 		turns = mini(turns, (3 if time > 2.0 and flips == 1 else 2) if skill > 0.7 and time > 1.5 else (1 if time > 1.4 and skill > 0.5 else 0))
 	var g: Grab = Grab.NONE
 	if time > 0.6 and rng.randf() < love.get("grab", 0.7): g = _any_grab()
@@ -318,13 +351,22 @@ func _any_grab() -> Grab:
 func _air(fresh: bool, s: float) -> void:
 	_set_jump(false)
 	if fresh: _pick(s)
-	if _trick.is_empty(): return
 	var left := clampf(b.land_eta, 0.0, 3.0)
 	var k := (1.0 - exp(-t.spin_drag * left)) / t.spin_drag
+	var off := b._nearest(b.air_yaw - RiderBody.dir_yaw(b.velocity), PI) if Vector2(b.velocity.x, b.velocity.z).length() > 1.0 else 0.0 # stod brädan på sned i avstampet?
+	var at := b.spin + off
+	var end := at + b.spin_rate * k # hit kommer snurren av sig själv
+	if _trick.is_empty(): # bara ett skutt: rätt upp sig efter uppvridningen
+		_square(roundf(end / PI) * PI, end, left)
+		return
 	if not _trick.spun:
 		var goal: float = _trick.spin
-		if (b.spin + b.spin_rate * k) * signf(goal) > absf(goal) - 0.2 and not (_trick.oops and _trick.flipped): _trick.spun = true
+		if end * signf(goal) > absf(goal) - 0.2 and not (_trick.oops and _trick.flipped): _trick.spun = true
 		else: steer.x = -signf(goal)
+	if not _trick.oops:
+		var goal: float = _trick.spin
+		while left < 0.5 and absf(goal - at) > PI * 0.5 + 0.1 and absf(goal - at) > (left - 0.04) * 7.4 * b.spin_gain: goal -= signf(goal - at) * PI # hinner inte: nöjer sig med ett halvt varv mindre
+		if _trick.spun or goal != _trick.spin: _square(goal, end, left)
 	if not _trick.flipped:
 		var goal: float = _trick.flip
 		if (b.flip + b.flip_rate * k) * signf(goal) > absf(goal) - 0.25 and not _trick.oops: _trick.flipped = true
@@ -332,6 +374,12 @@ func _air(fresh: bool, s: float) -> void:
 	if _trick.grab != Grab.NONE and b.air_time > 0.14 and (left > 0.27 or _trick.oops and _trick.spin == 0.0):
 		grab = _trick.grab
 		if left < _trick.time * 0.7 and left > 0.4: tweak = _trick.tweak
+
+
+## Styr in snurren så att brädan pekar rätt när hen landar
+func _square(goal: float, end: float, left: float) -> void:
+	var miss := goal - end
+	if left > 0.02 and absf(miss) > 0.2: steer.x = -signf(miss) * clampf(absf(miss) * 1.6, 0.35, 1.0)
 
 
 # ---------------------------------------------------------------- räcken

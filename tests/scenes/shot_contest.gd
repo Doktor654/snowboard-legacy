@@ -20,10 +20,11 @@ func run() -> void:
 	Game.data.contest = {"hill": {"place": 4, "score": 21300, "level": 30000.0}, "street": {"place": 2, "score": 28950, "level": 30000.0}}
 	f.open("contest"); await pic("meny", 2.0)
 	f.choose("contest"); await pic("val", 2.0)
+	f.pick_level(3); await pic("val2", 0.6)
 	f.leave(); m.close(); c.start(); await secs(1.0); await shot("contest_%s_tva" % part)
 	await until(func() -> bool: return c.phase == Contest.Phase.RUN, 6.0); await secs(0.3); await shot("contest_%s_drop" % part)
 	main.session.tracker.total = 18400
-	for r: Rival in main.rivals.list: r.raw = 9000.0 * randf_range(0.7, 1.3)
+	for r: Rival in main.rivals.list: r.tracker.total = 90000.0 * randf_range(0.7, 1.3)
 	c.left = 100.0; await secs(2.6); await shot("contest_%s_ak" % part)
 	m.open_pause(); await pic("paus", 0.5); m.close()
 	c.left = 0.2

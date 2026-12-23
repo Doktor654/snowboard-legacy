@@ -11,12 +11,13 @@ enum Phase {OFF, COUNT, RUN, LAST, OVER}
 
 const LENGTH := 180.0
 const LAST_MAX := 6.0 ## Så länge får sista tricket hålla på
-## Hur bra de andra är. Alla får riktiga poäng på samma villkor som spelaren, skillnaden ligger i hur de åker (RivalBrain.LEVELS).
+## Hur bra de andra är. Skillnaden ligger mest i hur de åker (RivalBrain.LEVELS). De två svåraste får också bättre
+## betalt per trick (edge): utan det hinner ingen ikapp en spelare som hoppar sig till fart hela vägen ner.
 const LEVELS: Array[Dictionary] = [
-	{"name": "CHILL", "sub": "They're hungover", "color": "9dff3c"},
-	{"name": "SOLID", "sub": "They know what they're doing", "color": "28e0ff"},
-	{"name": "SAVAGE", "sub": "Combos all the way down", "color": "ffc42e"},
-	{"name": "LEGEND", "sub": "Good luck, mate", "color": "ff2f7d"},
+	{"name": "CHILL", "sub": "They're hungover", "color": "9dff3c", "edge": 1.0},
+	{"name": "SOLID", "sub": "They know what they're doing", "color": "28e0ff", "edge": 1.0},
+	{"name": "SAVAGE", "sub": "Combos all the way down", "color": "ffc42e", "edge": 1.3},
+	{"name": "LEGEND", "sub": "Good luck, mate", "color": "ff2f7d", "edge": 1.8},
 ]
 
 var session: Session
@@ -50,6 +51,7 @@ func start() -> void:
 	rivals.level = level()
 	rivals.start(RivalCrew.LIST.size(), true)
 	rivals.laps = true
+	for r in rivals.list: r.edge = LEVELS[level()].edge
 
 
 ## Tillbaka till fri åkning

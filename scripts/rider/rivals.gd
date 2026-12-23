@@ -236,16 +236,16 @@ func _tend(r: Rival, dt: float) -> void:
 		finished.emit(r)
 	if r.done:
 		r.since_done += dt
-		if s > map.finish_s + 6.0 + 3.0 * (list.find(r) % 4): r.brain.finishing = true # glid ut och ställ dig
+		if s > map.finish_s + 1.0 + (3.0 * (list.find(r) % 4) if r.speed() < 15.0 else 0.0): r.brain.finishing = true # glid ut och ställ dig
 	var lost := lost_(r)
 	if race:
 		if (lost or r.stuck > 2.5) and not r.done:
 			r.tracker.lose()
 			_put(r, clampf(s, map.start_s, map.finish_s - 10.0), 4.0)
-		elif r.done and laps and r.since_done > 1.0: _again(r) # tävlingen går på tid: ett åk till
+		elif r.done and laps and r.since_done > 0.3: _again(r) # tävlingen går på tid: ett åk till
 		return
 	var gap := s - me
-	r.brain.cap = maxf(player.speed() * 0.85, 9.0) if gap > 55.0 and not player.waiting else INF
+	r.brain.cap = maxf(player.speed() * 0.85, 9.0) if gap > 38.0 and not player.waiting else INF
 	var gone := lost or r.stuck > 3.5 or gap < -42.0 or gap > (130.0 if player.speed() < 3.0 else 260.0) or (r.done and r.since_done > 3.0)
 	if gone and (not seen(r.global_position) or (r.since_done > 12.0 and absf(gap) > 90.0) or r.stuck > 9.0 or lost): _again(r)
 
@@ -288,7 +288,8 @@ func _meet(a: RiderBody, b: RiderBody, d: Vector3) -> void:
 	var n := d / l if l > 0.02 else Vector3.RIGHT
 	var rel := a.velocity - b.velocity; rel.y = 0.0
 	var hit := rel.dot(n)
-	if hit > CRASH and not _off_limits(a) and not _off_limits(b):
+	var pack := race and a != player and b != player and maxf(-a.global_position.z, -b.global_position.z) < 70.0 # startklungan: de andra knuffas men fäller inte varandra
+	if hit > CRASH and not pack and not _off_limits(a) and not _off_limits(b):
 		_crash(a, b, n, hit)
 		return
 	var key := _all.find(a) * 16 + _all.find(b)

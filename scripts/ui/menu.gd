@@ -107,6 +107,13 @@ func _unhandled_input(e: InputEvent) -> void:
 	if _open and _sub == "locker" and e is InputEventKey and e.pressed and not e.echo and e.keycode in [KEY_Q, KEY_E]:
 		_locker_tab(_tab + (1 if e.keycode == KEY_E else -1))
 		return
+	if _open and front.page == "pick" and e.is_pressed() and not e.is_echo(): # tävlingens svårighetsgrad
+		var way := 0
+		if e is InputEventKey: way = {KEY_Q: -1, KEY_E: 1}.get(e.keycode, 0)
+		elif e is InputEventJoypadButton: way = {JOY_BUTTON_LEFT_SHOULDER: -1, JOY_BUTTON_RIGHT_SHOULDER: 1}.get(e.button_index, 0)
+		if way:
+			front.pick_level(Contest.level() + way)
+			return
 	if _open and _sub == "locker" and e is InputEventMouseMotion and e.button_mask & MOUSE_BUTTON_MASK_LEFT: # dra för att vrida
 		front.stage.turn(e.relative.x * 0.004, 1.0)
 		return

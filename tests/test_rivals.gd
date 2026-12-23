@@ -61,7 +61,7 @@ func _run(seed_: int) -> void:
 		fell += r.bails; up += int(stood[r.info.name])
 	print("  %.1f s åktid, %.0f µs per tick\n  räcken %s\n  trick %s\n  fall %s" % [n / 120.0, (Time.get_ticks_usec() - t0) / float(n), grinds, names, causes])
 	check(rv.list.all(func(r: Rival) -> bool: return r.done), "alla kommer i mål")
-	check(rv.list.all(func(r: Rival) -> bool: return r.time > 30.0 and r.time < 100.0), "på rimlig tid")
+	check(rv.list.all(func(r: Rival) -> bool: return r.time > 22.0 and r.time < 80.0), "på rimlig tid")
 	check(rv.list.all(func(r: Rival) -> bool: return got[r.info.name] >= 2 and r.score() > 0), "alla gör trick och får poäng")
 	check(names.size() >= 14 and grinds.size() >= 3, "olika trick (%d) och räcken (%d)" % [names.size(), grinds.size()])
 	check(fell < 40 and up >= fell - 1, "de som faller reser sig (%d av %d)" % [up, fell])

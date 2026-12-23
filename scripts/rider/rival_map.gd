@@ -68,7 +68,7 @@ func _init(c: Course, scenery: Node) -> void:
 		if not (q.get_parent() is StaticBody3D): continue
 		var box := q.global_transform * q.shape.get_debug_mesh().get_aabb()
 		var s0 := -box.end.z; var s1 := -box.position.z; var mid := (s0 + s1) * 0.5; var x := box.get_center().x
-		if absf(x - field.center(mid)) - box.size.x * 0.5 > field.half(mid) - 0.5 or s1 < -20.0 or box.end.y < field.height(x, -mid): continue
+		if absf(x - field.center(mid)) - box.size.x * 0.5 > field.half(mid) + 1.0 or s1 < -20.0 or box.end.y < field.height(x, -mid): continue
 		blocks.append(Vector4(s0 - 0.8, s1 + 0.8, x, box.size.x * 0.5 + 0.35))
 	spots.sort_custom(func(a: Spot, b: Spot) -> bool: return a.s0 < b.s0)
 	lips.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.x < b.x)
