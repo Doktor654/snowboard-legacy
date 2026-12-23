@@ -8,7 +8,7 @@ func run() -> void:
 	main.panel.visible = false; Game.data.quality = int(part.get_slice("_", 1)); main.atmo.set_quality(Game.data.quality)
 	var vp := get_viewport().get_viewport_rid(); RenderingServer.viewport_set_measure_render_time(vp, true)
 	var all: Array[float] = []; var line := []
-	for s: float in ([125.0, 470.0, 700.0, 1010.0] if main.course.id == "berget" else [60.0, 200.0, 330.0, 480.0]):
+	for s: float in ([125.0, 470.0, 760.0, 825.0, 1010.0] if main.course.id == "berget" else [60.0, 200.0, 330.0, 480.0]):
 		await at(s, 0.0, 14.0); await secs(0.7); left(0.8)
 		var g: Array[float] = []; var c: Array[float] = []
 		for i in 60:
