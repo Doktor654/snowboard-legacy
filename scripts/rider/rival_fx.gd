@@ -66,13 +66,16 @@ func _physics_process(_dt: float) -> void:
 	var b := {"pos": p, "side": side, "half": lerpf(_joint.half, half, 0.6), "depth": clampf(0.22 + 0.5 * e + 0.3 * rider.brake, 0.0, 1.0) * smoothstep(0.0, 0.5, _run),
 		"edge": signf(rider.lean) * smoothstep(0.08, 0.5, e) * (1.0 - smoothstep(0.3, 0.8, across)), "churn": 1.0 if bail else clampf(across * 1.6 + 0.4 * rider.brake, 0.0, 1.0),
 		"along": fposmod(_joint.along + l, 24.0)}
+	if rider.deep > 0.0:
+		b.half = lerpf(_joint.half, clampf(0.20 + 0.10 * e + SnowFx.HALF * across, 0.18, 0.72), 0.6)
+		b.depth = clampf(rider.sunk / SnowTracks.DEEPEST, 0.0, 1.0) * smoothstep(0.0, 0.5, _run); b.churn *= 0.6
 	if b.along >= _joint.along: terrain.paint(_joint, b)
 	_joint = b
 
 
 func _process(dt: float) -> void:
 	_kick = move_toward(_kick, 0.0, dt * 4.0)
-	var p := rider.vis.global_position
+	var p := rider.vis.global_position + Vector3.UP * rider.sunk
 	var v := rider.velocity; var spd := v.length()
 	var low := rider.state == RiderBody.State.GROUND or (rider.state == RiderBody.State.BAIL and p.y < rider.field.height(p.x, p.z) + 0.6)
 	var amt := 0.0

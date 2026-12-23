@@ -5,6 +5,7 @@ extends Node3D
 const LIST := {
 	"hill": {"name": "The Hill", "file": "res://data/course.json", "back": "Back on the hill", "end": "Bottom of the hill"},
 	"street": {"name": "Slaskköping by Night", "file": "res://data/street.json", "back": "Back on the street", "end": "Down by the docks"},
+	"berget": {"name": "Berget", "file": "res://data/berget.json", "back": "Back on the mountain", "end": "Out on the lake"},
 }
 var id := "hill"
 var data: Dictionary
@@ -34,6 +35,7 @@ func load_field() -> SnowField:
 		if d.has("ease"):
 			o.u0 = d.ease[0]; o.u1 = d.ease[1]; o.ease_run = d.ease[2]
 		field.drops.append(o)
+	_shapes()
 	var slope := PackedVector2Array()
 	for p: Array in data.slope:
 		slope.append(Vector2(p[0], p[1]))
@@ -49,6 +51,33 @@ func load_field() -> SnowField:
 		var k := field.add_kicker(r.s - 7.6, r.x + field.center(r.s), 7.5, r.h + 0.03, 0.2, 2.2, w, 0.75, 0.9, w)
 		k.ride_on = true
 	return field
+
+
+## Det opistade bergets former: kuddar, ravin och klippor
+func _shapes() -> void:
+	var f: Dictionary = data.get("wild", {})
+	if f.is_empty(): return
+	field.deep = f.deep; field.swell = f.swell; field.rim = f.rim; field.ice = Vector2(f.ice[0], f.ice[1])
+	for d: Dictionary in f.cliffs:
+		var c := SnowField.Cliff.new()
+		c.id = d.id; c.s = d.s; c.fall = d.h; c.amp = d.get("amp", 1.2); c.phase = d.s; c.s0 = d.s - 4.0
+		if d.has("u"): c.u0 = d.u[0]; c.u1 = d.u[1]; c.soft = d.soft; c.way = d.way
+		field.shapes.append(c)
+	for d: Dictionary in f.gullies:
+		var g := SnowField.Gully.new()
+		g.s0 = d.s[0]; g.s1 = d.s[1]; g.u = d.u; g.amp = d.amp; g.wave = d.wave; g.flat = d.flat; g.w = d.w; g.depth = d.depth
+		field.shapes.append(g)
+	if f.has("cave"):
+		var v := SnowField.Cave.new()
+		v.w = f.cave.w; v.roof = Vector2(f.cave.roof[0], f.cave.roof[1]); v.others = field.shapes.duplicate()
+		for p: Array in f.cave.way: v.way.append(Vector2(p[0], p[1]))
+		for p: Array in f.cave.floor: v.bottom.append(Vector2(p[0], p[1]))
+		v.s0 = v.way[0].x; v.s1 = v.way[-1].x
+		field.shapes.append(v)
+	for d: Array in f.pillows: # s, u, höjd, halv bredd, rygg, framsida
+		var p := SnowField.Pillow.new()
+		p.s = d[0]; p.u = d[1]; p.h = d[2]; p.w = d[3]; p.back = d[4]; p.front = d[5]; p.s0 = p.s - p.back; p.s1 = p.s + p.front
+		field.shapes.append(p)
 
 
 func build_rails() -> void:

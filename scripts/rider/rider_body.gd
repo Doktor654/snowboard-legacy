@@ -52,6 +52,11 @@ var tuck := 0.0
 var charge := 0.0
 var crouch := 0.0
 var in_powder := 0.0
+var deep := 0.0 ## Som in_powder men bara på en hel bana av djupsnö
+var sunk := 0.0 ## Så många meter under ytan brädan ligger. Bara för ögat, fysiken åker på ytan
+var prev_sunk := 0.0
+var _sunk_v := 0.0
+var nose_up := 0.0 ## Nosen lyfter när brädan flyter, radianer
 var revert_t := 0.0 ## 1 -> 0 medan brädan svingas runt
 var revert_dir := 1.0
 var laid := 0.0 ## 0..1, hur långt ner i snön kroppen lagt sig i svängen (RB)
@@ -175,12 +180,17 @@ func place(pos: Vector3, yaw: float, sw := false) -> void:
 	cur_q = _ground_q()
 	prev_q = cur_q; prev_pos = global_position; prev_recover = recover
 	yaw_rate = 0.0; wind = 0.0; _lean_v = 0.0; _brake_v = 0.0; _ease = 0.0; _up_left = 0.0
+	deep = in_powder_at(global_position); sunk = t.deep_sink * deep; prev_sunk = sunk; _sunk_v = 0.0; nose_up = 0.0
 	laid = 0.0; laid_time = 0.0; slash = 0.0; _slash_ok = true; _bonk_wait = 0.0
 	_drop_butter()
 	flex = 0.0; prev_flex = 0.0; _flex_v = 0.0; _goal = 0.0; focus = Vector3.ZERO; prev_focus = Vector3.ZERO
 	cur_q = _ground_q(); prev_q = cur_q
 	_last_yaw = _board_yaw()
 	teleported.emit()
+
+
+func in_powder_at(p: Vector3) -> float:
+	return field.powder(p.x, p.z) if field.deep > 0.0 else 0.0
 
 
 func _go(s: State) -> void:
@@ -200,6 +210,7 @@ func step(dt: float) -> void:
 	prev_recover = recover
 	prev_flex = flex
 	prev_focus = focus
+	prev_sunk = sunk
 	inp.poll(dt)
 	_trigger_step(dt)
 	time_in_state += dt
@@ -217,6 +228,7 @@ func step(dt: float) -> void:
 		State.BAIL: _bail(dt)
 	_flex_step(dt)
 	_lay_step(dt)
+	_sink_step(dt)
 	if state == State.GROUND:
 		var by := _board_yaw()
 		if time_in_state > 0.0:
@@ -273,7 +285,25 @@ func _board_yaw() -> float:
 
 
 func _ground_q() -> Quaternion:
-	return _tilt(ground_n) * Quaternion(UP, _board_yaw())
+	return _raise() * _tilt(ground_n) * Quaternion(UP, _board_yaw())
+
+
+## Nosen upp i färdriktningen, bara i djupsnö
+func _raise() -> Quaternion:
+	return Quaternion(yaw_dir(heading).cross(UP), nose_up) if nose_up > 0.0001 else Quaternion.IDENTITY
+
+
+## Hur djupt brädan ligger: låg fart och hårda svängar sjunker, fart flyter. Fjädrar lite, så att man studsar upp mellan svängarna.
+func _sink_step(dt: float) -> void:
+	if field.deep == 0.0: return
+	var on := state == State.GROUND
+	var fly := smoothstep(4.0, 19.0, speed())
+	var want := (lerpf(t.deep_sink, t.deep_float, fly) + t.deep_carve * minf(absf(lean) / 0.8, 1.0) + 0.10 * brake + 0.08 * laid) * deep if on else 0.0
+	if state == State.BAIL: want = 0.12 * deep
+	_sunk_v += (130.0 * (want - sunk) - 13.0 * _sunk_v) * dt if on else (420.0 * (want - sunk) - 40.0 * _sunk_v) * dt
+	sunk = clampf(sunk + _sunk_v * dt, 0.0, SnowTracks.DEEPEST)
+	if (sunk == 0.0 and _sunk_v < 0.0) or (sunk == SnowTracks.DEEPEST and _sunk_v > 0.0): _sunk_v = 0.0
+	nose_up = lerpf(nose_up, deg_to_rad(t.deep_nose_deg) * deep * smoothstep(3.0, 14.0, speed()) * (1.0 - brake) if on and not butter else 0.0, 1.0 - exp(-7.0 * dt))
 
 
 # ---------------------------------------------------------------- mark
@@ -299,7 +329,7 @@ func _ground(dt: float) -> void:
 	_butter_step(dt)
 	var press := clampf(flex * 2.0, 0.0, 1.0) if butter else 0.0
 	x *= lerpf(1.0, t.butter_steer * (1.0 - _swing_want()), press)
-	steer_s = lerpf(steer_s, x, 1.0 - exp(-t.steer_response * dt))
+	steer_s = lerpf(steer_s, x, 1.0 - exp(-t.steer_response * lerpf(1.0, t.deep_steer, deep) * dt))
 	var want_tuck := clampf((-inp.steer.y - 0.35) / 0.5, 0.0, 1.0) * (1.0 - absf(x) * 0.5) * (1.0 - press)
 	var want_brake := clampf((inp.steer.y - 0.35) / 0.5, 0.0, 1.0) if spd > 0.8 else 0.0
 	want_brake *= 1.0 - press
@@ -312,7 +342,7 @@ func _ground(dt: float) -> void:
 		brake = lerpf(brake, 0.85 if spd > 0.8 else 0.0, 1.0 - exp(-4.0 * dt))
 	var hs := clampf(spd / t.turn_high_speed, 0.0, 1.0)
 	var rate := lerpf(t.turn_low, t.turn_high, sqrt(hs)) * steer_s
-	rate *= lerpf(1.0, t.lay_steer, laid) * lerpf(1.0, t.charge_steer, charge) * (1.0 - 0.35 * tuck) * smoothstep(-0.5, 2.5, spd)
+	rate *= lerpf(1.0, t.deep_turn, deep) * lerpf(1.0, t.lay_steer, laid) * lerpf(1.0, t.charge_steer, charge) * (1.0 - 0.35 * tuck) * smoothstep(-0.5, 2.5, spd)
 	heading -= rate * dt
 	_up_left = maxf(0.0, _up_left - dt)
 	if (spd < 3.5 or _up_left > 0.0) and absf(x) < 0.2 and not butter and not inp.jump: # nästan stilla eller nyss uppe: vänd lugnt nedför
@@ -334,7 +364,7 @@ func _ground(dt: float) -> void:
 	if spd > 0.05:
 		slip = velocity.signed_angle_to(fwd, n)
 		var hard := steer_s * steer_s * smoothstep(9.0, t.turn_high_speed, spd)
-		var g := lerpf(t.grip, t.grip_hard, hard) * lerpf(1.0, 0.55, in_powder)
+		var g := lerpf(t.grip, t.grip_hard, hard) * lerpf(1.0, t.deep_grip if field.deep > 0.0 else 0.55, in_powder)
 		velocity = velocity.rotated(n, slip * (1.0 - exp(-g * dt)))
 		slip *= exp(-g * dt)
 	else:
@@ -342,16 +372,16 @@ func _ground(dt: float) -> void:
 		velocity = fwd * spd
 	var target_lean := atan(spd * rate / 9.8) if spd > 0.5 else 0.0
 	# fjäder utan översläng: kanten rullar över mjukt i stället för att rycka igång
-	_lean_v += (256.0 * (clampf(target_lean, -1.0, 1.0) * deg_to_rad(t.lean_max_deg) / 0.8 - lean) - 32.0 * _lean_v) * dt
+	_lean_v += (256.0 * (clampf(target_lean, -1.0, 1.0) * deg_to_rad(t.lean_max_deg) / 0.8 * lerpf(1.0, t.deep_lean, deep) - lean) - 32.0 * _lean_v) * dt
 	lean += _lean_v * dt
 
 	# krafter längs brädan. Kanten håller emot i sidled.
 	var pull := Vector3(0, -9.8 * t.slope_pull, 0)
 	pull -= n * pull.dot(n)
 	var a := pull.dot(fwd) * (1.0 - 0.75 * brake)
-	var off := field.off_piste(global_position.x, global_position.z)
-	in_powder = smoothstep(0.0, 7.0, off)
-	var d := lerpf(t.drag, t.drag_tuck, maxf(tuck, charge * 0.7)) + t.powder_drag * in_powder
+	in_powder = field.powder(global_position.x, global_position.z)
+	deep = in_powder if field.deep > 0.0 else 0.0
+	var d := lerpf(t.drag, t.drag_tuck, maxf(tuck, charge * 0.7)) + (t.deep_drag if field.deep > 0.0 else t.powder_drag) * in_powder
 	var ss := sin(slip)
 	var loss := t.friction + d * spd * spd + t.scrub * ss * ss * spd * 2.0 + t.brake_decel * brake + t.butter_drag * press * (1.0 + absf(sin(swing)))
 	# skjuter ifrån tills farten är uppe: nedför av sig själv, spaken framåt ger mer och hjälper även på plan mark
@@ -500,7 +530,7 @@ func _take_off(v: Vector3) -> void:
 	spin_gain = 1.0 + t.speed_spin * smoothstep(4.0, 22.0, v.length())
 	spin_cap = t.spin_max * spin_gain
 	spin_rate = clampf(yaw_rate * t.carry_spin, -14.0, 14.0)
-	air_up = ground_n
+	air_up = _raise() * ground_n
 	air_yaw = _board_yaw()
 	var hd := Vector3(v.x, 0, v.z)
 	var travel := hd.normalized() if hd.length() > 0.5 else yaw_dir(heading)
@@ -700,7 +730,8 @@ func _land(y: float, n: Vector3) -> void:
 	var impact := -velocity.dot(n)
 	var vp := velocity - n * velocity.dot(n)
 	var hop := air_time < 0.25 and not held # små gupp ska aldrig straffas
-	if (err > t.bail_deg or held) and not hop:
+	if deep > 0.0: _sunk_v += clampf(impact, 0.0, 12.0) * 0.45 * deep # rakt ner i det mjuka
+	if (err > t.bail_deg + t.deep_soft_deg * deep or held) and not hop:
 		_hit_v = velocity
 		velocity = vp
 		do_bail("Let go of the grab" if held and err <= t.bail_deg else "Came in crooked")
@@ -730,7 +761,7 @@ func _land(y: float, n: Vector3) -> void:
 	ground_n = n
 	velocity = vp
 	var q := Landing.CLEAN
-	if err > t.clean_deg and not hop:
+	if err > t.clean_deg + t.deep_soft_deg * deep * 0.5 and not hop:
 		q = Landing.SLOPPY
 		_ease = 0.35; _ease_rate = -log(t.sloppy_keep) / _ease; _ease_push = 0.0
 	elif air_time > 0.5:

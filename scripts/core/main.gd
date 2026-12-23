@@ -115,7 +115,10 @@ func _build_course() -> void:
 	course.build_rails()
 	rails = course.rails
 	_ground_and_light()
-	scenery = Street.new() if course.id == "street" else Scenery.new()
+	match course.id:
+		"street": scenery = Street.new()
+		"berget": scenery = Mountain.new()
+		_: scenery = Scenery.new()
 	add_child(scenery)
 	scenery.build(course)
 	if Atmosphere.night: # åkarens eget ljus träffar bara lager 1, världen flyttas till lager 2

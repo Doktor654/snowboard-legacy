@@ -85,6 +85,8 @@ func _cut() -> void:
 		f.length = field.length; f.sink = field.sink; f.half_width = field.half_width; f.bumps = field.bumps; f._h = field._h; f._g = field._g
 		f.kickers = field.kickers.filter(func(k: SnowField.Kicker) -> bool: return k.end > a and k.s0 < b)
 		f.drops = field.drops.filter(func(d: SnowField.Drop) -> bool: return d.s < b)
+		f.deep = field.deep; f.swell = field.swell; f.rim = field.rim; f.ice = field.ice
+		f.shapes = field.shapes.filter(func(o: SnowField.Shape) -> bool: return o.s1 > a and o.s0 < b)
 		f.path = _part(field.path, a, b); f.widths = _part(field.widths, a, b)
 		pieces.append(f)
 

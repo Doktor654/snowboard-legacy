@@ -25,6 +25,18 @@ extends Resource
 @export_range(0.0, 70.0, 0.5) var lean_max_deg := 46.0
 @export_range(0.1, 1.0, 0.01) var revert_time := 0.32
 
+@export_group("Djupsnö") # Berget
+@export_range(0.0, 0.42, 0.01) var deep_sink := 0.34 ## Så djupt sjunker brädan i låg fart, meter
+@export_range(0.0, 0.42, 0.01) var deep_float := 0.13 ## Och så djupt när den flyter i full fart
+@export_range(0.0, 0.3, 0.01) var deep_carve := 0.15 ## Kanten gräver sig så här mycket djupare i en hård sväng
+@export_range(0.0, 0.05, 0.0005) var deep_drag := 0.0095 ## Motståndet, i stället för powder_drag
+@export_range(0.0, 1.0, 0.01) var deep_grip := 0.5 ## Hur mycket brädan släpper och surfar, lägre = mer
+@export_range(0.2, 1.0, 0.01) var deep_steer := 0.62 ## Hur tungt kanten läggs på
+@export_range(0.5, 1.5, 0.01) var deep_turn := 1.08 ## Hur tajt man svänger
+@export_range(0.8, 1.6, 0.01) var deep_lean := 1.2 ## Hur långt ner man lutar sig
+@export_range(0.0, 20.0, 0.5) var deep_nose_deg := 9.0 ## Så mycket lyfter nosen när brädan flyter
+@export_range(0.0, 30.0, 1.0) var deep_soft_deg := 14.0 ## Mjukare landning: så mycket snedare får man komma ner
+
 @export_group("Hopp")
 @export_range(0.0, 10.0, 0.1) var pop_min := 2.75
 @export_range(0.0, 12.0, 0.1) var pop_max := 5.4

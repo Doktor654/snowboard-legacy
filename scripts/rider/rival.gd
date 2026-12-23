@@ -79,7 +79,7 @@ func _physics_process(dt: float) -> void:
 		return
 	_odd = not _odd
 	if _odd: step(dt * 2.0)
-	else: prev_pos = global_position; prev_q = cur_q; prev_recover = recover; prev_flex = flex; prev_focus = focus
+	else: prev_pos = global_position; prev_q = cur_q; prev_recover = recover; prev_flex = flex; prev_focus = focus; prev_sunk = sunk
 
 
 ## Bara snö ligger under dem, så strålen mot kollisionen behövs inte. Marken frågar efter mitten, nosen och svansen i

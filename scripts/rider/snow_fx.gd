@@ -15,6 +15,13 @@ const LAYERS := {
 		"draw": {"soft": 0.35, "near_fade": Vector2(1.0, 3.2), "erode": 0.85, "fill": 0.72, "glow": 1.2}},
 }
 
+## Det som ändras i djupsnö
+const DEEP := {
+	"fine": {"many": 1.5, "life": 1.35, "move": {"size": Vector2(0.004, 0.012), "drag": 2.2, "gravity": 7.0, "scatter": 0.42}},
+	"lump": {"many": 2.0, "life": 1.2, "move": {"size": Vector2(0.012, 0.050), "scatter": 0.36, "bounce": 0.1}},
+	"haze": {"many": 2.0, "life": 1.35, "move": {"size": Vector2(0.14, 0.36), "grow": 3.2, "density": 0.26, "gravity": 0.9}},
+}
+
 signal tracked(a: Dictionary, b: Dictionary) ## Ny bit spår mellan två tvärsnitt
 
 var rider: RiderBody
@@ -31,6 +38,7 @@ var _run := 0.0 ## Meter sedan spåret började
 var _dent := 0.0 ## Djupare spår precis efter en landning
 var _last := Vector3.INF
 var _amt := 0.0
+var _deep := 0.0 ## Banan är djupsnö: större korn, mer rök och bredare fåror
 var thin := 1.0 ## Mindre än 1 = glesare snörök, så att graffitin syns
 static var _soft: Texture2D
 
@@ -50,6 +58,7 @@ func setup(r: RiderBody, t: Terrain, v: RiderVisual) -> void:
 		gt.fill_from = Vector2(0.5, 0.5); gt.fill_to = Vector2(1.0, 0.5)
 		gt.width = 64; gt.height = 64
 		_soft = gt
+	_deep = t.field.deep if t and t.field else 0.0
 	for i in 2:
 		_bursts.append({})
 	for k: String in ["haze", "fine", "lump"]:
@@ -74,9 +83,14 @@ func setup(r: RiderBody, t: Terrain, v: RiderVisual) -> void:
 
 ## Ett lager snösprut
 func _layer(k: String, burst: bool) -> GPUParticles3D:
-	var c: Dictionary = LAYERS[k]
+	var c: Dictionary = LAYERS[k].duplicate(true)
+	if _deep > 0.0:
+		var b: Dictionary = DEEP[k]
+		c.n *= b.many; c.burst_n *= b.many; c.life *= b.life
+		c.move.merge(b.move, true); c.draw.merge(b.get("draw", {}), true)
+		if Game.data.quality == 0: c.n *= 0.5; c.burst_n *= 0.5
 	var p := GPUParticles3D.new()
-	p.amount = c.burst_n if burst else c.n
+	p.amount = int(c.burst_n if burst else c.n)
 	p.lifetime = c.life * (1.25 if burst else 1.0)
 	p.local_coords = false; p.fixed_fps = 0; p.interpolate = false
 	p.use_fixed_seed = true; p.seed = hash(k) + int(burst) # utan eget frö drar varje omstart ett tal ur spelets slump
@@ -170,6 +184,10 @@ func _physics_process(dt: float) -> void:
 			half = lerpf(half, 0.055 + 0.12 * across, smoothstep(0.0, 0.4, press))
 			depth = clampf(depth + 0.3 * press, 0.0, 1.0)
 			churn = clampf(churn * (1.0 - 0.6 * press) + 0.15 * press, 0.0, 1.0)
+		if rider.deep > 0.0: # brädan plöjer en bred ränna, och djupet är precis det åkaren ligger på
+			half = lerpf(half, clampf(0.20 + 0.10 * e + HALF * across, 0.18, 0.72), rider.deep)
+			depth = lerpf(depth, clampf(rider.sunk / SnowTracks.DEEPEST, 0.0, 1.0), rider.deep)
+			churn = lerpf(churn, clampf(across * 0.9 + rider.brake * 0.4 + _dent * 0.6 + 0.12, 0.0, 1.0), rider.deep)
 		_track(p + side + rider.focus, half, depth, signf(rider.lean) * smoothstep(0.08, 0.5, e) * (1.0 - smoothstep(0.3, 0.8, across)), churn)
 	elif rider.state == RiderBody.State.BAIL and p.y < rider.field.height(p.x, p.z) + 0.1:
 		_track(p, 0.32, 0.65, 0.0, 1.0)
@@ -205,7 +223,7 @@ func _track(p: Vector3, half: float, depth: float, edge: float, churn: float) ->
 func _process(dt: float) -> void:
 	if rider == null:
 		return
-	var p := vis.global_position
+	var p := vis.global_position + Vector3.UP * rider.sunk # sprutet bryter upp genom ytan, även när brädan ligger under
 	var cam := get_viewport().get_camera_3d()
 	if cam:
 		_flakes.global_position = cam.global_position - cam.global_basis.z * 9.0
@@ -231,6 +249,10 @@ func _process(dt: float) -> void:
 		amt = clampf((scrape * 0.085 + cut * 0.040 + pow_ * 0.050) * smoothstep(1.0, 5.0, spd), 0.0, 1.0)
 		haze = clampf((scrape * 0.075 + cut * 0.028 + pow_ * 0.055) * smoothstep(2.0, 9.0, spd), 0.0, 1.0)
 		lumps = clampf(scrape * 0.075 + cut * 0.034 + pow_ * 0.018 - 0.08, 0.0, 1.0)
+		if rider.deep > 0.0: # väggar av snö
+			var body := rider.deep * smoothstep(5.0, 18.0, spd)
+			throw += body * (1.0 + 3.4 * e + 0.25 * absf(plow))
+			amt = clampf(body * (0.14 + 0.85 * e * e) + absf(plow) * 0.06, 0.0, 1.0); haze = clampf(body * (0.03 + 0.55 * e * e) + absf(plow) * 0.05, 0.0, 1.0); lumps = clampf(body * (0.08 + 0.7 * e * e) + absf(plow) * 0.05, 0.0, 1.0)
 		wake = rider.in_powder * (1.0 - e) * (1.0 - clampf(scrape / 5.0, 0.0, 1.0)) * 0.5 # rakt i djupsnö: åt båda hållen
 		var edge := m * (-0.11 if scrape < 2.0 else 0.10) * (1.0 - wake)
 		var tail := Vector2(-1.0, 1.0) if scrape > 3.0 else Vector2(-1.0, 0.25)

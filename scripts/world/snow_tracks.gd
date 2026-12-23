@@ -3,8 +3,11 @@ extends SubViewport
 ## Spårkarta för en banbit. Rensas aldrig av sig själv, så spåren ligger kvar.
 ## Röd = höjd (0.5 = orörd snö), grön = uppkört, blå = lösa klumpar. Profilen ritas i track.gdshader.
 
-const RES := 3072
-const MARGIN := 0.24 ## Plats för vallen utanför fåran
+const SPAN := 0.95 ## Djupsnöns höjdkanal i meter, från botten till högsta vall
+const DEEPEST := 0.42 ## Så djup kan en fåra bli i djupsnö
+var RES := 3072
+var MARGIN := 0.24 ## Plats för vallen utanför fåran
+var deep := false
 const CLEAN := Color(0.5, 0.0, 0.0)
 var _s0: float
 var _len: float
@@ -15,8 +18,9 @@ var _uvs: Array[PackedVector2Array] = []
 var _cols: Array[PackedColorArray] = []
 
 
-func setup(s0: float, length: float, half: float) -> void:
-	_s0 = s0; _len = length; _half = half
+func setup(s0: float, length: float, half: float, in_deep := false) -> void:
+	_s0 = s0; _len = length; _half = half; deep = in_deep
+	if deep: RES = 2048; MARGIN = 0.55 # breda spår behöver inte lika fina rutor, och banan är dubbelt så lång
 
 
 func _ready() -> void:
@@ -28,6 +32,8 @@ func _ready() -> void:
 	_canvas = Node2D.new()
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://shaders/track.gdshader")
+	if deep:
+		mat.set_shader_parameter("deepest", DEEPEST); mat.set_shader_parameter("span", SPAN); mat.set_shader_parameter("big", 1.0)
 	_canvas.material = mat
 	add_child(_canvas)
 	var clean := ColorRect.new()

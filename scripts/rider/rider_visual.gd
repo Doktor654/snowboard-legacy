@@ -557,7 +557,7 @@ func _place(dt: float) -> void:
 			dip = maxf(dip, rider.field.height(end.x, end.z) - end.y)
 	_dip_go = lerpf(_dip_go, minf(dip, 0.3), 1.0 - exp(-40.0 * dt))
 	_dip = lerpf(_dip, _dip_go, 1.0 - exp(-40.0 * dt))
-	pos.y += _dip
+	pos.y += _dip - lerpf(rider.prev_sunk, rider.sunk, f)
 	_arch = lerpf(_arch, -BoardFlex.low(_curve) if rider.state == RiderBody.State.GROUND or rider.state == RiderBody.State.GRIND else 0.0, 1.0 - exp(-24.0 * dt))
 	pos += up0 * _arch
 	var air := rider.state == RiderBody.State.AIR

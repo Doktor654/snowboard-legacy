@@ -25,6 +25,7 @@ func setup(r: RiderBody, v: RiderVisual, a: Atmosphere, t: Terrain, sc: Scenery)
 	material_override = mat
 	extra_cull_margin = 16000.0
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mat.set_shader_parameter("deep", 1.0 if t.field.deep > 0.0 else 0.0)
 	mat.set_shader_parameter("rim_dir", Atmosphere.sun_dir())
 	mat.set_shader_parameter("sun_dir", Atmosphere.key_dir())
 	if Atmosphere.night:
@@ -71,7 +72,7 @@ func crew(list: Array[Rival]) -> void:
 		at[i] = Vector4(p.x, p.y, p.z, z)
 		on[i] = Vector4(q.x, q.y, 0.5 / tan(deg_to_rad(cam.fov * 0.5)) * 1.7 / maxf(z - 1.0, 0.4) if z > 0.0 else 0.0, 0.0)
 		var g := list[i].field.normal(f.x, f.z)
-		snow[i] = Vector4(g.x, g.y, g.z, g.dot(Vector3(f.x, list[i].field.height(f.x, f.z), f.z)))
+		snow[i] = Vector4(g.x, g.y, g.z, g.dot(Vector3(f.x, list[i].field.height(f.x, f.z) - list[i].sunk, f.z)))
 	mat.set_shader_parameter("crew_at", at); mat.set_shader_parameter("crew_on", on); mat.set_shader_parameter("crew_snow", snow)
 
 
@@ -86,5 +87,5 @@ func _process(_dt: float) -> void:
 	if cam: mat.set_shader_parameter("near_plane", cam.near)
 	mat.set_shader_parameter("rider", p + Vector3(0, 0.75, 0))
 	if rider.field:
-		mat.set_shader_parameter("ground_p", Vector3(p.x, rider.field.height(p.x, p.z), p.z))
+		mat.set_shader_parameter("ground_p", Vector3(p.x, rider.field.height(p.x, p.z) - rider.sunk, p.z))
 		mat.set_shader_parameter("ground_n", rider.field.normal(p.x, p.z))
