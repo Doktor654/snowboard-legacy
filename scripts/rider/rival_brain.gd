@@ -187,7 +187,7 @@ func _ground(s: float, x: float, dt: float) -> void:
 	var aim := line(s + look) + (0.0 if set_ else _dodge)
 	if _wall_go < INF: aim = _wall_go; look = minf(look, 11.0)
 	var c := b.field.center(s + look); var h := b.field.half(s + look) - 1.4
-	aim = clampf(aim, c - h, c + h)
+	aim = map.through(s, x, s + look, clampf(aim, c - h, c + h))
 	if map.finish_s - s < 60.0 or s < 14.0 and absf(x - c) < 3.4: aim = clampf(aim, c - 3.2, c + 3.2) # mitt i bågarna
 	var e := angle_difference(b.heading, RiderBody.dir_yaw(Vector3(aim - x, 0, -look)))
 	steer.x = clampf(-e * 2.6, -1.0, 1.0)

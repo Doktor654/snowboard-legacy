@@ -26,6 +26,7 @@ var end_s := 0.0
 var pieces: Array[SnowField] = [] ## Samma snö i bitar om CELL meter: bara det som finns i närheten, så att höjden går fort att räkna
 const CELL := 25.0
 var _near: Array[Array] = [] ## Hindren i fack om 10 meter, så att clear() bara går igenom de som är i närheten
+var cave: SnowField.Cave ## Tunneln, om banan har en
 var top_s := 0.0 ## Dit upp åker man om från början, utom synhåll bakom start
 
 
@@ -34,6 +35,8 @@ func _init(c: Course, scenery: Node) -> void:
 	end_s = c.field.length - 16.0
 	top_s = -10.0 if c.field.sink > 0.0 else -18.0
 	_cut()
+	for o in field.shapes:
+		if o is SnowField.Cave: cave = o
 	for k in field.kickers:
 		if k.ride_on:
 			blocks.append(Vector4(k.s0, k.lip, k.x, k.width + k.side))
@@ -70,6 +73,7 @@ func _init(c: Course, scenery: Node) -> void:
 		var box := q.global_transform * q.shape.get_debug_mesh().get_aabb()
 		var s0 := -box.end.z; var s1 := -box.position.z; var mid := (s0 + s1) * 0.5; var x := box.get_center().x
 		if absf(x - field.center(mid)) - box.size.x * 0.5 > field.half(mid) + 1.0 or s1 < -20.0 or box.end.y < field.height(x, -mid): continue
+		if box.position.y > field.height(x, -mid) + 2.6: continue # tak: där åker man under
 		blocks.append(Vector4(s0 - 0.8, s1 + 0.8, x, box.size.x * 0.5 + 0.35))
 	for i in int((field.length + SnowField.PRE + 60.0) / 10.0) + 1:
 		var a := i * 10.0 - SnowField.PRE
@@ -110,6 +114,13 @@ func clear(s: float, x: float, own: Spot = null, wide := 0.5) -> bool:
 		if s > b.x and s < b.y and absf(x - b.z) < b.w + wide:
 			if own == null or absf(b.z - own.x) > 4.0 or s < own.s0 - 1.0: return false
 	return true
+
+
+## I rännan ner mot tunneln och inne i den: håll mitten. Annars siktet som det var
+func through(s: float, x: float, s2: float, aim: float) -> float:
+	if cave == null or s2 < cave.roof.x - 26.0 or s > cave.roof.y + 3.0 or absf(x - field.center(s) - cave.mid(s)) > cave.wide(s) + 1.5: return aim
+	var m := field.center(s2) + cave.mid(s2); var r := maxf(cave.wide(s2) - 2.6, 0.4)
+	return clampf(aim, m - r, m + r)
 
 
 func lane(s: float) -> float:

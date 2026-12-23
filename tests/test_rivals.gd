@@ -65,6 +65,9 @@ func _run(seed_: int) -> void:
 	check(rv.list.all(func(r: Rival) -> bool: return r.time > 22.0 and r.time < (100.0 if main.course.id == "berget" else 80.0)), "på rimlig tid")
 	check(rv.list.all(func(r: Rival) -> bool: return got[r.info.name] >= 2 and r.score() > 0), "alla gör trick och får poäng")
 	check(names.size() >= 14 and (grinds.size() >= 3 or main.course.rails.is_empty()), "olika trick (%d) och räcken (%d)" % [names.size(), grinds.size()])
+	if main.course.id == "berget":
+		var within := causes.filter(func(q: String) -> bool: return "solid" in q and q.get_slice(" s", q.get_slice_count(" s") - 1).to_float() > 794.0 and q.get_slice(" s", q.get_slice_count(" s") - 1).to_float() < 862.0)
+		check(within.is_empty(), "ingen kör in i tunnelns väggar %s" % [within])
 	check(fell < 40 and up >= fell - 1, "de som faller reser sig (%d av %d)" % [up, fell])
 	check(out < (2.4 if main.course.id == "street" else 10.0) and deep < 0.6 and high < 5.0, "ingen hamnar utanför, under snön eller skjuts iväg (%.1f, %.2f, %.1f)" % [out, deep, high])
 	check(still < 2.0, "ingen blir stående (%.1f s)" % still)
