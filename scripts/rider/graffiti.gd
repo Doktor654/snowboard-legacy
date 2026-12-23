@@ -11,7 +11,9 @@ const WIDE: Array[float] = [0.95, 1.25, 1.50] ## Hela motivets bredd i meter, di
 ## Färg, kontur och detalj per bräda, i samma ordning som Looks "board"
 const PALETTE := [["f04a26", "1b181a", "ffb81c"], ["ffc800", "17151a", "ee3524"], ["ff6f12", "4b2170", "ffc52e"], ["e8500f", "4a1f10", "ffb020"], ["ff2f70", "17131a", "2ec9ee"], ["ffb70f", "2f1f7c", "f0452a"], ["0c9a55", "123a26", "ffb81a"],
 	["ff8512", "2b2a2d", "ffd23c"], ["5a55ff", "121016", "b9c6ff"], ["10b3a4", "17151a", "ff86b4"], ["ff9420", "5b2d12", "34b6e6"], ["ffbe12", "24324d", "ee3f2a"], ["f0301f", "17151a", "46bfea"], ["6fdc12", "42208f", "ff3f92"],
-	["f2441f", "17151a", "ffd9a0"], ["35b2ee", "16264f", "ffe14a"], ["ffb52a", "1c181a", "e8502a"], ["ffc21c", "123f2c", "ff7a2e"], ["f22a20", "141216", "ff9a2e"], ["12b8a6", "0f3b46", "ffcf3a"], ["2f62ff", "121a4a", "ff4a34"], ["ff3a2a", "17131a", "ffd23c"]]
+	["f2441f", "17151a", "ffd9a0"], ["35b2ee", "16264f", "ffe14a"], ["ff8a1f", "1c181a", "ffd54a"], ["ffc21c", "123f2c", "ff7a2e"], ["f22a20", "141216", "8fdcff"], ["12b8a6", "0f3b46", "ffcf3a"], ["2f62ff", "121a4a", "ff4a34"], ["ff3a2a", "17131a", "ffd23c"]]
+## Brädor med egna motiv, ritade av tools/graffiti_brands.py. Resten delar på paint_art
+const SHEETS := {14: "paint_slask", 15: "paint_hagel", 16: "paint_gnag", 17: "paint_duva", 18: "paint_fan", 19: "paint_slask", 20: "paint_hagel", 21: "paint_gnag"}
 
 var rider: RiderBody
 var terrain: Terrain
@@ -28,6 +30,9 @@ var _along := 0.0 ## Plats i motivet, i ark
 var _run := 0.0
 var _splat := false
 var _board := -1
+var _asked := -1 ## Brädan vars motiv senast hämtades
+var _wait := "" ## Arket som läses i bakgrunden
+var _art: Texture2D
 var _rng := RandomNumberGenerator.new() ## Eget slumptal, så att spelets inte påverkas
 var _drops: GPUParticles3D
 var _mist: GPUParticles3D
@@ -39,7 +44,6 @@ func setup(r: RiderBody, t: Terrain, k: TrickTracker, f: SnowFx) -> void:
 	mat = ShaderMaterial.new()
 	mat.shader = load("res://shaders/graffiti.gdshader")
 	mat.render_priority = -128 # under åkarens tuschlinje
-	mat.set_shader_parameter("art", load("res://assets/textures/paint_art.png"))
 	mat.set_shader_parameter("grain_tex", t.material.get_shader_parameter("fine_tex"))
 	_drops = _particles("drop", 260, 0.75, false)
 	_mist = _particles("mist", 150, 0.9, false)
@@ -49,6 +53,7 @@ func setup(r: RiderBody, t: Terrain, k: TrickTracker, f: SnowFx) -> void:
 	r.teleported.connect(func() -> void: _close(); stage = -1; _splat = false)
 	t.wiped.connect(wipe)
 	enable(Game.data.graffiti)
+	_fetch()
 
 
 func enable(v: bool) -> void:
@@ -71,6 +76,21 @@ static func palette(board: int) -> Array:
 	return PALETTE[posmod(board, PALETTE.size())].map(func(h: String) -> Color: return Color(h))
 
 
+static func sheet(board: int) -> String:
+	return "res://assets/textures/%s.png" % SHEETS.get(board, "paint_art")
+
+
+## Läser motiven i bakgrunden när man byter bräda, så att inget hackar när färgen kommer
+func _fetch() -> void:
+	var b: int = Game.data.look.board
+	if b != _asked:
+		if _wait != "": ResourceLoader.load_threaded_get(_wait)
+		_asked = b; _wait = sheet(b)
+		ResourceLoader.load_threaded_request(_wait)
+	if _wait != "" and (stage >= 0 or ResourceLoader.load_threaded_get_status(_wait) != ResourceLoader.THREAD_LOAD_IN_PROGRESS):
+		_art = ResourceLoader.load_threaded_get(_wait); _wait = ""
+
+
 func wipe() -> void:
 	_pts = []; _node = null; _run = 0.0
 	for b in bits: b.node.queue_free()
@@ -91,10 +111,11 @@ func _physics_process(dt: float) -> void:
 		mat.set_shader_parameter("life", tu.graffiti_life); mat.set_shader_parameter("fade", tu.graffiti_fade)
 		while bits.size() and now - bits[0].born > tu.graffiti_life + tu.graffiti_fade + 0.2 and bits[0].node != _node:
 			bits.pop_front().node.queue_free()
+	_fetch()
 	var b: int = Game.data.look.board
 	if stage >= 0 and b != _board:
 		_board = b
-		_colors(palette(b))
+		_colors(palette(b)); mat.set_shader_parameter("art", _art)
 	if rider.state != RiderBody.State.GROUND:
 		_close()
 	elif _splat and stage >= 0: # färgen smäller i snön där tricket landade

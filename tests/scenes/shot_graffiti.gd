@@ -1,5 +1,5 @@
 extends TestHarness
-## Graffitispåren: --shot graffiti:spel (vanliga kameran), graffiti:niva (uppifrån per nivå), graffiti:brador, graffiti:land (stänket och hur det försvinner)
+## Graffitispåren: --shot graffiti:spel (vanliga kameran), graffiti:niva (uppifrån per nivå), graffiti:brador, graffiti:land eller land+<bräda> (stänket och hur det försvinner)
 
 func fake(n: int) -> void:
 	var t: TrickTracker = main.session.tracker
@@ -11,7 +11,9 @@ func fake(n: int) -> void:
 func run() -> void:
 	main.panel.visible = false; main.hud.visible = false
 	if part == "spel": DisplayServer.window_set_size(Vector2i(1920, 1080))
-	call(part); await done
+	var arg := [int(part.get_slice("+", 1))] if "+" in part else []
+	callv(part.get_slice("+", 0), arg)
+	await done
 
 
 signal done
@@ -38,20 +40,22 @@ func niva() -> void:
 	done.emit()
 
 
-func brador() -> void:
+## Alla brädor, eller brador+14 för dem från och med 14. _h = uppifrån med åkriktningen uppåt, _s = spelets kamera
+func brador(from := 0) -> void:
 	var c := Camera3D.new(); main.add_child(c); c.fov = 40
-	for b in 14:
-		Game.data.look.board = b
-		await at(60, 0, 12.0); fake(9); await secs(0.8)
-		var p: Vector3 = main.vis.global_position
-		c.look_at_from_position(p + Vector3(0, 5.0, 3.0), p + Vector3(0, 0, 3.4)); c.make_current()
-		await secs(0.02); await shot("graf_brada_%02d" % b); main.cam.make_current()
-		main.terrain.clear_tracks(); await secs(0.1)
+	for b in range(from, Looks.ITEMS.board.size()):
+		Game.data.look.board = b; main.vis.apply_look(Looks.DEFAULT.merged({"board": b}, true))
+		for n: int in [5, 7, 9]:
+			await at(60, 0, 12.0); fake(n); await secs(0.8); await shot("graf_brada_%02d_%d_s" % [b, n])
+			var p: Vector3 = main.graffiti._pts[-1].pos # bandets främre ände
+			c.look_at_from_position(p + Vector3(0, 8.4, 4.1), p + Vector3(0, 0, 3.0)); c.make_current()
+			await secs(0.02); await shot("graf_brada_%02d_%d_h" % [b, n]); main.cam.make_current()
+			main.session.tracker.reset_run(); await secs(0.05); main.terrain.clear_tracks()
 	done.emit()
 
 
-func land() -> void:
-	main.vis.apply_look(Looks.DEFAULT.merged({"board": 4, "jacket": 4, "pants": 5}, true)); Game.data.look.board = 4
+func land(b := 4) -> void:
+	main.vis.apply_look(Looks.DEFAULT.merged({"board": b, "jacket": 4, "pants": 5}, true)); Game.data.look.board = b
 	var c := Camera3D.new(); main.add_child(c); c.fov = 62
 	await at(60, 0, 12.0); fake(9); await secs(0.5)
 	button(JOY_BUTTON_A, true); await secs(0.3); button(JOY_BUTTON_A, false)
