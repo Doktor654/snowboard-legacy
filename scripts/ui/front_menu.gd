@@ -1,0 +1,368 @@
+class_name FrontMenu
+extends Control
+## Huvudmenyn och banväljaren. Åkaren står i den riktiga banan (MenuStage), spelet är pausat bakom.
+## Garderob, inställningar och utmaningar är samma sidor som i pausmenyn, se menu.gd.
+
+## En rad till är en rad här, plus vad den gör i choose() och vad som står bredvid i _hint().
+const ROWS := [["ride", "RIDE"], ["challenges", "CHALLENGES"], ["locker", "LOCKER"], ["settings", "SETTINGS"], ["quit", "QUIT"]]
+
+static var arrive := "" ## "ride" = världen byggs om för ett åk, visa inte menyn
+
+signal riding ## menyn är borta och åket börjar
+
+var menu: Menu
+var stage: MenuStage
+var on := false ## huvudmenyn är grunden, inte pausmenyn
+var page := "" ## main, pick eller sub (en av menu.gd:s sidor)
+var busy := false ## mitt i en övergång: inga tryck
+var wipe: Wipe
+var rows: Array[PaintRow] = []
+var posters: Array[Poster] = []
+var reload := func() -> void: get_tree().reload_current_scene()
+var _main: Control
+var _rows: Control
+var _logo: Control
+var _bar: Control
+var _who: Label
+var _hints: HBoxContainer
+var _grad: TextureRect
+var _pick: Control
+var _wall: Wipe
+var _head: Tagg
+var _title: Tagg ## rubrik över garderob och inställningar
+var _next: Control
+var _game_cam: Camera3D
+var _tw: Tween
+
+
+func setup(m: Menu) -> void:
+	menu = m
+	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	mouse_filter = MOUSE_FILTER_IGNORE
+	visible = false
+	_build_main()
+	_build_pick()
+	_title = Tagg.new("LOCKER", 96, Tagg.YEL, 1.0); _title.position = Vector2(112, 70); _title.rotation = deg_to_rad(-2.5); _title.visible = false
+	add_child(_title)
+	wipe = Wipe.new(); wipe.z_index = 50 # över den valda affischen
+	menu.add_child(wipe)
+	_next = Control.new(); _next.set_anchors_and_offsets_preset(PRESET_CENTER); _next.visible = false; _next.z_index = 51
+	menu.add_child(_next)
+
+
+func _layer(to: Node = self) -> Control:
+	var c := Control.new(); c.set_anchors_and_offsets_preset(PRESET_FULL_RECT); c.mouse_filter = MOUSE_FILTER_IGNORE
+	to.add_child(c)
+	return c
+
+
+# ------------------------------------------------------------------ bygget
+
+func _build_main() -> void:
+	_grad = TextureRect.new()
+	var g := GradientTexture2D.new(); g.gradient = Gradient.new(); g.fill_to = Vector2(1, 0)
+	g.gradient.offsets = PackedFloat32Array([0.0, 0.30, 0.62])
+	g.gradient.colors = PackedColorArray([Color("120c2cd2"), Color("120c2c7a"), Color("120c2c00")])
+	_grad.texture = g; _grad.set_anchors_and_offsets_preset(PRESET_FULL_RECT); _grad.mouse_filter = MOUSE_FILTER_IGNORE
+	add_child(_grad)
+	_main = _layer()
+	_logo = Control.new(); _logo.position = Vector2(88, 118); _logo.rotation = deg_to_rad(-5); _logo.scale = Vector2.ONE * 0.88
+	_main.add_child(_logo)
+	var blob := TextureRect.new(); blob.texture = load("res://assets/textures/menu/splat_1.png"); blob.modulate = Color(1.0, 1.9, 0.35); blob.scale = Vector2(0.62, 0.95); blob.position = Vector2(-70, 60)
+	blob.mouse_filter = MOUSE_FILTER_IGNORE; _logo.add_child(blob); blob.visible = false
+	var a := Tagg.new("SNOWBOARD", 168, Tagg.HOT, 0.8, true, 4); a.position = Vector2(0, 0); _logo.add_child(a)
+	var b := Tagg.new("LEGACY", 208, Tagg.CYAN, 1.0, true, 9); b.position = Vector2(150, 156); _logo.add_child(b)
+	var st := TextureRect.new(); st.texture = load("res://assets/textures/menu/star.png"); st.position = Vector2(a.size.x - 34, -44); st.scale = Vector2.ONE * 0.66; st.rotation = 0.2; st.mouse_filter = MOUSE_FILTER_IGNORE
+	_logo.add_child(st)
+	_rows = _layer(_main)
+	for r: Array in ROWS:
+		var row := PaintRow.new(r[0], r[1])
+		row.position.x = 128
+		row.focus_entered.connect(func() -> void: menu.sound.play("tick", 0.6); menu.sound.play("slap", 0.22, 1.5))
+		row.gui_input.connect(menu.hover.bind(row))
+		row.pressed.connect(func() -> void:
+			if not busy: row.punch(); choose(row.id))
+		_rows.add_child(row); rows.append(row)
+	_chain(rows, SIDE_TOP, SIDE_BOTTOM)
+	_bar = Control.new(); _bar.mouse_filter = MOUSE_FILTER_IGNORE
+	add_child(_bar)
+	_bar.set_anchors_and_offsets_preset(PRESET_BOTTOM_WIDE); _bar.offset_top = -62
+	var bg := ColorRect.new(); bg.color = Color("0c0a1cd0"); bg.set_anchors_and_offsets_preset(PRESET_FULL_RECT); bg.mouse_filter = MOUSE_FILTER_IGNORE; _bar.add_child(bg)
+	_hints = HBoxContainer.new(); _hints.position = Vector2(126, 7); _hints.add_theme_constant_override("separation", 34); _bar.add_child(_hints)
+	_who = Style.label("", 32, Style.PAPER)
+	_bar.add_child(_who)
+	_who.set_anchors_and_offsets_preset(PRESET_CENTER_RIGHT); _who.grow_horizontal = GROW_DIRECTION_BEGIN; _who.offset_right = -42
+
+
+func _build_pick() -> void:
+	_pick = _layer()
+	move_child(_bar, -1)
+	_wall = Wipe.new(load("res://assets/textures/menu/wall.png"))
+	_pick.add_child(_wall)
+	_head = Tagg.new("PICK YOUR SPOT", 116, Tagg.YEL, 1.0, true, 6); _head.position = Vector2(92, 24); _head.rotation = deg_to_rad(-1.5)
+	_pick.add_child(_head)
+	var gnag := TextureRect.new(); gnag.name = "Gnag"; gnag.texture = load("res://assets/textures/menu/gnag.png"); gnag.scale = Vector2.ONE * 0.5; gnag.mouse_filter = MOUSE_FILTER_IGNORE
+	_pick.add_child(gnag)
+	gnag.set_anchors_and_offsets_preset(PRESET_TOP_RIGHT); gnag.offset_left = -440; gnag.offset_top = 14
+	var rat := TextureRect.new(); rat.name = "Rat"; rat.texture = load("res://assets/textures/menu/rat.png"); rat.scale = Vector2.ONE * 0.52; rat.mouse_filter = MOUSE_FILTER_IGNORE
+	_pick.add_child(rat)
+	rat.set_anchors_and_offsets_preset(PRESET_BOTTOM_RIGHT); rat.offset_left = -300; rat.offset_top = -330; rat.rotation = 0.12
+	for id: String in Course.LIST:
+		var p := Poster.new(id)
+		p.focus_entered.connect(func() -> void: menu.sound.play("tick", 0.6); menu.sound.play("slap", 0.35, 1.25))
+		p.gui_input.connect(menu.hover.bind(p))
+		p.pressed.connect(func() -> void:
+			if not busy: drop_in(p.id))
+		_pick.add_child(p); posters.append(p)
+	_chain(posters, SIDE_LEFT, SIDE_RIGHT)
+	_pick.move_child(_head, -1) # rubriken ska alltid gå att läsa
+	_pick.visible = false
+
+
+## Piltangenter och styrkors går i ordning, oavsett hur raderna rör sig
+func _chain(l: Array, prev: Side, next: Side) -> void:
+	for i in l.size():
+		var c: Control = l[i]
+		for s: Side in [SIDE_TOP, SIDE_BOTTOM, SIDE_LEFT, SIDE_RIGHT]: c.set_focus_neighbor(s, NodePath("."))
+		if i > 0: c.set_focus_neighbor(prev, c.get_path_to(l[i - 1]))
+		if i < l.size() - 1: c.set_focus_neighbor(next, c.get_path_to(l[i + 1]))
+
+
+func _process(_dt: float) -> void:
+	if not visible: return
+	var y := size.y * 0.5 - 16.0
+	for r in rows:
+		r.position.y = y
+		y += r.size.y
+	var n := posters.size() # plats för fler banor: de delar på bredden
+	for i in n:
+		posters[i].rest = Vector2(size.x * 0.5 + (i - (n - 1) * 0.5) * minf(760.0, (size.x - 330.0) / n) - 50.0, size.y * 0.5 + 26.0)
+
+
+# ------------------------------------------------------------------ in och ut
+
+## Spelets start: menyn, eller rakt ut i backen när världen just byggts om för ett åk
+func boot() -> void:
+	if arrive == "ride":
+		arrive = ""
+		_uncover()
+		return
+	open()
+	_uncover()
+
+
+func _uncover() -> void:
+	wipe.p = 1.0
+	for i in 3: await get_tree().process_frame # första bilderna i en ny värld hackar
+	menu.sound.play("slap", 0.5, 0.8)
+	wipe.reveal()
+
+
+## Ställer fram åkaren och visar huvudmenyn
+func open(focus := "ride") -> void:
+	on = true
+	visible = true
+	stage = MenuStage.new()
+	menu.get_parent().add_child(stage)
+	stage.setup(menu.session.course)
+	_game_cam = get_viewport().get_camera_3d()
+	stage.cam.make_current()
+	var c := menu.comic
+	c.vis.visible = false
+	c.set_meta("vis", c.vis); c.vis = stage.rider # tuschen ritas runt den som står här
+	if stage.spot.key > 1.0: c.mat.set_shader_parameter("sun_dir", stage.light_dir())
+	c.scenery.process_mode = PROCESS_MODE_ALWAYS # tåg, snöfall och ljus lever fast spelet är pausat
+	show_main(focus)
+	stage.splash()
+
+
+## Tillbaka till spelet
+func leave() -> void:
+	if not on: return
+	on = false; visible = false; page = ""; _next.visible = false
+	var c := menu.comic
+	c.vis = c.get_meta("vis"); c.vis.visible = true
+	c.mat.set_shader_parameter("sun_dir", Atmosphere.key_dir())
+	c.scenery.process_mode = PROCESS_MODE_INHERIT
+	if is_instance_valid(_game_cam): _game_cam.make_current()
+	stage.queue_free(); stage = null
+
+
+func show_main(focus := "ride") -> void:
+	var from := page
+	page = "main"
+	menu.show_front("main")
+	stage.frame = ""
+	_title.visible = false
+	_pick.visible = false; _wall.p = 0.0
+	_main.visible = true; _bar.visible = true; _grad.visible = true
+	_fill_bar([["A", "Enter", "Pick", Tagg.LIME, Callable()], ["Y", "R", "Change rider", Tagg.YEL, func() -> void: choose("locker")]])
+	for r in rows: r.say(_hint(r.id))
+	_slide(_main, -760.0 if from == "sub" else -120.0)
+	(_logo.get_child(1) as Tagg).slam(0.05); (_logo.get_child(2) as Tagg).slam(0.22)
+	for r in rows:
+		if r.id == focus: r.grab_focus()
+
+
+## Glider in med lite överslag
+func _slide(c: Control, from: float) -> void:
+	if _tw: _tw.kill()
+	c.position.x = from; c.modulate.a = 0.0
+	_tw = create_tween().set_parallel()
+	_tw.tween_property(c, "position:x", 0.0, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_tw.tween_property(c, "modulate:a", 1.0, 0.10)
+
+
+func _hint(id: String) -> String:
+	match id:
+		"ride": return Course.LIST[menu.session.course.id].name
+		"challenges":
+			var c := menu.session.challenges
+			return "%d of %d done" % [c.done_count(), c.list.size()] if c.list.size() else "Controls and records"
+		"locker": return "%s and the gear" % Looks.ITEMS.face[Looks.current("face")].name
+		"settings": return "Sound, picture, stance"
+		"quit": return "Going home already?"
+	return ""
+
+
+func _fill_bar(l: Array) -> void:
+	for c in _hints.get_children(): _hints.remove_child(c); c.queue_free()
+	for h: Array in l: _hints.add_child(KeyHint.new(h[0], h[1], h[2], h[3], h[4]))
+	var b := menu.session.best("best_score")
+	if page == "pick": # rekorden står på affischerna
+		_who.text = str(Looks.ITEMS.face[Looks.current("face")].name).to_upper()
+		return
+	_who.text = "%s   /   %s" % [str(Looks.ITEMS.face[Looks.current("face")].name).to_upper(), "Best run %s" % Hud.num(b) if b > 0 else "No run yet"]
+
+
+## Vad raderna gör
+func choose(id: String) -> void:
+	menu.sound.play("slap", 0.8)
+	match id:
+		"ride": show_pick()
+		"challenges": _sub("challenges", "CHALLENGES", "")
+		"locker": _sub("locker", "LOCKER", "full")
+		"settings": _sub("settings", "SETTINGS", "")
+		"quit": menu._quit()
+
+
+## Någon av menu.gd:s egna sidor, med åkaren kvar i bild
+func _sub(id: String, title: String, frame: String) -> void:
+	page = "sub"
+	_main.visible = false
+	_title.put(title); _title.visible = true; _title.slam()
+	stage.frame = frame
+	menu.show_front(id)
+	var l := [["A", "Enter", "Pick", Tagg.LIME, Callable()], ["B", "Esc", "Back", Color("ff5a4a"), menu.back]]
+	if id == "locker": l.append_array([["RB", "E", "Next tab", Tagg.CYAN, func() -> void: menu._locker_tab(menu._tab + 1)], ["Right stick", "Drag", "Turn around", Style.PAPER, Callable()]])
+	_fill_bar(l)
+	_slide(menu._list, 0.0)
+	menu._list.position.x = -300.0
+	_tw.tween_property(menu._list, "position:x", 120.0, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+# ------------------------------------------------------------------ banväljaren
+
+func show_pick() -> void:
+	page = "pick"
+	menu.show_front("pick")
+	_pick.visible = true
+	_head.slam(0.20)
+	for p in posters: p.best(best_of(p.id))
+	_fill_bar([["A", "Enter", "Drop in", Tagg.LIME, Callable()], ["B", "Esc", "Back", Color("ff5a4a"), menu.back]])
+	for n: String in ["Rat", "Gnag"]:
+		var c: Control = _pick.get_node(n); c.modulate.a = 0.0
+		create_tween().tween_property(c, "modulate:a", 1.0, 0.12).set_delay(0.42)
+	var i := 0
+	for p in posters:
+		if p.id == menu.session.course.id: p.grab_focus()
+		p.slap_up(0.24 + i * 0.11)
+		_later(0.30 + i * 0.11, "slap", 0.7, 0.9 + i * 0.12)
+		i += 1
+	busy = true
+	await _wall.cover(0.40)
+	if page != "pick": return
+	_main.visible = false; _grad.visible = false
+	busy = false
+
+
+## Bästa åket på en bana som inte är laddad. Samma namn i sparfilen som Session använder.
+static func best_of(id: String) -> int:
+	return int(Game.data.get("best_score" if id == "hill" else "best_score_" + id, 0))
+
+
+func _later(t: float, snd: String, vol: float, pitch: float) -> void:
+	await get_tree().create_timer(t).timeout
+	if visible: menu.sound.play(snd, vol, pitch)
+
+
+## Tillbaka från väggen: samma drag fast bort
+func leave_pick() -> void:
+	busy = true
+	for p in posters:
+		var t := p.create_tween().set_parallel().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+		t.tween_property(p, "scale", Vector2.ONE * 0.5, 0.16); t.tween_property(p, "modulate:a", 0.0, 0.16)
+	_head.still(); _head.visible = false
+	for n: String in ["Rat", "Gnag"]: (_pick.get_node(n) as Control).modulate.a = 0.0
+	menu.sound.play("slap", 0.4, 0.8)
+	_main.visible = true; _grad.visible = true
+	await _wall.reveal(0.36)
+	_head.visible = true
+	busy = false
+	show_main("ride")
+
+
+func drop_in(id: String) -> void:
+	busy = true
+	for p in posters:
+		if p.id == id: p.punch()
+	menu.sound.play("slap", 1.0); menu.sound.play("complete", 0.45)
+	await get_tree().create_timer(0.24).timeout
+	if id == menu.session.course.id:
+		await wipe.cover()
+		leave()
+		menu.session.restart_top()
+		menu.close()
+		busy = false
+		riding.emit()
+		await get_tree().process_frame
+		wipe.reveal()
+	else:
+		travel(id)
+
+
+## Byter bana: färgen täcker skärmen, världen byggs om och färgen dras undan
+func travel(id: String) -> void:
+	busy = true
+	Game.data.course = id
+	Game.save()
+	await wipe.cover()
+	for c in _next.get_children(): c.queue_free()
+	var info: Array = Poster.INFO.get(id, [str(Course.LIST[id].name).to_upper(), "", Tagg.LIME, 0.0])
+	var a := Tagg.new("NEXT STOP", 74, Style.PAPER, 0.0, false); a.position = Vector2(-a.size.x * 0.5, -214); _next.add_child(a)
+	var b := Tagg.new(info[0], 190, info[2], 1.0); b.position = Vector2(-b.size.x * 0.5, -90); b.rotation = deg_to_rad(-3); _next.add_child(b)
+	_next.visible = true; a.still(); b.still()
+	for i in 3: await get_tree().process_frame # skylten ska synas medan världen byggs
+	arrive = "ride"
+	get_tree().paused = false
+	reload.call()
+
+
+# ------------------------------------------------------------------ styrning
+
+## Vänster och höger mellan affischerna
+func side(d: int) -> void:
+	var f := get_viewport().gui_get_focus_owner()
+	if page != "pick" or not f is Poster: return
+	var n := f.find_valid_focus_neighbor(SIDE_LEFT if d < 0 else SIDE_RIGHT)
+	if n and n != f: n.grab_focus()
+
+
+func back() -> void:
+	if busy: return
+	match page:
+		"main": (rows[-1] as PaintRow).grab_focus() # B i huvudmenyn pekar på Quit men stänger aldrig spelet
+		"pick": leave_pick()
+		"sub":
+			menu.sound.play("slap", 0.4, 0.85)
+			show_main(menu.last_sub)

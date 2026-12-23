@@ -96,18 +96,16 @@ func _place(c: Control, anchor: Vector2, off: Vector2, grow_left := false) -> vo
 	c.grow_horizontal = Control.GROW_DIRECTION_BEGIN if grow_left else (Control.GROW_DIRECTION_BOTH if anchor.x == 0.5 else Control.GROW_DIRECTION_END)
 
 
+## Skylten vid starten: vilken bana man står på. Spelets namn står i huvudmenyn.
 func _build_logo() -> void:
 	_logo = Control.new()
 	_place(_logo, Vector2(0, 0), Vector2(110, 120))
-	var a := Sticker.new(Style.INK, 120, 30)
-	a.put("SNOWBOARD")
-	a.title.add_theme_color_override("font_color", Style.PAPER)
-	a.rotation = deg_to_rad(-5); _logo.add_child(a)
-	var b := Sticker.new(Style.RED, 138, 30)
-	b.put("LEGACY"); b.rotation = deg_to_rad(-2); b.position = Vector2(150, 160); _logo.add_child(b)
+	var info: Array = Poster.INFO.get(session.course.id, [str(Course.LIST[session.course.id].name).to_upper(), "", Tagg.LIME, 0.0])
+	var t := Tagg.new(info[0], 190, info[2], 0.9)
+	t.rotation = deg_to_rad(-4); _logo.add_child(t)
 	var c := Pad.label("Push the stick or press {A} to drop in", 34, Style.PAPER, Style.pen())
 	c.add_theme_color_override("font_outline_color", Style.INK); c.add_theme_constant_override("outline_size", 12)
-	c.position = Vector2(70, 390); c.rotation = deg_to_rad(-3); _logo.add_child(c)
+	c.position = Vector2(24, 262); c.rotation = deg_to_rad(-3); _logo.add_child(c)
 
 
 static func num(n: int) -> String:

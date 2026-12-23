@@ -21,8 +21,8 @@ func _init(m: Menu, c: String, changed: Callable) -> void:
 	add_theme_font_override("font", Style.fat())
 	add_theme_font_size_override("font_size", 30)
 	for st: String in ["normal", "hover", "pressed"]:
-		add_theme_stylebox_override(st, Style.box(Color(0, 0, 0, 0.25), Color.TRANSPARENT, 0, 8, 10))
-	add_theme_stylebox_override("focus", Style.sticker_box(Style.RED, 12, 10))
+		add_theme_stylebox_override(st, Style.box(Color(0, 0, 0, 0.25), Color.TRANSPARENT, 0, 8, 7))
+	add_theme_stylebox_override("focus", Style.brush())
 	for k: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 		add_theme_color_override(k, Style.PAPER)
 	_count = Style.label("", 24, Style.PAPER)
