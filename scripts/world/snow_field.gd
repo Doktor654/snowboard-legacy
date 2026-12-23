@@ -32,11 +32,14 @@ class Shape:
 class Pillow extends Shape:
 	var s: float; var u: float; var back: float; var front: float; var w: float; var h: float
 	func at(s_: float, u_: float) -> float:
-		var a := (s_ - s) / (back if s_ < s else front); var b := (u_ - u) / w
-		var d := a * a + b * b
-		if d >= 1.0: return 0.0
-		var k := 1.0 - d
-		return h * k * k * (3.0 - 2.0 * k) if s_ < s else h * (1.0 - d * d * d)
+		var b := (u_ - u) / w; var side := 1.0 - b * b
+		if side <= 0.0: return 0.0
+		var a := (s_ - s) / (back if s_ < s else front)
+		if s_ < s:
+			var k := side - a * a
+			return h * k * k * (3.0 - 2.0 * k) if k > 0.0 else 0.0
+		var d := a * a / side # framsidan börjar i samma höjd som ryggen slutar, annars står det en vägg tvärs över
+		return h * side * side * (3.0 - 2.0 * side) * (1.0 - d * d * d) if d < 1.0 else 0.0
 
 ## Ravin: en naturlig halfpipe som svänger sig neråt
 class Gully extends Shape:

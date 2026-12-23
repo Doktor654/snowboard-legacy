@@ -44,6 +44,7 @@ func setup(r: RiderBody, c: Course) -> void:
 	r.reverted.connect(_on_revert)
 	r.laid_down.connect(_on_laid)
 	r.slashed.connect(func() -> void: _add({"kind": "snow", "name": "Slash", "points": 130.0}))
+	r.planted.connect(func() -> void: _air.plant = true; _add({"kind": "snow", "name": "Handplant", "points": 750.0}))
 	r.bonked.connect(func() -> void:
 		if _air.is_empty() or _air.has("bonk"): return
 		_air.bonk = true
@@ -110,7 +111,7 @@ func _physics_process(dt: float) -> void:
 			if _air.is_empty():
 				_air = _new_air()
 			_air.peak = maxf(_air.get("peak", 0.0), absf(rider.spin))
-			if rider.grab != RiderInput.Grab.NONE:
+			if rider.grab != RiderInput.Grab.NONE and rider.plant <= 0.0:
 				var n := RiderInput.GRAB_NAMES[rider.grab]
 				if not _air.grabs.has(n): # ett kort grepp på väg till det svårare räknas inte för sig
 					var easy: Variant = RiderInput.STYLED.find_key(rider.grab)

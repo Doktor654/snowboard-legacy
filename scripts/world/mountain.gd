@@ -135,7 +135,7 @@ func _outcrops() -> void:
 		var p := spot(u, s)
 		rock(p, Vector3(big * rng.randf_range(0.8, 1.5), big * rng.randf_range(0.8, 1.9), big * rng.randf_range(0.8, 1.4)))
 		if out < 11.0: solid(p - Vector3.UP, Vector3(big * 1.5, big * 2.0 + 1.0, big * 1.5))
-	for a: Array in [[-3.5, 612, 1.2], [13.5, 640, 1.4], [-20.0, 655, 1.6], [16.0, 742, 1.5]]: # några ensamma stenar i åket
+	for a: Array in [[-23.5, 596, 1.4], [13.0, 604, 1.2], [-24.0, 655, 1.6], [23.0, 742, 1.5]]: # några ensamma stenar bredvid ravinen, aldrig i en linje
 		var p := spot(a[0], a[1]); var r: float = a[2]
 		rock(p + Vector3.UP * 0.1, Vector3(r, r * 0.95, r)); solid(p - Vector3.UP * 0.5, Vector3(r * 1.5, r * 1.2 + 0.5, r * 1.5))
 
@@ -230,6 +230,7 @@ func _woods() -> void:
 			want = 0.62 * smoothstep(948.0, 975.0, s) * (1.0 - smoothstep(1140.0, 1165.0, s))
 			for l in lanes(s):
 				if absf(u - l) < 3.1: want = 0.0
+			if s < 1000.0 and absf(u - lerpf(11.0, lanes(s)[2], smoothstep(925.0, 992.0, s))) < 4.6: want = 0.0 # vägen ut ur grottan
 		elif out <= 3.0: continue
 		if s > field.ice.x - 12.0 and out < 6.0 or rng.randf() > want: continue
 		if absf(s - cabin - 8.0) < 26.0 and absf(u + 4.0) < 16.0: continue

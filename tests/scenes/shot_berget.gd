@@ -74,3 +74,23 @@ func deep() -> void:
 	left(0); await secs(0.5); await eye("deep_7", Vector3(0.6, 0.55, -2.2), Vector3(0, 0.1, 0.5), 55.0)
 	left(0, 1.0); await secs(2.6); left(0); await secs(0.5); await eye("deep_8", Vector3(1.8, 0.8, 1.8), Vector3(0, 0.6, 0), 50.0)
 	done.emit()
+
+
+## Ravinens handplant, bild för bild, och en vanlig sväng ut över kanten
+func plant() -> void:
+	var f: SnowField = main.field; var g: SnowField.Gully
+	for o in f.shapes: if o is SnowField.Gully: g = o
+	for k: Array in [["p", 1.0], ["q", -1.0], ["r", 1.0]]:
+		var yaw := deg_to_rad(-48.0 * k[1])
+		rider.place(Vector3(f.center(640) + g.mid(640), 0, -640), yaw); rider.waiting = false; rider.velocity = RiderBody.yaw_dir(yaw) * 18.0
+		var cam := Camera3D.new(); main.add_child(cam); cam.fov = 20 if k[0] != "r" else 38
+		button(JOY_BUTTON_RIGHT_SHOULDER, k[0] != "r")
+		await until(func() -> bool: return rider.state == RiderBody.State.AIR and rider.in_pipe, 3.0)
+		var t0 := 0.0; var from := rider.global_position
+		cam.look_at_from_position(from + Vector3(-9.5 * k[1], 3.2, -7.5), from + Vector3(0, 0.9, -2.6)); cam.make_current()
+		for i in 6:
+			var at: float = [0.08, 0.3, 0.5, 0.72, 0.98, 1.3][i] if k[0] != "r" else [0.05, 0.3, 0.6, 0.9, 1.2, 1.5][i]
+			await secs(at - t0); t0 = at
+			await shot("berget_%s%d" % [k[0], i + 1])
+		button(JOY_BUTTON_RIGHT_SHOULDER, false); cam.queue_free(); await secs(0.5)
+	done.emit()

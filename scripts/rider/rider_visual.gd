@@ -58,6 +58,7 @@ var _let_go := 1.0 ## 0 = släppte nyss en grab: armarna sätts i rörelse mjukt
 var _grab_hand := ""
 var _grab_pt := Vector3.ZERO
 var _tip := Vector2.ZERO
+var _plant_w := 0.0 ## Handen i snön, handplant
 var _grab_two := false ## Båda händerna håller i brädan
 var _grab_pt2 := Vector3.ZERO
 var _rag: Ragdoll
@@ -484,6 +485,9 @@ func _process(dt: float) -> void:
 	if _grab_w > 0.01:
 		_reach(_grab_hand, _grab_pt, smoothstep(0.0, 1.0, _grab_w))
 		if _grab_two: _reach("R" if _grab_hand == "L" else "L", _grab_pt2, smoothstep(0.0, 1.0, _grab_w))
+	if rider and force_pose == "":
+		_plant_w = lerpf(_plant_w, 1.0 if rider.plant > 0.12 and rider.plant < RiderBody.PLANT_IN + RiderBody.PLANT_HOLD + 0.08 else 0.0, 1.0 - exp(-16.0 * dt))
+		if _plant_w > 0.01: _reach("R" if _grab_hand == "L" else "L", global_transform.affine_inverse() * (rider.plant_at + Vector3.UP * 0.06), smoothstep(0.0, 1.0, _plant_w))
 	if rider and ((_rag and _rag.active) or rider.recover > 0.0) and force_pose == "":
 		_ragdoll_layer(dt)
 	_commit()

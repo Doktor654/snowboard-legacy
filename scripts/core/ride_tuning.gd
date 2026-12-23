@@ -37,6 +37,13 @@ extends Resource
 @export_range(0.0, 20.0, 0.5) var deep_nose_deg := 9.0 ## Så mycket lyfter nosen när brädan flyter
 @export_range(0.0, 30.0, 1.0) var deep_soft_deg := 14.0 ## Mjukare landning: så mycket snedare får man komma ner
 
+@export_group("Ravin") # Bergets naturliga halfpipe
+@export_range(0.0, 1.0, 0.05) var pipe_help := 1.0 ## Bär en tillbaka in på väggen när man åker ut över kanten. 0 = av
+@export_range(0.0, 10.0, 0.1) var pipe_min := 2.6 ## Så fort uppåt måste man komma för att få hjälpen, annars rullar man ut
+@export_range(0.0, 1.0, 0.05) var pipe_up := 0.45 ## Så mycket av farten utåt blir höjd i stället
+@export_range(-1.5, 1.5, 0.05) var plant_height := 0.02 ## Handplant: kroppens höjd över kanten
+@export_range(90.0, 200.0, 1.0) var plant_deg := 160.0 ## Hur långt upp och ner man kommer
+
 @export_group("Hopp")
 @export_range(0.0, 10.0, 0.1) var pop_min := 2.75
 @export_range(0.0, 12.0, 0.1) var pop_max := 5.4

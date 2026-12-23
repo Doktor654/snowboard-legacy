@@ -20,6 +20,7 @@ signal butter_ended(popped: bool)
 signal grab_started(grab: RiderInput.Grab)
 signal grab_ended(grab: RiderInput.Grab)
 signal teleported
+signal planted ## Handen i snön på ravinens kant
 signal bonked ## Brädan nuddade toppen av något hårt
 signal laid_down(toe: bool, time: float) ## En nerlagd sväng är över
 signal slashed
@@ -84,6 +85,18 @@ var land_eta := 9.0
 var land_n := UP
 var from_rail := false
 var left_at := Vector3.ZERO ## Här lämnade man marken
+const PLANT_IN := 0.34; const PLANT_HOLD := 0.42; const PLANT_OUT := 0.30
+var plant := 0.0 ## Tid i en handplant, 0 = ingen
+var plant_at := Vector3.ZERO ## Här står handen
+var _plant_gully: SnowField.Gully
+var _plant_side := 1.0
+var _plant_v := Vector3.ZERO
+var _plant_from := Vector3.ZERO
+var _plant_rest := 0.0
+var _plant_q := Quaternion.IDENTITY
+var in_pipe := false ## På väg upp ur ravinen och ner på väggen igen
+var _turn := 0.0 ## Så mycket av ravinens vridning som är kvar
+var _turn_rate := 0.0
 var _kept := false ## Vinkeln från avstampet hålls tills spelaren vrider själv
 var _flip_armed := false
 var _air_tick := 0
@@ -181,6 +194,7 @@ func place(pos: Vector3, yaw: float, sw := false) -> void:
 	prev_q = cur_q; prev_pos = global_position; prev_recover = recover
 	yaw_rate = 0.0; wind = 0.0; _lean_v = 0.0; _brake_v = 0.0; _ease = 0.0; _up_left = 0.0
 	deep = in_powder_at(global_position); sunk = t.deep_sink * deep; prev_sunk = sunk; _sunk_v = 0.0; nose_up = 0.0
+	plant = 0.0; _turn = 0.0; in_pipe = false
 	laid = 0.0; laid_time = 0.0; slash = 0.0; _slash_ok = true; _bonk_wait = 0.0
 	_drop_butter()
 	flex = 0.0; prev_flex = 0.0; _flex_v = 0.0; _goal = 0.0; focus = Vector3.ZERO; prev_focus = Vector3.ZERO
@@ -523,7 +537,76 @@ func _pop() -> void:
 
 # ---------------------------------------------------------------- luft
 
+## Ut över kanten på ravinen: som i en halfpipe bärs man rakt upp och kommer ner på väggen igen
+func _pipe(v: Vector3) -> Vector3:
+	_turn = 0.0; _turn_rate = 0.0; in_pipe = false
+	if field.deep <= 0.0 or t.pipe_help <= 0.0 or v.z > -2.0: return v
+	var p := global_position; var s := -p.z
+	for g: SnowField.Shape in field.shapes:
+		if not (g is SnowField.Gully) or s < g.s0 + g.ease * 0.5 or s > g.s1 - g.ease: continue
+		var u: float = p.x - field.center(s) - g.mid(s); var side := signf(u)
+		var drift: float = (field.center(s + 1.0) + g.mid(s + 1.0) - field.center(s) - g.mid(s)) * -v.z
+		var out := (v.x - drift) * side
+		if absf(u) < g.w - 3.0 or absf(u) > g.w + 1.6 or out < 1.0 or v.y < t.pipe_min: continue
+		var w := v
+		w.y += out * t.pipe_up * t.pipe_help
+		var hit := _wall(g, side, p, w)
+		var time := hit.y
+		if s - w.z * time > g.s1 - g.ease * 0.4: continue # för nära slutet
+		w.x = lerpf(v.x, hit.x, t.pipe_help)
+		if inp.style and t.pipe_help > 0.0: # RB upp över kanten: handen i snön
+			_plant_gully = g; _plant_side = side; _plant_v = v; _plant_from = p; plant = 0.001
+			_plant_rest = clampf(-v.z * PLANT_IN * 0.5, 0.5, 3.0)
+			var q := s + _plant_rest; var x: float = field.center(q) + g.mid(q) + side * (g.w + 0.35)
+			plant_at = Vector3(x, field.height(x, -q), -q)
+			time = PLANT_IN + PLANT_HOLD + PLANT_OUT + 0.9
+			_plant_q = cur_q
+			grab = RiderInput.Grab.METHOD; grab_time = 0.0; tweak = 0.0
+			planted.emit()
+		_turn = angle_difference(dir_yaw(v), dir_yaw(Vector3(w.x - side * 2.0, 0, w.z))) # brädan vänder ner mot väggen av sig själv
+		_turn_rate = _turn / maxf(time * 0.85, 0.2)
+		in_pipe = true
+		return w
+	return v
+
+
+## Farten i sidled som landar på väggen igen, och tiden dit
+func _wall(g: SnowField.Gully, side: float, p: Vector3, v: Vector3) -> Vector2:
+	var time := maxf(2.0 * v.y / t.air_gravity, 0.3); var x := p.x
+	for i in 5:
+		var q := -p.z - v.z * time
+		x = field.center(q) + g.mid(q) + side * (g.w - 1.7)
+		time = (v.y + sqrt(maxf(0.0, v.y * v.y + 2.0 * t.air_gravity * (p.y - field.height(x, -q))))) / t.air_gravity
+	return Vector2((x - p.x) / maxf(time, 0.2), time)
+
+
+## Handplant: handen sätts på kanten, brädan svänger upp över huvudet, och så ner på väggen igen
+func _plant_step(dt: float) -> void:
+	plant += dt; air_time += dt; grab_time += dt; land_eta = 2.0
+	spin_rate = 0.0; flip_rate = 0.0
+	var d := clampf(_turn_rate * dt, -absf(_turn), absf(_turn)); air_yaw += d; _turn -= d
+	var over := plant_at + Vector3(-_plant_side * 0.55, t.plant_height, 0.0)
+	var a := clampf(plant / PLANT_IN, 0.0, 1.0); var b := clampf((plant - PLANT_IN - PLANT_HOLD) / PLANT_OUT, 0.0, 1.0)
+	var old := global_position; var p := over
+	p.z = lerpf(_plant_from.z, over.z, 1.0 - (1.0 - a) * (1.0 - a))
+	p.x = lerpf(_plant_from.x, over.x, smoothstep(0.0, 1.0, a)); p.y = lerpf(_plant_from.y, over.y, sin(a * PI * 0.5))
+	var away := maxf(-_plant_v.z * 0.85, 7.0)
+	p.z -= away * PLANT_OUT * 0.5 * b * b
+	p.y = maxf(p.y, field.height(p.x, p.z) + 0.1)
+	global_position = p; velocity = (p - old) / dt
+	var ang := lerpf(1.0, deg_to_rad(t.plant_deg), smoothstep(0.0, 1.0, a)) - (deg_to_rad(t.plant_deg) - 0.75) * smoothstep(0.0, 1.0, b)
+	air_up = UP.rotated(Vector3.BACK, _plant_side * ang)
+	cur_q = _plant_q.slerp(Quaternion(Vector3.BACK, _plant_side * ang) * Quaternion(UP, air_yaw), smoothstep(0.0, 0.8, a))
+	if b >= 1.0:
+		plant = 0.0; _end_grab()
+		var v := Vector3(0, 0.6, -away)
+		v.x = _wall(_plant_gully, _plant_side, p, v).x
+		velocity = v
+		_predict()
+
+
 func _take_off(v: Vector3) -> void:
+	v = _pipe(v)
 	velocity = v
 	# vinkel och rotation följer med precis som de var på snön
 	spin = 0.0; flip = 0.0; flip_rate = 0.0
@@ -533,6 +616,7 @@ func _take_off(v: Vector3) -> void:
 	air_up = _raise() * ground_n
 	air_yaw = _board_yaw()
 	var hd := Vector3(v.x, 0, v.z)
+	if in_pipe: spin_rate *= 0.25 # svängen uppför väggen är inget uppvridet snurr
 	var travel := hd.normalized() if hd.length() > 0.5 else yaw_dir(heading)
 	air_right = travel.cross(UP).normalized()
 	left_at = global_position
@@ -551,6 +635,9 @@ func _flip_amount() -> float:
 
 
 func _air(dt: float) -> void:
+	if plant > 0.0:
+		_plant_step(dt)
+		return
 	air_time += dt
 	# coyote time: släpper man A strax efter kanten poppar man ändå
 	if inp.jump_released and _was_charging:
@@ -611,7 +698,9 @@ func _rotate_air(dt: float) -> void:
 	var win := deg_to_rad(t.assist_window_deg)
 	var travel_yaw := dir_yaw(velocity) if Vector2(velocity.x, velocity.z).length() > 0.5 else heading
 	var across := _across()
-	var se := _nearest(air_yaw + spin - travel_yaw - (PI * 0.5 if across else 0.0), PI)
+	if _turn != 0.0: # ravinen vrider brädan med sig, räknas inte som snurr
+		var d := clampf(_turn_rate * dt, -absf(_turn), absf(_turn)); air_yaw += d; _turn -= d
+	var se := _nearest(air_yaw + _turn + spin - travel_yaw - (PI * 0.5 if across else 0.0), PI)
 	var fe := _nearest(flip, TAU)
 	var time := t.assist_time * (2.0 if from_rail else 1.0)
 	var near := 1.0 - smoothstep(time * 0.6, time, land_eta)
