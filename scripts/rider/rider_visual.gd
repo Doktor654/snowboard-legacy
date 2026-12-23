@@ -255,6 +255,7 @@ func apply_look(look: Dictionary) -> void:
 	# kläder
 	_mat("under", "under", jacket); _mat("cord", "under", jacket); _mat("metal", "under", jacket and false)
 	for n: String in LAYER: _mat(n, "lager", LAYER[n])
+	if veil >= 2 and veil != 5: _mat("buff", "lager", 0.011) # rånarluvan ligger tätt mot huden
 	if jacket: _mat("under", "lager", 0.024) # det enda som syns av tröjan är huvan, och den ligger utanpå jackan
 	_mat("under", "detail", load(TEX + "v_knit.png"))
 	_mat("jacket", "under", hoodie); _mat("zip", "under", hoodie) # huvan ligger där kragen annars sitter
@@ -719,7 +720,7 @@ func _commit() -> void:
 		var th := hq.inverse() * (_global(_b["shin_" + s]).origin - _global(_b["thigh_" + s]).origin).normalized()
 		var rest := (skel.get_bone_global_rest(_b["shin_" + s]).origin - skel.get_bone_global_rest(_b["thigh_" + s]).origin).normalized()
 		var bend := th.angle_to(rest) # samma formler som i tools/blender/sitt.py
-		amount["sitt_" + s] = smoothstep(0.30, 1.80, bend); amount["djup"] += smoothstep(1.35, 2.0, bend) * 0.5
+		amount["sitt_" + s] = smoothstep(0.30, 1.80, bend); amount["djup"] = maxf(amount["djup"], smoothstep(1.40, 1.95, bend))
 	for m: Array in _lift:
 		if (m[0] as MeshInstance3D).visible: m[0].set_blend_shape_value(m[1], amount[m[2]])
 

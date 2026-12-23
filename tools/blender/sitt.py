@@ -18,10 +18,10 @@ def flex(M, s, u0, a=.30, b=1.80):
     return smooth(a, b, np.arccos(np.clip((M['hips'][0].T @ M['thigh.' + s][0] @ u0) @ u0, -1, 1)))
 
 
-def djup(M, s, u0): return flex(M, s, u0, 1.35, 2.0)
+def djup(M, s, u0): return flex(M, s, u0, 1.40, 1.95)
 
 
-def solve(name, v, q, W, inner, sleeve, u0, margin=.007):
+def solve(name, v, q, W, inner, sleeve, u0, margin=.010):
     """v, q, W = tyget och dess vikter. inner = lista av (v, q, W) att ligga utanpå. -> {'sitt_L': förskjutning, 'sitt_R': ...}"""
     from mathutils import Vector
     from mathutils.bvhtree import BVHTree
@@ -41,11 +41,11 @@ def solve(name, v, q, W, inner, sleeve, u0, margin=.007):
         for _ in range(n): s = np.zeros_like(D); np.add.at(s, e[:, 0], D[e[:, 1]]); np.add.at(s, e[:, 1], D[e[:, 0]]); D = D + .5 * (s / g - D)
         return D
     # framkanten åker upp mot magen i djupa grabbar, annars kläms den in mellan låret och magen och sticker ut under grenen
-    lo = v[:, 2].min(); up = np.zeros_like(v); up[:, 2] = max(0., .985 - lo) * smooth(1.16, lo, v[:, 2]) * smooth(-.05, .06, v[:, 0]) * lim
+    lo = v[:, 2].min(); up = np.zeros_like(v); up[:, 2] = min(max(0., 1.045 - lo), .22) * smooth(1.24, lo, v[:, 2]) * smooth(-.12, .06, v[:, 0]) * lim
     Dp = []; C = []; before = after = 0
     for M in P:
         T = [BVHTree.FromPolygons(skin(a, w, M)[0].tolist(), [[i for j, i in enumerate(r) if i not in r[:j]] for r in np.asarray(b).tolist()]) for a, b, w in inner]
-        x0, L = skin(v, W, M); U, _, Vt = np.linalg.svd(L[ix]); R = U @ Vt; c = [flex(M, s, u0 * [1, sg, 1]) for s, sg in (('L', 1), ('R', -1))]; D0 = up * np.mean([djup(M, s, u0 * [1, sg, 1]) for s, sg in (('L', 1), ('R', -1))]); D = np.zeros_like(v)
+        x0, L = skin(v, W, M); U, _, Vt = np.linalg.svd(L[ix]); R = U @ Vt; c = [flex(M, s, u0 * [1, sg, 1]) for s, sg in (('L', 1), ('R', -1))]; D0 = up * max([djup(M, s, u0 * [1, sg, 1]) for s, sg in (('L', 1), ('R', -1))]); D = np.zeros_like(v)
         for it in range(9):
             x = x0[ix] + np.einsum('nij,nj->ni', L[ix], (D0 + D)[ix]); pu = np.zeros((len(ix), 3)); n_in = 0
             for tr in T:
@@ -59,10 +59,10 @@ def solve(name, v, q, W, inner, sleeve, u0, margin=.007):
                         n_in += s < 0
             if it == 0: before += n_in
             if it == 8: after += n_in; break
-            D[ix] += np.einsum('nji,nj->ni', R, np.clip(pu, -.05, .05)) * 1.15; D = lap(D, max(10 - 2 * it, 3)) * lim[:, None]
+            D[ix] += np.einsum('nji,nj->ni', R, np.clip(pu, -.05, .05)) * 1.15; D = lap(D, max(14 - 2 * it, 6)) * lim[:, None]
         Dp.append(D); C.append(c)
     Dp = np.array(Dp); C = np.array(C); o = {}; lam = np.stack([.10 + 6 * smooth(.0, .16, -v[:, 1] * sg) for sg in (1, -1)], 1); A = np.einsum('pi,pj->ij', C, C)[None] + lam[:, :, None] * np.eye(2); B = np.einsum('pi,pnk->nik', C, Dp); S = np.linalg.solve(A, B) * 1.15
-    S = np.stack([lap(S[:, i], 6) * lim[:, None] for i in (0, 1)]); res = np.abs(np.einsum('pi,ink->pnk', C, S) - Dp).max(-1).mean() * 1000
+    S = np.stack([lap(S[:, i], 16) * lim[:, None] for i in (0, 1)]); res = np.abs(np.einsum('pi,ink->pnk', C, S) - Dp).max(-1).mean() * 1000
     print(f'  sitt {name}: inne i byxan {before} -> {after} punkter, formerna missar {res:.1f} mm i snitt, störst {np.abs(S).max() * 1000:.0f} mm', flush=True)
     o = dict(sitt_L=S[0], sitt_R=S[1], djup=up); np.savez(f, **o); return o
 

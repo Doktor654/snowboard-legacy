@@ -166,7 +166,7 @@ def pants(n='pants'):
     def uvf(a, b):
         r = uv_pants(a, b)
         if sag:  # plan yta över gren och rumpa, så att mönstret inte kröker sig runt låret
-            p = np.asarray(a)[b]; y = np.abs(p[..., 1]); col = np.floor(r[..., 0].mean(1) * ATLAS / .40)[:, None]; sg = np.where((col == 1) | (col == 2), 1., -1.); fr = np.where(col < 2, 1., -1.); s = .20 + .40 * col + (y - .125) * 1.35 * fr * sg; k = smooth(.52, .74, p[..., 2]); r[..., 0] += k * (s / ATLAS - r[..., 0])
+            p = np.asarray(a)[b]; y = p[..., 1] * np.where(p[..., 1].mean(1, keepdims=True) >= 0, 1., -1.); col = np.floor(r[..., 0].mean(1) * ATLAS / .40)[:, None]; sg = np.where((col == 1) | (col == 2), 1., -1.); fr = np.where(col < 2, 1., -1.); s = .20 + .40 * col + (y - .125) * 1.35 * fr * sg; k = smooth(.52, .74, p[..., 2]); r[..., 0] += k * (s / ATLAS - r[..., 0])
         r[..., 1] += up(np.asarray(a)[b][..., 2]) / ATLAS; return r
     v, q, v0, q0 = load(n); uv = uvf(v, q); T = surf_tree(v0, q0); t, ps = benmatt(v); fall_ = hem_z(v) - .008 * sag; out = (np.abs(ps) - np.pi / 2) * .112
     P = [part(v, q, 'pants', luv=uv, cover=0, uv2=seam(v, [(out, v[:, 2]), (np.where(t > .1, v[:, 2] - fall_ - .024, np.inf), ps * .11), (np.where((np.abs(ps) < 1.5) & (t > .2), np.abs(t - (.465 if sag else .43)) - (.07 if sag else .105), np.inf), ps * .11), (np.where(t < .1, v[:, 1], np.inf), v[:, 2])]))]; k = v[:, 2]; 
@@ -182,12 +182,12 @@ def pants(n='pants'):
 RUNT = 1.0  # kalsongernas tryck är 1 m runt om och 0.12 m högt
 def boxers(P):
     """Kalsonger efter kroppen, ovanför byxornas linning, med resår överst. Ovanför dem sitter ett foder i tröjans färg, så att ingen hud syns."""
-    m = 144; th = np.linspace(-np.pi, np.pi, m + 1); S = -.0185; Z = np.r_[np.linspace(.818, .868, 9), .8695, np.linspace(.8705, .9035, 7), .905, .9045] + S; ZS = np.linspace(.903 + S, 1.03, 8); X, Y = np.meshgrid(np.linspace(-.25, .25, 126), np.linspace(-.35, .35, 176)); d = np.stack([np.cos(th), np.sin(th)], 1)
+    m = 144; th = np.linspace(-np.pi, np.pi, m + 1); S = -.0185; Z = np.r_[np.linspace(.826, .868, 8), .8695, np.linspace(.8705, .9035, 7), .905, .9045] + S; ZS = np.linspace(.903 + S, 1.03, 8); X, Y = np.meshgrid(np.linspace(-.25, .25, 126), np.linspace(-.35, .35, 176)); d = np.stack([np.cos(th), np.sin(th)], 1)
     def ring(z): p = np.stack([X.ravel(), Y.ravel(), np.full(X.size, z)], 1); b = p[body.body(p) < 0][:, :2]; b = b[np.abs(b[:, 1]) < .24]; h = (b @ np.stack([np.cos(A2), np.sin(A2)])).max(0); return np.min(np.where((c := d @ np.stack([np.cos(A2), np.sin(A2)])) > .05, h / np.maximum(c, .05), 9.), 1)
     A2 = np.linspace(-np.pi, np.pi, 180, endpoint=False); zz = np.linspace(.74, 1.04, 16); R = np.stack([ring(z) for z in zz])
     for _ in range(3): R[1:-1] = .5 * R[1:-1] + .25 * (R[2:] + R[:-2])
     at = lambda z: np.stack([np.interp(z, zz, R[:, i]) for i in range(m + 1)], 1); pv = P[0]['v']; pa = np.arctan2(pv[:, 1], pv[:, 0]); pr = np.hypot(pv[:, 0], pv[:, 1]); w = np.abs(pv[:, 2] - .815) < .012; rp = np.array([pr[w & (np.abs(np.angle(np.exp(1j * (pa - t)))) < .06)].min(initial=.4) for t in th]); rp = np.stack([np.roll(rp[:-1], k) for k in range(-3, 4)]).min(0); rp = np.r_[rp, rp[0]]
-    band = smooth(.8690, .8705, Z - S); r = at(Z) + .010 + .0028 * band[:, None]; r[-1] -= .006; r = np.where(Z[:, None] < .832, np.minimum(r, rp - .008 - .020 * smooth(.828, .800, Z)[:, None]), r); grid = lambda r, Z: np.stack([r * d[:, 0], r * d[:, 1], np.broadcast_to((Z)[:, None] + .04 * r * d[:, 0], r.shape)], -1).reshape(-1, 3)
+    band = smooth(.8690, .8705, Z - S); r = at(Z) + .010 + .0028 * band[:, None]; r[-1] -= .006; r = np.where(Z[:, None] < .832, np.minimum(r, rp - .008 - .030 * smooth(.826, .806, Z)[:, None]), r); grid = lambda r, Z: np.stack([r * d[:, 0], r * d[:, 1], np.broadcast_to((Z)[:, None] + .04 * r * d[:, 0], r.shape)], -1).reshape(-1, 3)
     def quads(n): i, j = np.meshgrid(np.arange(n - 1), np.arange(m), indexing='ij'); s = m + 1; return np.stack([i * s + j, i * s + j + 1, (i + 1) * s + j + 1, (i + 1) * s + j], -1).reshape(-1, 4)
     v = grid(r, Z); f = np.repeat(1 - band, m + 1) * smooth(.77, .83, v[:, 2]); a = np.tile(th, len(Z)); v[:, :2] += (d[None].repeat(len(Z), 0).reshape(-1, 2)) * (.0022 * f * (np.sin(a * 23 + 2 * np.sin(a * 5)) + .6 * np.sin(a * 37 + v[:, 2] * 60)))[:, None]
     g = np.hypot(*(np.diff(v[:m + 1, :2], axis=0)).T); u = np.r_[0, np.cumsum(g)] / g.sum() * RUNT; uv = np.stack([np.tile(u, len(Z)), np.repeat(Z - S - .785, m + 1)], 1); e = np.repeat(Z - S, m + 1)
@@ -201,9 +201,9 @@ def hipw(p, sag=False, **k):
     kn = (left(p) - K) @ un(N - K); w = .060 + .060 * smooth(2.3, .9, np.pi - np.abs(benmatt(p)[1])); ks = smooth(-w, w, kn)
     ft = np.maximum(smooth(.16, .44, kn), smooth(.200, .030, p[:, 2] - hem_z(p)) * smooth(.12, .26, kn))  # hela fållen följer kängan, inte bara sidorna
     for s in 'LR': a = o['thigh.' + s] + o['shin.' + s] + o['foot.' + s]; o['thigh.' + s], o['shin.' + s], o['foot.' + s] = a * (1 - ks), a * ks * (1 - ft), a * ks * ft
-    if sag:  # tyget mellan benen följer båda låren, annars delar det sig på mitten
-        w = .028 + .035 * smooth(.67, .72, p[:, 2]); lr = smooth(-w, w, p[:, 1])
-        for b in ('thigh', 'shin'): a = o[b + '.L'] + o[b + '.R']; o[b + '.L'], o[b + '.R'] = a * lr, a * (1 - lr)
+    # tyget i grenen följer båda låren, annars delar det sig eller skrynklar ihop sig på mitten
+    w = .028 + .035 * (smooth(.67, .72, p[:, 2]) if sag else smooth(.735, .775, p[:, 2])); lr = smooth(-w, w, p[:, 1])
+    for b in ('thigh', 'shin'): a = o[b + '.L'] + o[b + '.R']; o[b + '.L'], o[b + '.R'] = a * lr, a * (1 - lr)
     return o
 
 
