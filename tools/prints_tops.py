@@ -281,6 +281,18 @@ A['t_kladd'] = (360, 470, 310, 150, 1, 1, tag('KLADD', 0, 26, 72, INK, 14, 11, j
 MAP['j_block'] = rect(0, 625, 1440, 14, RED) + rect(0, 639, 1440, 361, '#ddd5c2')  # skarven ligger under ärmhålet, annars blir den taggig
 B['j_block'] = (1085, 482, 310, 120, 1, 1, fat('HAGEL', 0, 40, 104, BONE, 280))
 
+# ---------------- rena plagg som hör ihop med brädorna och mössorna
+A['h_ben'] = small(500, 400, 110, 44, fat('HAGEL', 0, 14, 38, '#26324c', 96))
+B['h_ben'] = (1085, 525, 300, 300, 0.98, 1, flake(0, 0, 138, '#26324c', 19))
+A['h_tall'] = small(500, 400, 90, 60, g(duva(BONE, .32), 0, 0))
+B['h_tall'] = (1085, 525, 330, 300, 0.98, 1, g(duva(BONE, 1.12), 0, -36) + fat('DUVSLAG', 0, 142, 62, BONE, 236))
+A['h_rost'] = small(500, 400, 120, 60, ell(0, 0, 57, 26, BONE) + ell(0, 0, 52, 21.5, 'none', 'stroke="#8e2f1c" stroke-width="2.2"') + fat('FOLKÖL', 0, 10, 27, '#8e2f1c', 76))
+MAP['j_halv'] = rect(0, 625, 1440, 14, BONE) + rect(0, 639, 1440, 361, '#26324c')
+B['j_halv'] = (1085, 482, 310, 120, 1, 1, fat('HAGEL', 0, 40, 104, '#26324c', 280))
+B['j_natt'] = (1085, 482, 310, 120, 1, 1, fat('GNAG', 0, 40, 104, '#54555b', 262))
+A['t_marin'] = small(448, 400, 110, 50, rect(-50, -21, 100, 42, '#b8321f', 3) + fat('SLASK', 0, 14, 37, BONE, 82))
+B['t_marin'] = (1085, 510, 330, 160, .85, 1, rect(-155, -68, 310, 136, '#b8321f', 8) + fat('SLASK', 0, 46, 124, BONE, 268))
+
 def fold(im):
     """Tyget veckar sig mest i kanterna: ge de yttre bokstäverna mer plats och mitten lite mindre."""
     A = np.asarray(im).astype(np.float32); A[..., :3] *= A[..., 3:] / 255; w = A.shape[1]; x = np.linspace(-1, 1, w); s = np.clip((x * (1.15 - .15 * x * x) + 1) / 2 * (w - 1), 0, w - 1); i = s.astype(int); f = (s - i)[None, :, None]

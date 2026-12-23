@@ -305,6 +305,23 @@ def c_marker():
     scr = star(262, 62, 15, 'none', ex=f'stroke="{r}" stroke-width="3"') + star(340, 58, 12, 'none', ex=f'stroke="{v}" stroke-width="3"') + line('M286,36q14,-16 30,0q-4,22 -16,30q-12,-10 -14,-30', p, 3.4) + line('M232,96q8,-12 16,0t16,0t16,0M330,92l12,-12l12,12l12,-12', b, 3) + line('M252,24q48,-20 96,0', k, 4)  # skärmen: bara klotter, ingen text (den vänds åt olika håll)
     return g(o + brim(scr), 0, 0, 0, 1, None, 'sr') + circ(195, 380, 9, k)
 
+def p_tall(): return g(duva(BONE), 590, 200, 0, .36, .235)  # litet märke på vänster lår
+def p_is(): return fat('HAGEL', 596, 210, 34, '#26324c', 88)
+
+# ---------------- rena mössor och kepsar: en eller två lugna färger och ett litet märke
+def vik(c): return rect(0, 200, 580, 88, c)  # hela uppviket
+def b_ben(): return both(lambda x: g(label(72, 30, '#26324c', fat('HAGEL', 0, 8.6, 23, BONE, 56), '#8fb4cc'), x, 250))
+def b_tall(): return both(lambda x: g(duva(BONE, .175), x, 250))
+def b_marin(): return both(lambda x: g(label(66, 30, '#b8321f', fat('SLASK', 0, 8.6, 23, BONE, 51), BONE), x, 250))
+def b_halv(): return vik('#8fb4cc') + both(lambda x: flake(x, 250, 15.5, '#26324c', 3.3))
+def b_natt(): return both(lambda x: fat('GNAG', x, 261, 28, '#5a5b61', 66))
+def b_rost(): return both(lambda x: g(ell(0, 0, 40, 16.5, BONE) + ell(0, 0, 36.8, 13.6, 'none', 'stroke="#8e2f1c" stroke-width="1.4"') + fat('FOLKÖL', 0, 6.6, 17.5, '#8e2f1c', 53), x, 250))
+def b_senap(): return both(lambda x: g(label(64, 30, INK, fat('RÅTTA', 0, 9.2, 20, '#d3a22c', 48), '#d3a22c'), x, 250))
+def b_gra(): return rect(0, 238, 580, 8, BONE) + rect(0, 253, 580, 8, '#a62a20')
+def c_ben():
+    p = '#2b4a3b'; return both(lambda x: g(duva(p, .36), x, 507)) + brim(rect(210, 0, 180, 140, p) + brimsew('#4d6f5e', 3)) + circ(195, 380, 9, p) + fat('DUVSLAG', 290, 524, 19, p, 62)
+def c_natt(): return both(lambda x: g(grin(), x, 507, -3, .36)) + brim(brimsew('#4a4a50', 3)) + fat('GNAG', 290, 526, 26, BONE, 60)
+
 # ---------------- bågar: (båge, rem). Motiv i sidostycket ska tåla att speglas.
 def top(s, x=128, y=30): return g(s, x, y, 0, -1, 1)  # läsbart över ögonen: ytan är spegelvänd och rakt fram är x 128
 def strap3(a, b=None, c=None): return g(a, 55, 25) + g(b or a, 154, 25) + g(c or a, 238, 25)  # vänster, nacke, höger
