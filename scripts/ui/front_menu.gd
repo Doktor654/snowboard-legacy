@@ -4,16 +4,17 @@ extends Control
 ## Garderob, inställningar och utmaningar är samma sidor som i pausmenyn, se menu.gd.
 
 ## En rad till är en rad här, plus vad den gör i choose() och vad som står bredvid i _hint().
-const ROWS := [["ride", "RIDE"], ["challenges", "CHALLENGES"], ["locker", "LOCKER"], ["settings", "SETTINGS"], ["quit", "QUIT"]]
+const ROWS := [["ride", "RIDE"], ["contest", "CONTEST"], ["challenges", "CHALLENGES"], ["locker", "LOCKER"], ["settings", "SETTINGS"], ["quit", "QUIT"]]
 
-static var arrive := "" ## "ride" = världen byggs om för ett åk, visa inte menyn
+static var arrive := "" ## "ride" eller "contest" = världen byggs om för ett åk, visa inte menyn
 
 signal riding ## menyn är borta och åket börjar
 
 var menu: Menu
 var stage: MenuStage
 var on := false ## huvudmenyn är grunden, inte pausmenyn
-var page := "" ## main, pick eller sub (en av menu.gd:s sidor)
+var page := "" ## main, pick, result eller sub (en av menu.gd:s sidor)
+var mode := "ride" ## vad banväljaren väljer till: ride eller contest
 var busy := false ## mitt i en övergång: inga tryck
 var wipe: Wipe
 var rows: Array[PaintRow] = []
@@ -29,6 +30,10 @@ var _grad: TextureRect
 var _pick: Control
 var _wall: Wipe
 var _head: Tagg
+var _rules: Label ## tävlingens regler bredvid rubriken
+var _card: ContestCard
+var _done: Tagg ## placeringen, 2ND PLACE
+var _again: Array[Button] = []
 var _title: Tagg ## rubrik över garderob och inställningar
 var _next: Control
 var _game_cam: Camera3D
@@ -42,6 +47,7 @@ func setup(m: Menu) -> void:
 	visible = false
 	_build_main()
 	_build_pick()
+	_build_result()
 	_title = Tagg.new("LOCKER", 96, Tagg.YEL, 1.0); _title.position = Vector2(112, 70); _title.rotation = deg_to_rad(-2.5); _title.visible = false
 	add_child(_title)
 	wipe = Wipe.new(); wipe.z_index = 50 # över den valda affischen
@@ -101,6 +107,8 @@ func _build_pick() -> void:
 	_pick.add_child(_wall)
 	_head = Tagg.new("PICK YOUR SPOT", 116, Tagg.YEL, 1.0, true, 6); _head.position = Vector2(92, 24); _head.rotation = deg_to_rad(-1.5)
 	_pick.add_child(_head)
+	_rules = Style.label("You vs 8. Three minutes.\nHighest score wins.", 32, Style.PAPER, Style.pen()); _rules.add_theme_color_override("font_outline_color", Tagg.NAVY); _rules.add_theme_constant_override("outline_size", 14)
+	_rules.add_theme_constant_override("line_spacing", -12); _rules.position = Vector2(560, 34); _rules.rotation = deg_to_rad(-1.5); _pick.add_child(_rules)
 	var gnag := TextureRect.new(); gnag.name = "Gnag"; gnag.texture = load("res://assets/textures/menu/gnag.png"); gnag.scale = Vector2.ONE * 0.5; gnag.mouse_filter = MOUSE_FILTER_IGNORE
 	_pick.add_child(gnag)
 	gnag.set_anchors_and_offsets_preset(PRESET_TOP_RIGHT); gnag.offset_left = -440; gnag.offset_top = 14
@@ -130,10 +138,12 @@ func _chain(l: Array, prev: Side, next: Side) -> void:
 
 func _process(_dt: float) -> void:
 	if not visible: return
-	var y := size.y * 0.5 - 16.0
+	var y := size.y * 0.5 - 34.0
 	for r in rows:
 		r.position.y = y
 		y += r.size.y
+	_card.position = Vector2(size.x - 110.0 - ContestCard.W, 72.0)
+	for i in 2: _again[i].position = Vector2(_card.position.x + 10.0 + i * 250.0, _card.position.y + _card.size.y + 16.0)
 	var n := posters.size() # plats för fler banor: de delar på bredden
 	for i in n:
 		posters[i].rest = Vector2(size.x * 0.5 + (i - (n - 1) * 0.5) * minf(760.0, (size.x - 330.0) / n) - 50.0, size.y * 0.5 + 26.0)
@@ -143,6 +153,11 @@ func _process(_dt: float) -> void:
 
 ## Spelets start: menyn, eller rakt ut i backen när världen just byggts om för ett åk
 func boot() -> void:
+	if arrive == "contest":
+		arrive = ""
+		menu.contest.start()
+		_uncover()
+		return
 	if arrive == "ride":
 		arrive = ""
 		_uncover()
@@ -159,12 +174,12 @@ func _uncover() -> void:
 
 
 ## Ställer fram åkaren och visar huvudmenyn
-func open(focus := "ride") -> void:
+func open(focus := "ride", res := {}) -> void:
 	on = true
 	visible = true
 	stage = MenuStage.new()
 	menu.get_parent().add_child(stage)
-	stage.setup(menu.session.course)
+	stage.setup(menu.session.course, MenuStage.WIN[menu.session.course.id] if res else {})
 	_game_cam = get_viewport().get_camera_3d()
 	stage.cam.make_current()
 	var c := menu.comic
@@ -173,14 +188,15 @@ func open(focus := "ride") -> void:
 	if stage.spot.key > 1.0: c.mat.set_shader_parameter("sun_dir", stage.light_dir())
 	if menu.rivals: menu.rivals.visible = false; c.crew([]) # bara den egna åkaren står i menyn
 	c.scenery.process_mode = PROCESS_MODE_ALWAYS # tåg, snöfall och ljus lever fast spelet är pausat
-	show_main(focus)
+	if res: _show_result(res)
+	else: show_main(focus)
 	stage.splash()
 
 
 ## Tillbaka till spelet
 func leave() -> void:
 	if not on: return
-	on = false; visible = false; page = ""; _next.visible = false
+	on = false; visible = false; page = ""; _next.visible = false; _hide_result()
 	var c := menu.comic
 	c.vis = c.get_meta("vis"); c.vis.visible = true
 	c.mat.set_shader_parameter("sun_dir", Atmosphere.key_dir())
@@ -193,6 +209,7 @@ func leave() -> void:
 func show_main(focus := "ride") -> void:
 	var from := page
 	page = "main"
+	_hide_result()
 	menu.show_front("main")
 	stage.frame = ""
 	_title.visible = false
@@ -218,6 +235,7 @@ func _slide(c: Control, from: float) -> void:
 func _hint(id: String) -> String:
 	match id:
 		"ride": return Course.LIST[menu.session.course.id].name
+		"contest": return "You vs 8, against the clock"
 		"challenges":
 			var c := menu.session.challenges
 			return "%d of %d done" % [c.done_count(), c.list.size()] if c.list.size() else "Controls and records"
@@ -241,7 +259,9 @@ func _fill_bar(l: Array) -> void:
 func choose(id: String) -> void:
 	menu.sound.play("slap", 0.8)
 	match id:
-		"ride": show_pick()
+		"ride", "contest":
+			mode = id
+			show_pick()
 		"challenges": _sub("challenges", "CHALLENGES", "")
 		"locker": _sub("locker", "LOCKER", "full")
 		"settings": _sub("settings", "SETTINGS", "")
@@ -269,8 +289,13 @@ func show_pick() -> void:
 	page = "pick"
 	menu.show_front("pick")
 	_pick.visible = true
+	_head.put("CONTEST" if mode == "contest" else "PICK YOUR SPOT", 6)
 	_head.slam(0.20)
-	for p in posters: p.best(best_of(p.id))
+	_rules.visible = mode == "contest"
+	if mode == "contest": menu.rivals.warm(RivalCrew.LIST.size()) # kläderna läses medan man väljer bana
+	for p in posters:
+		if mode == "contest": p.finish(Contest.saved(p.id))
+		else: p.best(best_of(p.id))
 	_fill_bar([["A", "Enter", "Drop in", Tagg.LIME, Callable()], ["B", "Esc", "Back", Color("ff5a4a"), menu.back]])
 	for n: String in ["Rat", "Gnag"]:
 		var c: Control = _pick.get_node(n); c.modulate.a = 0.0
@@ -304,14 +329,14 @@ func leave_pick() -> void:
 	for p in posters:
 		var t := p.create_tween().set_parallel().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
 		t.tween_property(p, "scale", Vector2.ONE * 0.5, 0.16); t.tween_property(p, "modulate:a", 0.0, 0.16)
-	_head.still(); _head.visible = false
+	_head.still(); _head.visible = false; _rules.visible = false
 	for n: String in ["Rat", "Gnag"]: (_pick.get_node(n) as Control).modulate.a = 0.0
 	menu.sound.play("slap", 0.4, 0.8)
 	_main.visible = true; _grad.visible = true
 	await _wall.reveal(0.36)
 	_head.visible = true
 	busy = false
-	show_main("ride")
+	show_main(mode)
 
 
 func drop_in(id: String) -> void:
@@ -320,7 +345,9 @@ func drop_in(id: String) -> void:
 		if p.id == id: p.punch()
 	menu.sound.play("slap", 1.0); menu.sound.play("complete", 0.45)
 	await get_tree().create_timer(0.24).timeout
-	if id == menu.session.course.id:
+	if id == menu.session.course.id and mode == "contest":
+		enter_contest()
+	elif id == menu.session.course.id:
 		await wipe.cover()
 		leave()
 		menu.session.restart_top()
@@ -339,15 +366,89 @@ func travel(id: String) -> void:
 	Game.data.course = id
 	Game.save()
 	await wipe.cover()
-	for c in _next.get_children(): c.queue_free()
-	var info: Array = Poster.INFO.get(id, [str(Course.LIST[id].name).to_upper(), "", Tagg.LIME, 0.0])
-	var a := Tagg.new("NEXT STOP", 74, Style.PAPER, 0.0, false); a.position = Vector2(-a.size.x * 0.5, -214); _next.add_child(a)
-	var b := Tagg.new(info[0], 190, info[2], 1.0); b.position = Vector2(-b.size.x * 0.5, -90); b.rotation = deg_to_rad(-3); _next.add_child(b)
-	_next.visible = true; a.still(); b.still()
+	_sign("NEXT STOP", id)
 	for i in 3: await get_tree().process_frame # skylten ska synas medan världen byggs
-	arrive = "ride"
+	arrive = mode
 	get_tree().paused = false
 	reload.call()
+
+
+## Skylten på den täckta skärmen medan något laddas
+func _sign(over: String, id: String) -> void:
+	for c in _next.get_children(): c.queue_free()
+	var info: Array = Poster.INFO.get(id, [str(Course.LIST[id].name).to_upper(), "", Tagg.LIME, 0.0])
+	var a := Tagg.new(over, 74, Style.PAPER, 0.0, false); a.position = Vector2(-a.size.x * 0.5, -214); _next.add_child(a)
+	var b := Tagg.new(info[0], 190, info[2], 1.0); b.position = Vector2(-b.size.x * 0.5, -90); b.rotation = deg_to_rad(-3); _next.add_child(b)
+	_next.visible = true; a.still(); b.still()
+
+
+# ------------------------------------------------------------------ tävlingen
+
+## In i en tävling på banan som är laddad, från menyn, pausen eller resultatet
+func enter_contest() -> void:
+	busy = true
+	await wipe.cover()
+	_sign("CONTEST", menu.session.course.id)
+	for i in 3: await get_tree().process_frame
+	leave()
+	menu.close()
+	menu.contest.start()
+	for i in 3: await get_tree().process_frame
+	_next.visible = false
+	busy = false
+	riding.emit()
+	wipe.reveal()
+
+
+## Tiden är ute och sista tricket landat: låt det sjunka in, sedan tavlan
+func finish(r: Dictionary) -> void:
+	await get_tree().create_timer(1.9, false).timeout
+	if menu.contest.phase != Contest.Phase.OVER: return
+	busy = true
+	await wipe.cover()
+	menu.contest.quit()
+	menu.session.restart_top()
+	open("", r)
+	busy = false
+	wipe.reveal()
+
+
+func _build_result() -> void:
+	_card = ContestCard.new(); _card.visible = false; add_child(_card)
+	_card.hit.connect(func(i: int) -> void:
+		if page == "result": menu.sound.play("slap", 1.0 if i == 0 else 0.45, 0.8 if i == 0 else 1.5 - i * 0.05))
+	_done = Tagg.new("1ST PLACE", 176, Tagg.YEL, 1.0); _done.position = Vector2(84, 52); _done.rotation = deg_to_rad(-5); _done.visible = false; add_child(_done)
+	for a: Array in [["again", "AGAIN"], ["home", "MAIN MENU"]]:
+		var b := menu.big_button(a[1])
+		b.visible = false; b.pressed.connect(func() -> void:
+			if busy or page != "result": return
+			if a[0] == "again": enter_contest()
+			else: show_main("contest"))
+		add_child(b); _again.append(b)
+	_chain(_again, SIDE_LEFT, SIDE_RIGHT)
+
+
+func _show_result(r: Dictionary) -> void:
+	page = "result"
+	menu.show_front("result")
+	_main.visible = false; _pick.visible = false; _title.visible = false; _grad.visible = false; _bar.visible = true
+	_card.fill(str(Poster.INFO[menu.session.course.id][0]) + " CONTEST", r)
+	_card.visible = true
+	_done.fill = [Tagg.YEL, Tagg.CYAN, Tagg.LIME].get(r.place - 1) if r.place <= 3 else Style.PAPER
+	_done.put("YOU WON!" if r.place == 1 else "%s PLACE" % Contest.nth(r.place), 3)
+	_done.visible = true
+	var t := _card.reveal(0.45)
+	_done.slam(t)
+	_later(t, "complete", 0.9 if r.place == 1 else 0.5, 1.0 if r.place <= 3 else 0.8)
+	for b in _again: b.visible = true
+	_again[0].grab_focus()
+	_fill_bar([["A", "Enter", "Pick", Tagg.LIME, Callable()], ["B", "Esc", "Main menu", Color("ff5a4a"), menu.back]])
+	_who.text = "New best finish" if r.record else ""
+
+
+func _hide_result() -> void:
+	_card.visible = false; _done.visible = false
+	for b in _again: b.visible = false
 
 
 # ------------------------------------------------------------------ styrning
@@ -355,6 +456,9 @@ func travel(id: String) -> void:
 ## Vänster och höger mellan affischerna
 func side(d: int) -> void:
 	var f := get_viewport().gui_get_focus_owner()
+	if page == "result":
+		_again[clampi(_again.find(f) + d, 0, 1)].grab_focus()
+		return
 	if page != "pick" or not f is Poster: return
 	var n := f.find_valid_focus_neighbor(SIDE_LEFT if d < 0 else SIDE_RIGHT)
 	if n and n != f: n.grab_focus()
@@ -365,6 +469,7 @@ func back() -> void:
 	match page:
 		"main": (rows[-1] as PaintRow).grab_focus() # B i huvudmenyn pekar på Quit men stänger aldrig spelet
 		"pick": leave_pick()
+		"result": show_main("contest")
 		"sub":
 			menu.sound.play("slap", 0.4, 0.85)
 			show_main(menu.last_sub)

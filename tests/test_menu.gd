@@ -291,8 +291,8 @@ func front(m: Menu) -> void:
 	check(worst < 6.0, "alla leder håller sig inom vad en kropp klarar (%.1f grader över i %s)" % [worst, bad])
 	# kontroll
 	var order: Array[String] = []
-	for i in 5: await tap(JOY_BUTTON_DPAD_DOWN); order.append(focus())
-	check(order == (["CHALLENGES", "LOCKER", "SETTINGS", "QUIT", "QUIT"] as Array[String]), "styrkors går rad för rad %s" % [order])
+	for i in 6: await tap(JOY_BUTTON_DPAD_DOWN); order.append(focus())
+	check(order == (["CONTEST", "CHALLENGES", "LOCKER", "SETTINGS", "QUIT", "QUIT"] as Array[String]), "styrkors går rad för rad %s" % [order])
 	for i in 2: await tap(JOY_BUTTON_DPAD_UP)
 	left(0, -1); await wait(0.1); left(0); await wait(0.05)
 	check(focus() == "CHALLENGES", "spaken också (%s)" % focus())
@@ -317,7 +317,7 @@ func front(m: Menu) -> void:
 	await tap(JOY_BUTTON_B); await calm(f)
 	check(f.page == "main" and focus() == "RIDE" and main.course.id == "hill" and f.stage != null, "B går tillbaka utan att byta bana (%s)" % focus())
 	# garderoben: samma åkare byter kläder direkt
-	for i in 2: await tap(JOY_BUTTON_DPAD_DOWN)
+	for i in 3: await tap(JOY_BUTTON_DPAD_DOWN)
 	await tap(JOY_BUTTON_A); await wait(0.1)
 	check(f.page == "sub" and m._sub == "locker" and focus().begins_with("Face") and m._model == r, "garderoben klär på åkaren som står där (%s)" % focus().replace("\n", " "))
 	await tap(JOY_BUTTON_RIGHT_SHOULDER); await tap(JOY_BUTTON_DPAD_DOWN)

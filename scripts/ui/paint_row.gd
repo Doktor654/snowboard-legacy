@@ -3,7 +3,7 @@ extends Button
 ## En rad i huvudmenyn. Vald rad: en färgfläck smäller fast, bokstäverna slår i och färgen rinner.
 
 const TALL := 122.0
-const LOW := 80.0
+const LOW := 74.0
 
 var id := ""
 var on := 0.0 ## 0 = vanlig, 1 = vald, fjädrar

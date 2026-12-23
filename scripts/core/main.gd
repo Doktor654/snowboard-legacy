@@ -19,6 +19,7 @@ var graffiti: Graffiti
 var comic: Comic
 var scenery: Scenery
 var rivals: Rivals
+var contest: Contest
 var riders := -1 ## Andra åkare i tester: antal, -1 = som inställningen (tester börjar tomma)
 
 
@@ -54,6 +55,9 @@ func _ready() -> void:
 		rivals = Rivals.new()
 		add_child(rivals)
 		rivals.setup(rider, session, terrain, comic, scenery)
+		contest = Contest.new()
+		add_child(contest)
+		contest.setup(session, rivals)
 	cam = FollowCamera.new()
 	add_child(cam)
 	cam.setup(rider, Game.tuning)
@@ -68,6 +72,7 @@ func _ready() -> void:
 		hud = Hud.new()
 		add_child(hud)
 		hud.setup(session, sound)
+		hud.add_contest(contest)
 		menu = Menu.new()
 		add_child(menu)
 		menu.hud = hud
@@ -75,6 +80,7 @@ func _ready() -> void:
 		menu.graffiti = graffiti
 		menu.comic = comic
 		menu.rivals = rivals
+		menu.set_contest(contest)
 		menu.look_changed.connect(func() -> void: vis.apply_look(Game.data.look))
 		var flag := MarkerFlag.new()
 		add_child(flag)

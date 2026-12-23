@@ -87,6 +87,12 @@ func setup(s: Session, snd: Sound) -> void:
 	s.marker_changed.connect(func(_p: Vector3, _o: bool) -> void: sound.play("marker"))
 
 
+func add_contest(c: Contest) -> void:
+	var h := ContestHud.new()
+	_root.add_child(h)
+	h.setup(c, sound)
+
+
 func _place(c: Control, anchor: Vector2, off: Vector2, grow_left := false) -> void:
 	_root.add_child(c)
 	c.anchor_left = anchor.x; c.anchor_right = anchor.x
@@ -167,7 +173,7 @@ func _process(dt: float) -> void:
 			_song.peel()
 	if visible and Input.is_action_just_pressed("next_song"):
 		sound.music.next()
-	_logo.modulate.a = move_toward(_logo.modulate.a, 1.0 if rider.waiting and session.from_top else 0.0, dt * 3.0)
+	_logo.modulate.a = move_toward(_logo.modulate.a, 1.0 if rider.waiting and session.from_top and session.contest == null else 0.0, dt * 3.0)
 	_score.visible = _logo.modulate.a < 0.5
 	if _queue.size() and not _big.visible and rider.state == RiderBody.State.GROUND:
 		_show_challenge(_queue.pop_front())

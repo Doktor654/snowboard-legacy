@@ -12,6 +12,7 @@ var course: Course
 var tracker: TrickTracker
 var challenges: Challenges
 var marker := {}
+var contest: Contest ## Satt medan en tävling pågår
 var from_top := true
 var done := false
 var time := 0.0
@@ -79,7 +80,7 @@ func go_marker() -> void:
 
 
 func _unhandled_input(e: InputEvent) -> void:
-	if e.is_echo():
+	if e.is_echo() or contest: # ingen markör i en tävling
 		return
 	if e.is_action_pressed("marker_set"):
 		set_marker()
@@ -94,7 +95,8 @@ func _physics_process(dt: float) -> void:
 	if not rider.waiting:
 		time += dt
 	if -p.z >= course.finish_s and rider.state == RiderBody.State.GROUND:
-		_finish()
+		if contest: contest.lap()
+		else: _finish()
 		return
 	# djup snö bromsar först, sedan återställs man
 	var off := course.field.off_piste(p.x, p.z)

@@ -10,6 +10,7 @@ var atmo: Atmosphere
 var graffiti: Graffiti
 var comic: Comic
 var rivals: Rivals
+var contest: Contest
 var hud: Hud
 var _fresh: Array[Dictionary] = [] ## klarade utmaningar under åket
 var _root: Control
@@ -97,7 +98,7 @@ func _step(d: Vector2i, repeated: bool) -> void:
 	if d.y:
 		var n := f.find_valid_focus_neighbor(SIDE_TOP if d.y < 0 else SIDE_BOTTOM)
 		if n: n.grab_focus()
-	elif front.page == "pick":
+	elif front.page in ["pick", "result"]:
 		front.side(d.x)
 	elif f.has_meta("step") and not (repeated and f.has_meta("toggle")): # av/på ska inte fladdra
 		(f.get_meta("step") as Callable).call(d.x)
@@ -121,7 +122,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		return
 	if front.on:
 		if _open and not e.is_echo():
-			if e.is_action_pressed("ui_cancel") or (e.is_action_pressed("pause") and front.page != "main"): back()
+			if e.is_action_pressed("ui_cancel") or (e.is_action_pressed("pause") and front.page not in ["main", "result"]): back()
 			elif front.page == "main" and e.is_action_pressed("marker_go"): front.choose("locker")
 		return
 	if e.is_action_pressed("pause"):
@@ -140,6 +141,9 @@ func _unhandled_input(e: InputEvent) -> void:
 func _back() -> void:
 	if front.on:
 		front.back()
+		return
+	if contest and contest.on():
+		open_pause(2)
 		return
 	open_pause((3 if _sub == "locker" else 4) - (1 if session.done else 0))
 
@@ -171,6 +175,7 @@ func show_front(id: String) -> void:
 func to_front() -> void:
 	front.busy = true
 	await front.wipe.cover()
+	contest.quit()
 	session.restart_top()
 	front.open()
 	front.busy = false
@@ -199,6 +204,10 @@ func _btn(t: String, cb: Callable, size := 46) -> Button:
 	b.focus_entered.connect(func() -> void: sound.play("tick", 0.5))
 	b.gui_input.connect(hover.bind(b))
 	return b
+
+
+func big_button(t: String) -> Button:
+	return _btn(t, func() -> void: pass, 44)
 
 
 func _clear(n: Node) -> void:
@@ -230,7 +239,15 @@ func close() -> void:
 	Game.save()
 
 
+func set_contest(c: Contest) -> void:
+	contest = c
+	c.over.connect(func(r: Dictionary) -> void: front.finish(r))
+
+
 func open_pause(focus := 0) -> void:
+	if contest and contest.on():
+		if contest.phase != Contest.Phase.OVER: _contest_pause(focus)
+		return
 	_sub = ""
 	_shade.visible = true; _list.visible = true; _list.position = Vector2(120, 270); _list.modulate.a = 1.0
 	_show()
@@ -251,6 +268,27 @@ func open_pause(focus := 0) -> void:
 		_result_page(_last)
 	else: # nyss i mål, lappen kommer strax
 		_page.visible = false
+
+
+## Pausen i en tävling: klockan står still och ställningen syns
+func _contest_pause(focus: int) -> void:
+	_sub = ""
+	_shade.visible = true; _list.visible = true; _list.position = Vector2(120, 270); _list.modulate.a = 1.0
+	_show()
+	_clear(_list)
+	var items: Array = [["Keep riding", close], ["Restart contest", func() -> void: front.enter_contest()], ["Settings", _settings], ["Main menu", to_front], ["Quit", _quit]]
+	for i in items.size():
+		var b := _btn(items[i][0], items[i][1])
+		_list.add_child(b)
+		if i == focus: b.grab_focus()
+	var v := _page_new("%s left" % Contest.clock(contest.left))
+	var rows := rivals.standings()
+	for i in rows.size():
+		var me: bool = rows[i].rider == session.rider
+		var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 20); v.add_child(h)
+		var n := Style.label(str(i + 1), 36, Style.INK); n.custom_minimum_size.x = 50; h.add_child(n)
+		var l := Style.label(rows[i].name, 36, Style.RED if me else Style.INK); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(l)
+		h.add_child(Style.label(Hud.num(rows[i].score), 36, Style.RED if me else Style.PURPLE))
 
 
 ## Byter bana direkt från pausen

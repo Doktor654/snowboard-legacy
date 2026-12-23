@@ -81,6 +81,11 @@ func best(points: int) -> void:
 	_best.text = "Best run  %s" % Hud.num(points) if points > 0 else "No run yet"
 
 
+## Affischen i tävlingen: bästa placeringen här
+func finish(d: Dictionary) -> void:
+	_best.text = "Best finish  %s   %s" % [Contest.nth(int(d.place)), Hud.num(int(d.score))] if d.has("place") else "No contest yet"
+
+
 ## Slås upp på väggen
 func slap_up(delay: float) -> void:
 	modulate.a = 0.0; scale = Vector2.ONE * 1.5; rotation = _tilt + 0.16

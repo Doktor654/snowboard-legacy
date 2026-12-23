@@ -189,6 +189,7 @@ func seen(p: Vector3) -> bool:
 func _again(r: Rival) -> bool:
 	var s := -player.global_position.z
 	var spots: Array[float] = [map.top_s]
+	if race: spots.append(s + _rng.randf_range(200.0, 240.0))
 	if s >= 130.0: spots.assign([_behind(s), s + _rng.randf_range(200.0, 240.0)])
 	if player.speed() < 4.0 and s >= 130.0: spots.reverse()
 	for q in spots:
@@ -199,7 +200,9 @@ func _again(r: Rival) -> bool:
 		for o in _all:
 			if o != r and absf(-o.global_position.z - q) < 8.0: room = false
 		if not room: continue
-		r.fresh_run(); r.brain.hold = false
+		if race: r.next_run()
+		else: r.fresh_run()
+		r.brain.hold = false
 		_put(r, q, 5.0 if q == map.top_s else (player.speed() + 2.5 if q < s else 9.0))
 		return true
 	return false
@@ -236,6 +239,7 @@ func _tend(r: Rival, dt: float) -> void:
 		if (lost or r.stuck > 2.5) and not r.done:
 			r.tracker.lose()
 			_put(r, clampf(s, map.start_s, map.finish_s - 10.0), 4.0)
+		elif r.done and r.gain > 0.0 and r.since_done > 1.5: _again(r) # tävlingen går på tid: ett åk till
 		return
 	var gap := s - me
 	r.brain.cap = maxf(player.speed() * 0.85, 7.0) if gap > 55.0 and not player.waiting else INF
