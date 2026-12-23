@@ -124,6 +124,8 @@ func _menu() -> void:
 	await press(JOY_BUTTON_START); await wait(0.1)
 	var t := c.count
 	check(get_tree().paused and m._list.get_child_count() == 5 and focus() == "Keep riding", "pausen har tävlingens rader")
+	var says := f._card.get_children().filter(func(l: Node) -> bool: return l is Label).map(func(l: Label) -> String: return l.text)
+	check(f._card.visible and f._card._rows.size() == 9 and not m._page.visible and Contest.clock(c.left) + " left" in says, "ställningen på tävlingens tavla, med tiden kvar %s" % [says])
 	await wait(0.4); check(c.count == t, "klockan står still i pausen")
 	for i in 2: await press(JOY_BUTTON_DPAD_DOWN)
 	await press(JOY_BUTTON_A); await wait(0.1); await press(JOY_BUTTON_B); await wait(0.1)

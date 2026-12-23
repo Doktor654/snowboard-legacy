@@ -1,6 +1,9 @@
 extends TestHarness
 ## Hela menyn med bara handkontroll
 
+func before() -> void:
+	if part == "street": main.course_id = "street"
+
 func tap(b: JoyButton) -> void:
 	button(b, true); await wait(0.06); button(b, false); await wait(0.06)
 
@@ -17,19 +20,22 @@ func run() -> void:
 	if part == "front":
 		await front(m)
 		return
+	if part == "street": # nattens ljus och tåget finns bara här
+		await untouched(m)
+		return
 	await at(120, 0, 10.0); await secs(0.5)
 	await tap(JOY_BUTTON_START)
 	check(get_tree().paused and focus() == "Keep riding", "Start pausar (%s)" % focus())
 	await tap(JOY_BUTTON_DPAD_DOWN); await tap(JOY_BUTTON_DPAD_DOWN); await tap(JOY_BUTTON_DPAD_DOWN)
 	check(focus() == "Locker", "styrkors flyttar (%s)" % focus())
-	await tap(JOY_BUTTON_A); await wait(0.1)
+	await tap(JOY_BUTTON_A); await calm(m.front)
 	check(focus().begins_with("Face"), "garderoben öppnas (%s)" % focus())
 	await tap(JOY_BUTTON_RIGHT_SHOULDER); await wait(0.1); await tap(JOY_BUTTON_DPAD_DOWN)
 	check(focus().begins_with("Jacket"), "RB byter flik (%s)" % focus())
 	var before: int = Game.data.look.jacket
 	await tap(JOY_BUTTON_DPAD_RIGHT)
 	check(int(Game.data.look.jacket) != before, "byter jacka (%s)" % focus().replace("\n", " "))
-	await tap(JOY_BUTTON_B)
+	await tap(JOY_BUTTON_B); await calm(m.front)
 	check(get_tree().paused and focus() == "Locker", "B backar till raden man kom från (%s)" % focus())
 	await tap(JOY_BUTTON_DPAD_DOWN)
 	await tap(JOY_BUTTON_A); await wait(0.1)
@@ -47,7 +53,9 @@ func run() -> void:
 	m.close()
 	await steps(m)
 	await locker(m)
+	await untouched(m)
 	await keys(m)
+	await fits(m)
 	await pads(m)
 	await finished(m)
 
@@ -127,7 +135,7 @@ func steps(m: Menu) -> void:
 
 func locker(m: Menu) -> void:
 	m.open_pause(3); await wait(0.1)
-	await tap(JOY_BUTTON_A); await wait(0.1)
+	await tap(JOY_BUTTON_A); await calm(m.front)
 	check(m._sub == "locker" and m._tab == 0, "A öppnar garderoben")
 	var seen: Array[int] = []
 	for i in 5: await tap(JOY_BUTTON_RIGHT_SHOULDER); seen.append(m._tab)
@@ -162,7 +170,7 @@ func locker(m: Menu) -> void:
 	check(count() == 0 and focus().begins_with("Board"), "höger spak flyttar inte markeringen")
 	await tap(JOY_BUTTON_DPAD_DOWN)
 	check(focus() == "Done", "Done nås (%s)" % focus())
-	await tap(JOY_BUTTON_A); await wait(0.05)
+	await tap(JOY_BUTTON_A); await calm(m.front)
 	check(m._sub == "" and focus() == "Locker", "Done går tillbaka (%s)" % focus())
 	await tap(JOY_BUTTON_DPAD_DOWN); await tap(JOY_BUTTON_A); await wait(0.05)
 	var g: bool = Game.data.goofy
@@ -193,6 +201,46 @@ func locker(m: Menu) -> void:
 	await tap(JOY_BUTTON_B)
 	check(not get_tree().paused, "B igen stänger")
 
+## Garderoben från pausen lånar banan. Åket ska stå exakt där det stod, även mitt i luften med en combo på gång.
+func run_state() -> Dictionary:
+	var tr: TrickTracker = main.session.tracker; var grey: Variant = (main.atmo.post.material as ShaderMaterial).get_shader_parameter("numb")
+	return {"plats": rider.global_transform, "fart": rider.velocity, "läge": rider.state, "luft": rider.air_time, "vrid": rider.cur_q, "tid": main.session.time,
+		"poäng": tr.total, "combo": tr.combo_points, "combotid": tr.combo_left, "tricks": tr.combo.size(), "markör": main.session.marker.duplicate(),
+		"andra": main.rivals.list.map(func(r: Rival) -> Array: return [r.global_transform, r.velocity, r.raw, r.state]), "syns": [main.vis.visible, main.rivals.visible],
+		"kamera": [main.cam.global_transform, main.cam.fov, main.cam.current], "ljus": main.comic.mat.get_shader_parameter("sun_dir"), "tusch": [main.comic.vis, main.comic.mat.get_shader_parameter("crew_n")],
+		"grå": grey if grey else 0.0, "scen": main.comic.scenery.process_mode, "tåg": [main.scenery.town.train_t, main.scenery.town.train_wait, main.scenery.town.train.position, main.scenery.town.train.visible] if main.scenery is Street else []}
+
+func untouched(m: Menu) -> void:
+	main.rivals.start(5)
+	for crash: bool in [false, true]:
+		await at(300, main.field.center(300.0), 13.0); main.rivals.spread(); await secs(0.4)
+		main.session.set_marker()
+		rider.global_position.y += 3.0; rider.velocity.y = 3.0; rider.state = RiderBody.State.AIR; await secs(0.1)
+		main.session.tracker.total = 4321; main.session.tracker.combo.append({"name": "Test", "points": 700}); main.session.tracker.combo_points = 700; main.session.tracker.combo_left = 1.5
+		if crash: rider.do_bail("test"); await secs(0.3)
+		if main.scenery is Street: main.scenery.town.train_t = 3.0; await secs(0.05)
+		await get_tree().process_frame
+		m.open_pause(3); await wait(0.05)
+		check(main.rivals.list.any(func(r: Rival) -> bool: return r.vis.show_me), "det finns andra åkare i bild att lägga tillbaka")
+		var was := run_state(); var frozen := main.get_child_count()
+		await tap(JOY_BUTTON_A); await calm(m.front)
+		check(m.front.guest and m.front.stage.cam.current and m._model == m.front.stage.rider and not main.vis.visible and not main.rivals.visible and not main.hud.visible, "garderoben från pausen är huvudmenyns, i banan man är på")
+		check((main.atmo.post.material as ShaderMaterial).get_shader_parameter("numb") == 0.0, "full färg i garderoben%s" % (" fast man pausade i en krasch" if crash else ""))
+		await tap(JOY_BUTTON_RIGHT_SHOULDER); await tap(JOY_BUTTON_DPAD_RIGHT); right(1); await wait(0.7); right(0)
+		await tap(JOY_BUTTON_B)
+		check(m.front.busy, "färgen sveper hem")
+		await calm(m.front)
+		var now := run_state()
+		var off := was.keys().filter(func(k: String) -> bool: return was[k] != now[k])
+		check(off.is_empty() and m.front.stage == null and main.get_child_count() == frozen, "åket är orört efter garderoben%s %s" % [" mitt i en krasch" if crash else " mitt i luften", off])
+		check(get_tree().paused and focus() == "Locker" and not m.front.guest and not main.hud.visible, "och pausen ligger kvar på raden (%s)" % focus())
+		await tap(JOY_BUTTON_B)
+		check(not get_tree().paused and main.hud.visible and main.cam.current and not m.front.visible and not m._root.visible, "B fortsätter åket direkt")
+		var p := rider.global_position; await secs(0.1)
+		check(rider.global_position.distance_to(p) > 0.3 and rider.global_position.distance_to(p) < 3.0, "och åkaren far vidare därifrån (%.2f m)" % rider.global_position.distance_to(p))
+		neutral()
+	main.rivals.stop(); main.session.marker = {}
+
 func key(k: Key, echo := false) -> void:
 	for down: bool in [true, false]:
 		var e := InputEventKey.new(); e.keycode = k; e.physical_keycode = k; e.pressed = down; e.echo = echo and down; Input.parse_input_event(e)
@@ -211,7 +259,7 @@ func keys(m: Menu) -> void:
 	m.open_pause(); await wait(0.1)
 	await key(KEY_DOWN); await key(KEY_DOWN); await key(KEY_DOWN)
 	check(focus() == "Locker", "piltangenter (%s)" % focus())
-	await key(KEY_ENTER); await wait(0.1)
+	await key(KEY_ENTER); await calm(m.front)
 	check(m._sub == "locker", "Enter öppnar")
 	Game.data.look.face = 0; m._locker_tab(0); await wait(0.05)
 	await key(KEY_RIGHT); await key(KEY_RIGHT); await key(KEY_LEFT); await key(KEY_ENTER)
@@ -225,9 +273,43 @@ func keys(m: Menu) -> void:
 	var s: int = Game.data.look.skin
 	await click(at_)
 	check(Game.data.look.skin == s + 1, "klick bläddrar som förr")
+	await key(KEY_ESCAPE); await calm(m.front)
+	check(get_tree().paused and m._sub == "" and focus() == "Locker", "Esc går tillbaka till pausen, som det står i knappraden (%s)" % focus())
 	await key(KEY_ESCAPE)
-	check(not get_tree().paused, "Esc stänger som förr")
+	check(not get_tree().paused, "Esc i pausen stänger")
+	await key(KEY_ESCAPE); await key(KEY_DOWN); await key(KEY_DOWN); await key(KEY_DOWN); await key(KEY_DOWN); await key(KEY_ENTER); await wait(0.05)
+	check(m._sub == "settings" and focus().begins_with("Stance") and "Esc" in hints(m.front), "Enter på Settings (%s)" % focus())
+	await key(KEY_ESCAPE)
+	check(get_tree().paused and focus() == "Settings", "Esc därifrån går också ett steg i taget (%s)" % focus())
 	m.close()
+
+## Alla rader får plats i tre bildformat, även när den längsta är vald, och musen når dem
+func fits(m: Menu) -> void:
+	var names: Array[String] = ["Keep riding", "Back to the top", "Go to marker", "Locker", "Settings", "To Slaskköping", "Main menu", "Quit"]
+	var before_ := get_window().size
+	for size_: Vector2i in [Vector2i(1920, 1080), Vector2i(1680, 1050), Vector2i(2560, 1080)]:
+		get_window().size = size_; await wait(0.1)
+		m.open_pause(5); await wait(0.6)
+		var l := m._list; var bar := m._root.size.y - 62.0
+		check(l.get_children().map(func(r: PaintRow) -> String: return r.text) == names, "raderna i ordning")
+		var wide := 0.0
+		for r: PaintRow in l.get_children(): wide = maxf(wide, r._big.size.x)
+		check(l.position.y > m.front._title.position.y + m.front._title.size.y and l.position.y + l.get_combined_minimum_size().y < bar and l.position.x + wide < m._page.position.x and m._page.position.y + m._page.size.y < bar and m._page.position.x + m._page.size.x < m._root.size.x,
+			"%s: rader till %.0f av %.0f, bredaste till %.0f, tavlan från %.0f till %.0f" % [size_, l.position.y + l.size.y, bar, l.position.x + wide, m._page.position.x, m._page.position.y + m._page.size.y])
+		m.front.visit("settings"); await wait(0.4)
+		check(l.position.y + l.get_combined_minimum_size().y < bar and l.position.x + l.size.x < m._page.position.x and m._page.position.y + m._page.size.y < bar, "inställningarna får plats (%.0f av %.0f)" % [l.position.y + l.size.y, bar])
+		m._back(); await wait(0.05); m.close()
+	get_window().size = before_; await wait(0.1)
+	m.open_pause(); await wait(0.6)
+	var c := (m._list.get_child(4) as Control).get_global_rect().get_center()
+	mouse(c, Vector2(3, 0)); await wait(0.4)
+	check(focus() == "Settings", "musen väljer rad i pausen (%s)" % focus())
+	await click((m._list.get_child(4) as Control).get_global_rect().get_center()); await wait(0.1)
+	check(m._sub == "settings", "och ett klick öppnar den")
+	await wait(0.4); await click((m.front._hints.get_child(1) as Control).get_global_rect().get_center()); await wait(0.1)
+	check(m._sub == "" and get_tree().paused and focus() == "Settings", "klick på Back i knappraden går tillbaka (%s)" % focus())
+	await click((m.front._hints.get_child(1) as Control).get_global_rect().get_center()); await wait(0.1)
+	check(not get_tree().paused, "och Keep riding där stänger")
 
 ## Knapparnas namn för PlayStation och Xbox
 func pads(m: Menu) -> void:
@@ -245,14 +327,25 @@ func finished(m: Menu) -> void:
 	main.session.time = 52.3; main.session._finish()
 	await wait(2.0)
 	check(focus() == "Back to the top" and title(m) == "Bottom of the hill", "resultatet visas (%s)" % title(m))
-	await tap(JOY_BUTTON_DPAD_DOWN); await tap(JOY_BUTTON_DPAD_DOWN); await tap(JOY_BUTTON_A); await wait(0.05)
-	check(title(m) == "Locker", "garderoben från resultatet")
-	await tap(JOY_BUTTON_B)
+	await tap(JOY_BUTTON_DPAD_DOWN); await tap(JOY_BUTTON_DPAD_DOWN); await tap(JOY_BUTTON_A); await calm(m.front)
+	check(m._sub == "locker" and m.front._title.text == "LOCKER" and not m._page.visible, "garderoben från resultatet")
+	await tap(JOY_BUTTON_B); await calm(m.front)
 	check(focus() == "Locker" and title(m) == "Bottom of the hill", "B går tillbaka till resultatet (%s)" % title(m))
 	m.close()
+	# alla värden, och New best när det är ett
+	var s: Session = main.session
+	Game.data.best_score = 100
+	for score: int in [5000, 4000]:
+		s.restart_top(); await secs(0.1)
+		s.time = 83.4; s.bails = 3; s.best_combo = 2750; s.best_trick = {"name": "Indy 360", "points": 910}; s.tracker.total = score
+		s._finish(); await wait(2.4)
+		var said := " | ".join(m._page.find_children("*", "Label", true, false).map(func(l: Label) -> String: return l.text))
+		check(["1:23.4", "Score", Hud.num(score), "Bails", "3", "Best combo", "2 750", "Best trick", "Indy 360  +910", "Best run", "5 000"].all(func(t: String) -> bool: return t in said) and m.front._title.text == Hud.num(score), "allt om åket står där (%s)" % said)
+		check((m._result != null and m._result.visible and m._result.title.text == "New best") == (score == 5000), "New best bara när det är sant (%d)" % score)
+		m.close()
 
 func title(m: Menu) -> String:
-	return (m._page.get_child(0).get_child(0) as Label).text
+	return m._page.title.text
 
 
 # ------------------------------------------------------------------ huvudmenyn (menu:front)
