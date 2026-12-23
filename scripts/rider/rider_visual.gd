@@ -681,7 +681,7 @@ func _reach(s: String, pt: Vector3, w: float) -> void:
 	_hips += (wrist - sh).normalized() * gap * w
 	_feet()
 	var ra := _rot[a]; var rb := _rot[b]; var rh := _rot[h]
-	_two_bone(a, b, UARM, FARM, wrist, 0.22 * (1.0 - smoothstep(0.85, 1.0, _grab_go)))
+	_two_bone(a, b, UARM, FARM, wrist, 0.06) # mjuk gräns: armbågen slår aldrig i rakt läge med ett ryck
 	_set_global_rot(h, q)
 	# glid från animationen till greppet led för led: armbågen kan aldrig slå runt
 	_rot[a] = ra.slerp(_rot[a], w); _rot[b] = rb.slerp(_rot[b], w); _rot[h] = rh.slerp(_rot[h], w)
