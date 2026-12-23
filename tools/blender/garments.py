@@ -148,17 +148,22 @@ def pants_form(p):
         fr = np.array([1., 0, 0]); a = lambda t: lerp(H, K, t); b = lambda t: lerp(K, N, t); q = left(p); d = tube_z(q, [(.80, .135, .185, -.004), (.92, .134, .184, -.004), (.985, .120, .164, 0), (1.035, .110, .150, 0)]); return sdf.smin(d, sdf.chain(q, [H + [-.004, .006, 0], a(.4), a(.85), K + fr * .006, b(.35), b(.72), b(1.0), b(1.0) + np.array([.004, .006, -.10])], [.112, .112, .106, .104, .104, .109, .114, .118], .02), .04)
 
 
+def fot(p): return local('foot.L', left(p))  # fotens rum: y framåt, z upp
+def hem_z(p):
+    """Byxfållens höjd: nära sulan bak, uppe på vristen fram, så att kängan sticker ut under i stället för igenom."""
+    y = fot(p)[:, 1]; return .046 + .066 * smooth(-.010, .105, y)
+
+
 @garment
 def pants():
-    f = pants_form
-    hem = lambda p: p[:, 2] - .052
-    v, q = build(f, (-.26, -.48, .02), (.30, .48, 1.05), .0100, [lambda p: 1.018 - p[:, 2], hem]); pin = smooth(.975, .995, v[:, 2])
-    return v, q, dict(pin=pin, off=0, boots=True, grow=.046, bend=30, relax=3, stiff=20, mass=.40, frames=30)
+    v, q = build(pants_form, (-.26, -.48, .02), (.30, .48, 1.05), .0098, [lambda p: 1.018 - p[:, 2], lambda p: p[:, 2] - hem_z(p)]); pin = smooth(.975, .995, v[:, 2])
+    return v, q, dict(pin=pin, off=0, boots=True, grow=.014, bend=60, relax=4, stiff=20, mass=.40, frames=30)
 
 
 def sag_form(p):
-    fr = np.array([1., 0, 0]); a = lambda t: lerp(H, K, t); b = lambda t: lerp(K, N, t); q = left(p); d = tube_z(q, [(.600, .108, .160, .006), (.66, .142, .222, .002), (.73, .150, .238, -.006), (.78, .146, .238, -.006), (.825, .134, .231, -.004), (.90, .134, .231, -.004)])
-    return sdf.smin(d, sdf.chain(q, [a(.48), a(.62), a(.85), K + fr * .008, b(.35), b(.72), b(1.0), b(1.0) + np.array([.004, .006, -.10])], [.100, .106, .110, .113, .118, .127, .136, .142], .02), .06)
+    """Häng utan påse: rak bak rakt ned från den låga linningen, ett öppet valv mellan benen och vidden i själva byxbenen."""
+    fr = np.array([1., 0, 0]); a = lambda t: lerp(H, K, t); b = lambda t: lerp(K, N, t); q = left(p); d = tube_z(q, [(.704, .080, .128, .012), (.745, .104, .172, .006), (.785, .117, .210, .003), (.824, .120, .224, .005), (.90, .120, .224, .005)]); d = sdf.smax(d, .706 + .022 * np.clip(1 - (q[:, 1] / .11) ** 2, 0, 1) - q[:, 2], .025)  # valvet är högst i mitten
+    return sdf.smin(d, sdf.chain(q, [a(.34), a(.60), a(.85), K + fr * .008, b(.35), b(.72), b(1.0), b(1.0) + np.array([.004, .006, -.10])], [.096, .106, .110, .113, .118, .127, .136, .142], .02), .080)
 
 
 SAG_W = lambda p: .824 + .04 * p[:, 0]  # linningen hänger under rumpan
@@ -167,8 +172,8 @@ SAG_W = lambda p: .824 + .04 * p[:, 0]  # linningen hänger under rumpan
 @garment
 def sag():
     """Byxor med häng: låg midja, lågt gren och tyg som samlas över kängorna."""
-    v, q = build(sag_form, (-.28, -.52, .02), (.32, .52, .95), .0104, [lambda p: SAG_W(p) - p[:, 2], lambda p: p[:, 2] - .040]); pin = smooth(-.045, -.020, v[:, 2] - SAG_W(v))
-    return v, q, dict(pin=pin, off=0, boots=True, grow=.034, bend=46, relax=4, stiff=20, mass=.42, frames=34)
+    v, q = build(sag_form, (-.28, -.52, .02), (.32, .52, .95), .0104, [lambda p: SAG_W(p) - p[:, 2], lambda p: p[:, 2] - hem_z(p) + .008]); pin = smooth(-.045, -.020, v[:, 2] - SAG_W(v))
+    return v, q, dict(pin=pin, off=0, boots=True, grow=.016, bend=70, relax=4, stiff=20, mass=.42, frames=34)
 
 
 def run(n):

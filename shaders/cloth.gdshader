@@ -32,12 +32,18 @@ uniform vec4 rect_a = vec4(0.0); // mitt och storlek i meter
 uniform sampler2D print_b : source_color, filter_linear_mipmap_anisotropic, repeat_disable, hint_default_transparent;
 uniform vec4 rect_b = vec4(0.0);
 
+uniform float lager = 0.0; // plaggets plats i lagren: så många meter närmare kameran ritas det, så att det som ska ligga under aldrig sticker igenom
+
 varying vec2 flat_m; // plan yta för trycken på bröst och rygg, i meter
 
 void vertex() {
 	flat_m = vec2(CUSTOM0.x, 1.0 - CUSTOM0.y) * 1.6;
 	float w = flutter * wind * (1.0 - COLOR.a);
 	VERTEX += NORMAL * w * (sin(TIME * 31.0 + VERTEX.y * 21.0 + VERTEX.x * 9.0) + 0.6 * sin(TIME * 47.0 + VERTEX.z * 27.0));
+	if (lager != 0.0 && !IN_SHADOW_PASS) { // rakt mot kameran: samma plats på skärmen, bara djupet ändras
+		vec3 at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+		VERTEX += transpose(mat3(MODEL_MATRIX)) * (PROJECTION_MATRIX[3][3] == 1.0 ? INV_VIEW_MATRIX[2].xyz : normalize(CAMERA_POSITION_WORLD - at)) * lager;
+	}
 }
 
 vec4 decal(sampler2D s, vec4 r, vec2 m) {
@@ -48,6 +54,7 @@ vec4 decal(sampler2D s, vec4 r, vec2 m) {
 
 void fragment() {
 	if (under && COLOR.g > 0.3) { discard; }
+	LIGHT_VERTEX = VERTEX - VIEW * lager; // skuggorna räknas där tyget egentligen är
 	float ao = COLOR.r;
 	vec3 c = tint;
 	float r = rough;

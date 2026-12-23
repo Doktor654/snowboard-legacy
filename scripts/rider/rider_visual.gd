@@ -12,6 +12,9 @@ const FARM := 0.265
 const GRABS: Array[String] = ["nose", "tail", "melon", "indy", "method", "mute", "stalefish", "seatbelt"]
 const BOARD_MATS: Array[String] = ["board_top", "board_base", "board_edge", "binding"]
 const SIDES: Array[String] = ["L", "R"]
+## Lagren inifrån och ut, i meter mot kameran (cloth.gdshader). Bara skillnaden mellan två plagg spelar roll.
+const LAYER := {"lining": -0.018, "skin": -0.012, "bust": -0.014, "boxer": -0.012, "boot": -0.012, "sole": -0.012, "lace": -0.012, "pants": 0.0, "buff": 0.006,
+	"under": 0.012, "cord": 0.014, "metal": 0.014, "jacket": 0.012, "zip": 0.012, "glove": 0.0, "glove_cuff": 0.0}
 
 var rider: RiderBody
 var skel: Skeleton3D
@@ -58,7 +61,7 @@ var _rag_rot: Array[Quaternion] = []
 var _rag_hips := Vector3.ZERO
 var _rag_xf := Transform3D.IDENTITY
 var _t := 0.0
-var _lift: Array = [] ## [mesh, form, sida] för tyget under armarna
+var _lift: Array = [] ## [mesh, form, namn] för tyget under armarna och fållen över låren
 
 
 var _base: Array[Quaternion] = []
@@ -102,7 +105,7 @@ func _ready() -> void:
 	for m: MeshInstance3D in parts.values():
 		for i in m.get_blend_shape_count():
 			var bs := String((m.mesh as ArrayMesh).get_blend_shape_name(i))
-			if bs.begins_with("lyft_"): _lift.append([m, i, bs.right(1)])
+			if bs.begins_with("lyft_") or bs.begins_with("sitt_") or bs == "djup": _lift.append([m, i, bs])
 	for i in skel.get_bone_count():
 		_b[skel.get_bone_name(i).replace(".", "_")] = i
 	if _lib.is_empty():
@@ -228,7 +231,7 @@ func apply_look(look: Dictionary) -> void:
 		var gog := n.begins_with("gog") # bandet ligger an mot det som sitter ytterst
 		for i in m.get_blend_shape_count():
 			var bs := String((m.mesh as ArrayMesh).get_blend_shape_name(i))
-			if bs.begins_with("lyft_"): continue
+			if bs.begins_with("lyft_") or bs.begins_with("sitt_") or bs == "djup": continue
 			if gog: m.set_blend_shape_value(i, 1.0 if bs == (hat if hat != "" else ("huva" if veil >= 2 else "")) else 0.0)
 			else: m.set_blend_shape_value(i, form.get(bs, 1.0 if bs == "f%d" % face_i else 0.0))
 	# hud, ögon, hår
@@ -251,6 +254,8 @@ func apply_look(look: Dictionary) -> void:
 	_mat("lash", "color", Vector3(0.012, 0.008, 0.006)); _mat("lash", "tip", Vector3(0.012, 0.008, 0.006))
 	# kläder
 	_mat("under", "under", jacket); _mat("cord", "under", jacket); _mat("metal", "under", jacket and false)
+	for n: String in LAYER: _mat(n, "lager", LAYER[n])
+	if jacket: _mat("under", "lager", 0.024) # det enda som syns av tröjan är huvan, och den ligger utanpå jackan
 	_mat("under", "detail", load(TEX + "v_knit.png"))
 	_mat("jacket", "under", hoodie); _mat("zip", "under", hoodie) # huvan ligger där kragen annars sitter
 	for n: String in ["boot", "lace", "sole", "buff"]:
@@ -278,7 +283,7 @@ func apply_look(look: Dictionary) -> void:
 	var gl: bool = it.gloves.mesh != ""
 	_mat("skin", "cut_lo", 0.545 if jacket else (0.53 if hoodie else 0.20))
 	_mat("skin", "cut_hi", 0.515 if gl else 2.0)
-	_mat("glove_cuff", "under", false)
+	for n: String in ["glove", "glove_cuff"]: _mat(n, "under", jacket or hoodie) # ärmen ligger utanpå vantens skaft
 	for side: String in ["top", "base"]:
 		var p := "res://assets/textures/board_%d_%s.png" % [Looks.index("board", look), side]
 		if ResourceLoader.exists(p):
@@ -704,13 +709,19 @@ func _commit() -> void:
 	for i in _rot.size():
 		skel.set_bone_pose_rotation(i, _rot[i])
 	skel.set_bone_pose_position(_b["hips"], skel.get_bone_rest(_b["root"]).affine_inverse() * _hips)
-	# löst tyg under armen stramas när armen lyfts
+	# löst tyg under armen stramas när armen lyfts, och fållen lägger sig utanpå låren när höften böjs
 	var ch := _global(_b["chest"]).basis.get_rotation_quaternion() * skel.get_bone_global_rest(_b["chest"]).basis.get_rotation_quaternion().inverse()
+	var hq := _global(_b["hips"]).basis.get_rotation_quaternion() * skel.get_bone_global_rest(_b["hips"]).basis.get_rotation_quaternion().inverse()
+	var amount := {"djup": 0.0}
 	for s in SIDES:
 		var arm := ch.inverse() * (_global(_b["farm_" + s]).origin - _global(_b["uarm_" + s]).origin).normalized()
-		var lift := smoothstep(-0.35, 0.55, arm.y)
-		for m: Array in _lift:
-			if m[2] == s: (m[0] as MeshInstance3D).set_blend_shape_value(m[1], lift)
+		amount["lyft_" + s] = smoothstep(-0.35, 0.55, arm.y)
+		var th := hq.inverse() * (_global(_b["shin_" + s]).origin - _global(_b["thigh_" + s]).origin).normalized()
+		var rest := (skel.get_bone_global_rest(_b["shin_" + s]).origin - skel.get_bone_global_rest(_b["thigh_" + s]).origin).normalized()
+		var bend := th.angle_to(rest) # samma formler som i tools/blender/sitt.py
+		amount["sitt_" + s] = smoothstep(0.30, 1.80, bend); amount["djup"] += smoothstep(1.35, 2.0, bend) * 0.5
+	for m: Array in _lift:
+		if (m[0] as MeshInstance3D).visible: m[0].set_blend_shape_value(m[1], amount[m[2]])
 
 
 # ------------------------------------------------------------------ ragdoll

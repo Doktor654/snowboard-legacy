@@ -16,6 +16,13 @@ uniform float neck = 0.0;
 uniform int veil = 0; // tyg för ansiktet, huden under göms: 1 duk, 2 huva med ögonöppning, 3 rånarluva, 4 huva under hakan, 5 tub
 uniform float cut_lo = 0.0; // armen är gömd under ärmen
 uniform float cut_hi = 2.0; // och under vanten
+uniform float lager = 0.0; // se cloth.gdshader
+void vertex() {
+	if (lager != 0.0 && !IN_SHADOW_PASS) {
+		vec3 at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+		VERTEX += transpose(mat3(MODEL_MATRIX)) * (PROJECTION_MATRIX[3][3] == 1.0 ? INV_VIEW_MATRIX[2].xyz : normalize(CAMERA_POSITION_WORLD - at)) * lager;
+	}
+}
 bool bare(float an, float z) { // hud som syns i huvans öppningar, med marginal
 	if (veil == 2) { return an < 0.86 && abs(z - 0.1035) < 0.026; }
 	if (veil == 3) { return an < 0.70 && (abs(z - 0.1035) < 0.0205 || abs(z - 0.0415) < 0.019); }
@@ -23,6 +30,7 @@ bool bare(float an, float z) { // hud som syns i huvans öppningar, med marginal
 	return z > (an < 0.8 ? 0.070 : mix(0.070, 0.108, smoothstep(0.8, 1.5, an)) - 0.034 * smoothstep(1.75, 2.6, an));
 }
 void fragment() {
+	LIGHT_VERTEX = VERTEX - VIEW * lager;
 	float ao = COLOR.r;
 	vec3 base = tone, c;
 	float dark = 1.0 - smoothstep(0.24, 0.40, base.r);

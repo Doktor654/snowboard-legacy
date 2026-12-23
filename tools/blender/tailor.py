@@ -6,9 +6,9 @@ import sdf, body
 from body import f32, left, smooth
 from skel import JN, NP, local, world
 from gear import patch, tube, surf_tree, hemmed, ring_rows, dense, fixq, un, bump
-from garments import normals, border, edges, relaxed, on_arm, u_arm, CACHE, A, E, W, AX, AX2, H, K, N, lerp, HEM
+from garments import normals, border, edges, relaxed, on_arm, u_arm, CACHE, A, E, W, AX, AX2, H, K, N, lerp, HEM, hem_z, fot
 ATLAS = 1.6
-VECK = dict(tee=.30, hoodie=.18, jacket=.22, pants=.32, sag=.34)  # hur mycket av de fina vecken som är kvar
+VECK = dict(tee=.30, hoodie=.18, jacket=.22)  # hur mycket av de fina vecken som är kvar
 
 
 def loops(q):
@@ -40,7 +40,7 @@ def uv_top(v, q):
 
 
 def uv_pants(v, q):
-    c = v[q].mean(1); P = v[q]; sg = np.where(c[:, 1:2] >= 0, 1., -1.); L = P * [1, 1, 1]; y = L[..., 1] * sg; t1 = np.clip((np.stack([L[..., 0], y, L[..., 2]], -1) - H) @ un(K - H), 0, .43)[..., None]; t2 = np.clip((np.stack([L[..., 0], y, L[..., 2]], -1) - K) @ un(N - K), 0, .5)[..., None]; X = np.stack([L[..., 0], y, L[..., 2]], -1); c1 = H + un(K - H) * t1; c2 = K + un(N - K) * t2; near = (np.linalg.norm(X - c1, axis=-1) < np.linalg.norm(X - c2, axis=-1))[..., None]; C = np.where(near, c1, c2); d = X - C; ps = np.arctan2(d[..., 1], d[..., 0]); pm = np.arctan2(np.sin(ps).mean(1), np.cos(ps).mean(1)); ps = pm[:, None] + (ps - pm[:, None] + np.pi) % (2 * np.pi) - np.pi; fr = np.abs(pm) < np.pi / 2
+    c = v[q].mean(1); P = v[q]; sg = np.where(c[:, 1:2] >= 0, 1., -1.); L = P * [1, 1, 1]; y = L[..., 1] * sg; t1 = np.clip((np.stack([L[..., 0], y, L[..., 2]], -1) - H) @ un(K - H), 0, .43)[..., None]; t2 = np.clip((np.stack([L[..., 0], y, L[..., 2]], -1) - K) @ un(N - K), 0, .5)[..., None]; X = np.stack([L[..., 0], y, L[..., 2]], -1); c1 = H + un(K - H) * t1; c2 = K + un(N - K) * t2; w = smooth(-.05, .05, (X - K) @ un(N - K))[..., None]; C = c1 + w * (c2 - c1); d = X - C; ps = np.arctan2(d[..., 1], d[..., 0]); pm = np.arctan2(np.sin(ps).mean(1), np.cos(ps).mean(1)); ps = pm[:, None] + (ps - pm[:, None] + np.pi) % (2 * np.pi) - np.pi; fr = np.abs(pm) < np.pi / 2
     s = ps * .112; bk = np.where(pm[:, None] > 0, (ps - np.pi), (ps + np.pi)) * .112; col = np.where(c[:, 1] >= 0, np.where(fr, 1, 2), np.where(fr, 0, 3)); u = .20 + .40 * col[:, None] + np.where(fr[:, None], s, bk) * sg; uv = np.stack([u, P[..., 2]], -1); return uv / ATLAS
 
 
@@ -58,7 +58,42 @@ def add_patch(P, T, uvf, *a, mat='same', cover=0.0, **k):
 
 
 def load(n):
-    d = np.load(os.path.join(CACHE, n + '.npz')); v, q = d['v'].astype(float), d['q']; s = relaxed(v, q, 80); v = s + VECK[n.split('_')[0]] * (v - s); v0 = v; v, q, src = hemmed(v, q); return v, q, v0, d['q']
+    d = np.load(os.path.join(CACHE, n + '.npz')); v, q = d['v'].astype(float), d['q']; b = n.split('_')[0]
+    if b in VECK: s = relaxed(v, q, 80); v = s + VECK[b] * (v - s)
+    else: v = byxveck(slap(d['v0'].astype(float), v, q), q, n == 'sag')
+    v0 = v; v, q, src = hemmed(v, q)
+    if b not in VECK:  # uppviket i fållen hålls innanför tyget
+        T = surf_tree(v0, d['q']); m = len(v0)
+        for i in range(m, len(v)):
+            h = T.find_nearest(Vector(v[i])); k = (Vector(v[i]) - h[0]).dot(h[1])
+            if k > -.0032: v[i] -= np.array(h[1]) * (k + .0032)
+    return v, q, v0, d['q']
+
+
+def slap(v0, v, q, n=150):
+    """Grundformen plus tygets stora fall: simuleringens småveck jämnas bort, men hur tyget hänger är kvar."""
+    D = v - v0; e = edges(q); g = np.maximum(np.bincount(e.ravel(), minlength=len(v)), 1)[:, None]
+    for _ in range(n): s = np.zeros_like(D); np.add.at(s, e[:, 0], D[e[:, 1]]); np.add.at(s, e[:, 1], D[e[:, 0]]); D = D + .5 * (s / g - D)
+    return v0 + D
+
+
+def benmatt(v):
+    """-> (läge längs benet från höften, vinkel runt benet: 0 = fram, pi/2 = utsida, pi = bak)."""
+    L = left(v).astype(float); t = (L - H) @ un(K - H); kn = (L - K) @ un(N - K); w = smooth(-.05, .05, kn)[:, None]; C = (1 - w) * (H + un(K - H) * np.clip(t, 0, .43)[:, None]) + w * (K + un(N - K) * np.clip(kn, 0, .5)[:, None]); w = w[:, 0]; d = L - C; return (1 - w) * t + w * (.43 + kn), np.arctan2(d[:, 1], d[:, 0])
+
+
+def byxveck(v, q, sag):
+    """Få, stora och medvetna veck: mjuka valkar som samlas över kängan, veck ut från knävecket och ett par fall i grenen."""
+    s, a = benmatt(v); n = normals(v, q); h = np.zeros(len(v)); sd = np.where(v[:, 1] > 0, 1., -1.); z = v[:, 2]; y = np.abs(v[:, 1]); bak = np.pi - np.abs(a)
+    valk = lambda x: smooth(-1.7, .15, x) * smooth(1.05, .20, x)  # rundad ovansida, skarpare undersida
+    # valkar över kängan, var och en bara halva varvet: (läge, höjd, bredd, lutning, mitt, halv vidd)
+    for s0, A_, w, lu, c, hw in ((.618, .008, .036, .034, 1.0, 1.9), (.686, .012, .040, -.036, -.6, 2.1), (.752, .013, .040, .026, .5, 2.4)) if sag else ((.672, .006, .034, .030, .9, 1.9), (.732, .009, .036, -.030, -.6, 2.1), (.786, .007, .030, .020, .5, 2.3)):
+        u = np.abs((a - c + np.pi) % (2 * np.pi) - np.pi); h += A_ * smooth(hw, hw * .35, u) * valk((s - s0 - lu * np.sin(a - c + .3 * sd) - .022 * (1 - np.cos(u))) / w)
+    for k_, A_ in ((-.070, .007), (.012, .008), (.085, .007)):  # ut från knävecket
+        h += A_ * smooth(.10, .55, bak) * smooth(1.35, .70, bak) * np.exp(-((s - .435 - k_ * bak) / (.012 + .008 * bak)) ** 2)
+    # drag från grenen ned mot knät, inte en påse mellan benen
+    for t0, k_, A_ in ((.235, .070, .006), (.305, .055, .005)) if sag else ((.10, .055, .005), (.165, .050, .005)): h += A_ * smooth(1.75, .7, np.abs(a + .9)) * valk((s - t0 - k_ * (a + 1.1)) / .028)
+    kant = smooth(.000, .030, z - hem_z(v) + .008 * sag) * (smooth(.0, .06, .824 + .04 * v[:, 0] - z) if sag else 1); return v + n * (h * kant)[:, None]
 
 
 def collar_ring(v0, q0, rows, mat, uvv, T=None, sub=96, wave=None, gapf=None):
@@ -133,12 +168,12 @@ def pants(n='pants'):
         if sag:  # plan yta över gren och rumpa, så att mönstret inte kröker sig runt låret
             p = np.asarray(a)[b]; y = np.abs(p[..., 1]); col = np.floor(r[..., 0].mean(1) * ATLAS / .40)[:, None]; sg = np.where((col == 1) | (col == 2), 1., -1.); fr = np.where(col < 2, 1., -1.); s = .20 + .40 * col + (y - .125) * 1.35 * fr * sg; k = smooth(.52, .74, p[..., 2]); r[..., 0] += k * (s / ATLAS - r[..., 0])
         r[..., 1] += up(np.asarray(a)[b][..., 2]) / ATLAS; return r
-    v, q, v0, q0 = load(n); uv = uvf(v, q); T = surf_tree(v0, q0); L = left(v); t = (L - H) @ un(K - H); below = t > .06; kn = (L - K) @ un(N - K); C = np.where((t < .43)[:, None], H + un(K - H) * np.clip(t, 0, .43)[:, None], K + un(N - K) * np.clip(kn, 0, .5)[:, None]); d = L - C; ps = np.arctan2(d[:, 1], d[:, 0]); out = (np.abs(ps) - np.pi / 2) * .112
-    P = [part(v, q, 'pants', luv=uv, cover=0, uv2=seam(v, [(out, v[:, 2]), (np.where(t > .1, v[:, 2] - .052 - .024, np.inf), ps * .11), (np.where((np.abs(ps) < 1.5) & (t > .2), np.abs(t - (.465 if sag else .43)) - (.07 if sag else .105), np.inf), ps * .11), (np.where(t < .1, v[:, 1], np.inf), v[:, 2])]))]; k = v[:, 2]; 
-    ro = .16 if sag else .10
+    v, q, v0, q0 = load(n); uv = uvf(v, q); T = surf_tree(v0, q0); t, ps = benmatt(v); fall_ = hem_z(v) - .008 * sag; out = (np.abs(ps) - np.pi / 2) * .112
+    P = [part(v, q, 'pants', luv=uv, cover=0, uv2=seam(v, [(out, v[:, 2]), (np.where(t > .1, v[:, 2] - fall_ - .024, np.inf), ps * .11), (np.where((np.abs(ps) < 1.5) & (t > .2), np.abs(t - (.465 if sag else .43)) - (.07 if sag else .105), np.inf), ps * .11), (np.where(t < .1, v[:, 1], np.inf), v[:, 2])]))]; k = v[:, 2]; 
+    P[0]['m'] = len(v0); ro = .16 if sag else .10  # punkter från m och uppåt är uppviket i fållen
     for sg in (1, -1):  # lårfickor med lock och bakfickor
         c = lerp(H, K, .74 if sag else .60) * [1, sg, 1]; d = un(np.array([.10, -1 * sg, -.05])); r = un(np.cross(d, K * [1, sg, 1] - H * [1, sg, 1])) * -sg; add_patch(P, T, uvf, c - d * ro, d, r, .150, .180, cover=1., thick=.004, r=.014, bulge=.011); u_ = un(H - K) * [1, sg, 1]; add_patch(P, T, uvf, c - d * ro + u_ * .088, d, r, .158, .060, cover=1., thick=.011 if sag else .017, r=.010, even=10)
-        add_patch(P, T, uvf, (-.20, .088 * sg, .742) if sag else (-.16, .080 * sg, .855), un(np.array([.97, -.15 * sg, .15])), (0, 1, 0), .125, .120, thick=.0035, r=.016)
+        add_patch(P, T, uvf, (-.20, .108 * sg, .755) if sag else (-.16, .080 * sg, .855), un(np.array([.97, -.15 * sg, .15])), (0, 1, 0), .108 if sag else .125, .092 if sag else .120, thick=.0035, r=.016)
     if sag: w = v[:, 2] - .824 - .04 * v[:, 0]; k = np.abs(w + .036) < np.abs(P[0]['uv2'][:, 0]); P[0]['uv2'][k] = np.stack([np.clip(w + .036, -.03, .03), np.arctan2(v[:, 1], v[:, 0]) * .2], 1)[k]; return P
     for p in P: kq = p['v'][p['q']][..., 2].max(1) < .955; p['q'] = p['q'][kq]; p['luv'] = p['luv'][kq]
     return P

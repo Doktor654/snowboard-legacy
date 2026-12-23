@@ -113,7 +113,7 @@ def kropp():
     from board import HB; from skel import STANCE, FOOT_YAW; hx, hz, _ = np.array(HB).T
     for p in P['pants'] + P['sag']:  # byxbenen ligger framför bindningarnas ryggstöd
         l = p['v'] * [1, 1, 1]; sg = np.where(l[:, 1] > 0, 1., -1.); a, b = np.cos(FOOT_YAW), np.sin(FOOT_YAW); x, y = l[:, 0], l[:, 1] * sg - STANCE; f, s = a * x + b * y, -b * x + a * y
-        d = np.maximum(np.interp(l[:, 2], hz, hx) + .021 - f, 0) * smooth(.105, .075, np.abs(s)) * smooth(.34, .27, l[:, 2]); p['v'] = np.stack([x + a * d, (l[:, 1] * sg + b * d) * sg, l[:, 2]], 1)
+        d = np.maximum(np.interp(l[:, 2], hz, hx) + .021 + .0035 * (np.arange(len(l)) >= p.get('m', len(l))) - f, 0) * smooth(.105, .075, np.abs(s)) * smooth(.34, .27, l[:, 2]); p['v'] = np.stack([x + a * d, (l[:, 1] * sg + b * d) * sg, l[:, 2]], 1)
     P['boxers'] = tailor.boxers(P['sag'])
     for n_ in P:
         base = n_.split('_')[0]
@@ -150,19 +150,27 @@ def kropp():
                     c1 = A_ + (E_ - A_) * np.clip((l - A_) @ (E_ - A_) / ((E_ - A_) @ (E_ - A_)), 0, 1)[:, None]; c2 = E_ + (W_ - E_) * np.clip((l - E_) @ (W_ - E_) / ((W_ - E_) @ (W_ - E_)), 0, 1)[:, None]; r1, r2 = l - c1, l - c2; r = np.where((np.linalg.norm(r1, axis=1) < np.linalg.norm(r2, axis=1))[:, None], r1, r2); d = np.linalg.norm(r, axis=1)
                     k = (v[:, 1] * sg > 0) * am(v, -.06, .06) * smooth(.46, .36, u) * smooth(-.06, .03, u); s = r * (np.minimum(R + .12 * np.maximum(d - R, 0), d) / np.maximum(d, 1e-6) - 1)[:, None] * k[:, None]; O_.append(v + s * [1, sg, 1])
                 SH['lyft_' + sd] = np.concatenate(O_)
+            import sitt  # fållen lägger sig utanpå låren när höften böjs
+            v0_ = P[n_][0]['v']; inner = [(np.concatenate([p['v'] for p in ps]), [[i + o for i in f] for p, o in zip(ps, np.cumsum([0] + [len(p['v']) for p in ps])) for f in np.asarray(p['q']).tolist()]) for ps in ([P['pants'], P['sag'] + P['boxers'][:1]] if n_[-1] != 'l' else [P['pants']])]
+            S_ = sitt.solve(n_, v0_, P[n_][0]['q'], P[n_][0]['W'], [(a, b, tailor.hipw(a)) for a, b in inner], am(v0_), un(tailor.K - tailor.H)); from mathutils.kdtree import KDTree
+            KD = KDTree(len(v0_)); [KD.insert(p, i) for i, p in enumerate(v0_)]; KD.balance(); al = np.concatenate([p['v'] for p in P[n_]]); nb = [KD.find_n(p, 4) for p in al]; ni = np.array([[x[1] for x in r] for r in nb]); gw = 1 / (np.array([[x[2] for x in r] for r in nb]) + .003); gw /= gw.sum(1, keepdims=True)
+            for k_, D_ in S_.items(): SH[k_] = al + (D_[ni] * gw[..., None]).sum(1)
         emit(rig, n_, P[n_], shapes=SH)
     for nm, mitt in (('gloves', False), ('mittens', True)):
         L = [dict(p) for p in gear.glove(mitt)]
         for p in L: p['wear'] = p.get('palm', np.full(len(p['v']), .3)); p['v'] = world('hand.L', p['v'] * [-1, 1, 1]); p['q'] = np.asarray(p['q'])[:, ::-1]
         def wg(v): w = body.weights(v); s = sum(x for k, x in w.items() if k[:4] in ('hand', 'fing', 'thum')); h = local('hand.L', v)[:, 1]; k = h < .03; w = {a: np.where(k, 0, x) for a, x in w.items()}; w['hand.L'] = np.where(k, 1, w['hand.L']); w['farm.L'] = 0 * s; w['twist.L'] = 0 * s; return w
-        for p in L: p['W'] = wg(p['v'])
+        for p in L: p['W'] = wg(p['v']); p['cover'] = smooth(.545, .535, body.u_arm_(p['v']))  # skaftet göms när ärmen ligger utanpå
         tailor.ao(L, n=12, dist=.05); wr = L[0]['wear'].copy(); L[0]['wear'] = gear.smooth(-.15, .25, normals(L[0]['v'], L[0]['q']) @ NP['hand.L'][:3, 2]); R = [{**mirrored(p), 'W': {k.replace('.L', '.R'): x for k, x in p['W'].items() if k.endswith('.L')}} for p in L]
         for p in R: p['uv'] = np.asarray(p['uv'], float) * [-1, 1] + [.4 if p['mat'] == 'glove' else .58, 0]  # egen yta för höger hand, så att text går åt rätt håll
         for p in L: p['W'] = {k: x for k, x in p['W'].items() if k.endswith('.L')}
         emit(rig, nm, L + R)
     L = [dict(p) for p in gear.boot()]
     for p in L: p['v'] = world('foot.L', p['v'])
-    for p in L: p['cover'] = smooth(.165, .185, p['v'][:, 2])  # skaftet göms i byxbenet
+    C_ = lambda v: np.arctan2(v[:, 1] - NP['foot.L'][1, 3], v[:, 0] - NP['foot.L'][0, 3]); bn = np.linspace(-np.pi, np.pi, 73); fall_ = np.full(73, 0.)  # byxfållens höjd runt vristen, den högsta av båda passformerna
+    for n_ in ('pants', 'sag'):
+        p = P[n_][0]; m_ = p['m']; b = np.unique(np.concatenate([l for l in tailor.loops(p['q'][(p['q'] < m_).all(1)]) if p['v'][l][:, 2].mean() < .3])); h = p['v'][b]; h = h[h[:, 1] > 0]; fall_ = np.maximum(fall_, [h[np.abs(np.angle(np.exp(1j * (C_(h) - t)))) < .12][:, 2].max(initial=0) for t in bn])
+    for p in L: p['cover'] = np.maximum.reduce([smooth(.165, .185, p['v'][:, 2]), smooth(.010, .016, p['v'][:, 2] - np.interp(C_(p['v']), bn, fall_) - .022 * np.clip(np.cos(C_(p['v'])), 0, 1)), smooth(-.045, -.060, local('foot.L', p['v'])[:, 1]) * (p['mat'] == 'boot')])  # allt ovanför byxfållen göms i byxbenet
     tailor.ao(L, n=12, dist=.08); emit(rig, 'boots', [{**p, 'W': {'foot.L': np.ones(len(p['v']))}} for p in L] + [{**mirrored(p), 'W': {'foot.R': np.ones(len(p['v']))}} for p in L])
     huvud_(rig, P, bodyp)
     import board
