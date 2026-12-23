@@ -40,6 +40,6 @@ func drive() -> void:
 		if s > jumps[0]:
 			h.button(JOY_BUTTON_A, false)
 			jumps.pop_front()
-		elif s > jumps[0] - 7.0:
+		elif s > jumps[0] - maxf(7.0, 0.62 * r.speed()):
 			h.button(JOY_BUTTON_A, true)
 	await h.ticks(1)

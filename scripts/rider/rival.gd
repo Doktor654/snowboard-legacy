@@ -12,8 +12,7 @@ var time := 0.0
 var done := false
 var since_done := 0.0
 var stuck := 0.0
-var raw := 0.0 ## Tävling: trickpoängen utan spelets combo, jämnare från gång till gång
-var gain := 0.0 ## Tävling: hur mycket raw är värt, se Contest. 0 = vanliga poäng
+var longest := 0 ## Längsta combon
 var calm := 0.0 ## Tid kvar då ingen krock räknas, efter en placering
 var coarse := false ## Långt bort eller ur bild: varannan tick
 var map: RivalMap
@@ -33,7 +32,7 @@ func setup_rival(i: Dictionary, n: int, course: Course, m: RivalMap, tuning: Rid
 	tracker = TrickTracker.new()
 	add_child(tracker)
 	tracker.setup(self, course)
-	tracker.trick_landed.connect(func(d: Dictionary) -> void: raw += d.points * (1.0 + 0.25 * mini(tracker.combo.size(), 5)))
+	tracker.combo_banked.connect(func(_t: int, l: Array) -> void: longest = maxi(longest, l.size()))
 	bailed.connect(func(_c: String) -> void: bails += 1)
 
 
@@ -43,12 +42,11 @@ func s() -> float:
 
 ## Allt hen har samlat, med combon som fortfarande lever
 func score() -> int:
-	if gain > 0.0: return int(raw * gain / 10.0) * 10
 	return tracker.total + tracker.combo_points * tracker.multiplier()
 
 
 func fresh_run() -> void:
-	bails = 0; time = 0.0; raw = 0.0
+	bails = 0; time = 0.0; longest = 0
 	tracker.reset_run(); next_run()
 
 

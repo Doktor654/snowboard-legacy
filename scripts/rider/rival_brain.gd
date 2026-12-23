@@ -15,6 +15,17 @@ var hold := false ## Står still och väntar på start
 var finishing := false
 var cap := INF ## Fartgräns som håller ihop gänget i fri åkning
 var spot: RivalMap.Spot
+## Nivån: hur ofta hen hoppar till på plan mark, hur gärna hen håller liv i combon, hur ofta det går snett, och om hen tuckar
+const LEVELS: Array[Dictionary] = [
+	{"skill": -0.25, "flash": 0.25, "chain": 0.25, "bail": 1.4, "tuck": false},
+	{"skill": 0.0, "flash": 0.60, "chain": 0.62, "bail": 0.8, "tuck": true},
+	{"skill": 0.12, "flash": 0.90, "chain": 0.84, "bail": 0.35, "tuck": true},
+	{"skill": 0.25, "flash": 1.00, "chain": 0.95, "bail": 0.12, "tuck": true},
+]
+var flash := 0.6
+var chain := 0.6
+var bail := 0.1
+var tucks := true
 var last_run := {} ## Det man tog förra åket väljs mer sällan
 
 var _from := Vector2.ZERO ## s, x där linjen börjar
@@ -35,15 +46,27 @@ var _butter := {}
 var _slide := {}
 var _revert_at := -1.0
 var _slip_at := INF
+var _show := -1.0 ## Laddar ett hopp på plan mark: tid kvar till avstampet
+var _rest := 1.0 ## Tid på snön innan nästa
 
 
 func setup(body: RiderBody, m: RivalMap, i: Dictionary, seed_: int) -> void:
-	b = body; map = m; info = i; skill = i.skill; rng.seed = seed_
+	b = body; map = m; info = i; rng.seed = seed_
+	set_level(2)
+
+
+func set_level(l: int) -> void:
+	var d := LEVELS[clampi(l, 0, LEVELS.size() - 1)]
+	skill = clampf(info.skill + d.skill, 0.15, 1.0)
+	# var och en är olika bra på det också: Doris och Gun-Britt håller igång längst, Slasken tappar det
+	flash = clampf(d.flash * (0.7 + 0.45 * info.skill), 0.0, 1.0)
+	chain = clampf(d.chain * (0.82 + 0.22 * info.skill), 0.0, 0.985)
+	bail = info.bail * d.bail; tucks = d.tuck
 
 
 func restart() -> void:
 	spot = null; _end = -INF; _dodge = 0.0; _dodge_go = 0.0; _trick = {}; _butter = {}; _slide = {}
-	_lip = INF; _lip_done = -INF; _pop_at = INF; _was = RiderBody.State.GROUND; _revert_at = -1.0; finishing = false
+	_lip = INF; _lip_done = -INF; _pop_at = INF; _was = RiderBody.State.GROUND; _revert_at = -1.0; finishing = false; _show = -1.0; _rest = 0.8
 	enabled = true; _set_jump(false); jump_released = false
 
 
@@ -75,7 +98,9 @@ func _set_jump(down: bool) -> void:
 
 func _landed(s: float) -> void:
 	_lip = INF
-	if _trick.get("name", false) and rng.randf() < 0.18 + 0.3 * skill: _revert_at = 0.25 # en revert håller liv i combon
+	var on := rng.randf() < chain # håller igång combon, eller låter den landa på kontot
+	if _trick.get("name", false) and rng.randf() < (0.15 + 0.35 * skill if on else 0.1): _revert_at = 0.25 # en revert håller liv i combon
+	_show = -1.0; _rest = rng.randf_range(0.12, 0.45) if on else rng.randf_range(2.1, 3.4)
 	_trick = {}
 	if spot == null or s > spot.s0 + 1.0 and (spot.rail == null or s > spot.rail.points[0].z * -1.0): _end = -INF
 
@@ -106,10 +131,10 @@ func _plan(s: float, x: float) -> void:
 	var love: Dictionary = info.love
 	for o in map.spots:
 		if o.s0 < s + 4.0: continue
-		if o.s0 > s + 95.0 or o.s0 > map.finish_s: break
+		if o.s0 > s + 120.0 or o.s0 > map.finish_s: break
 		var at := o.s0 - minf(o.straight, (o.s0 - s) * 0.5)
 		var tx := o.x + rng.randf_range(-o.w, o.w)
-		if absf(tx - x) > 0.36 * (at - s) + 0.4: continue
+		if absf(tx - x) > 0.36 * minf(1.0, 19.0 / v) * (at - s) + 0.4: continue
 		var w: float = love.get(o.kind, 0.5) * (1.0 - o.hard * (1.1 - skill)) / (1.0 + (o.s0 - s) / 45.0) * rng.randf_range(0.25, 1.0)
 		if last_run.has(o.id): w *= 0.45
 		for q in peers:
@@ -153,7 +178,7 @@ func _ground(s: float, x: float, dt: float) -> void:
 	if _tick % 8 == 0: _look_around(s, x, v)
 	_dodge = move_toward(_dodge, _dodge_go, dt * 5.0)
 	var set_ := spot != null and s > spot.s0 - 2.0 # på rampen: inget vinglande
-	var look := clampf(v * LOOK_T, 5.0, 13.0)
+	var look := clampf(v * LOOK_T, 5.0, 19.0)
 	var aim := line(s + look) + (0.0 if set_ else _dodge)
 	var c := b.field.center(s + look); var h := b.field.half(s + look) - 1.4
 	aim = clampf(aim, c - h, c + h)
@@ -161,12 +186,13 @@ func _ground(s: float, x: float, dt: float) -> void:
 	steer.x = clampf(-e * 2.6, -1.0, 1.0)
 	if v < 6.0: steer.y = -0.8
 	elif not set_ and (_brake_go or v > cap + 1.0): steer.y = 0.7
-	elif absf(e) < 0.12 and v < cap - 1.5 and (set_ or info.get("fast", false)): steer.y = -0.8
+	elif absf(e) < 0.16 and v < cap - 1.5 and (set_ or tucks or info.get("fast", false)): steer.y = -0.8
 	if _revert_at >= 0.0:
 		_revert_at -= dt
 		if _revert_at < 0.0: revert_pressed = true
 	_press(s, v)
 	_hop(s, x, v)
+	_pose(s, x, v, dt)
 
 
 ## Press mellan två grejer, ibland med ett varv runt änden
@@ -181,6 +207,31 @@ func _press(s: float, v: float) -> void:
 			stop = s > _butter.to + v * 0.9
 	if stop: _butter = {}
 	else: tweak = _butter.end
+
+
+## Hoppar till och gör något på plan mark mellan två grejer. Det är så man håller liv i en combo, och det går fortare också.
+func _pose(s: float, x: float, v: float, dt: float) -> void:
+	if _show >= 0.0:
+		_show -= dt
+		_set_jump(_show > 0.0)
+		if _show < 0.18 and info.love.get("spin", 0.5) > 0.2: steer.x = -_dir # vrid upp
+		return
+	if b.time_in_state < _rest or jump or jump_released or not _butter.is_empty() or b.butter or v < 7.0 or absf(_dodge_go) > 0.5: return
+	if b.time_in_state > _rest + 0.6: # hoppade inte över chansen, men ville inte
+		_rest = b.time_in_state + 0.5
+		return
+	var far := v * 1.45 + 2.0 # laddning, luft och lite marginal
+	if spot and s > spot.s0 - far and s < spot.s1: return
+	if map.lip_within(s, x, far): return
+	var d := 3.0
+	while d < far:
+		if not map.clear(s + d, line(s + d) if s + d < _end else x): return
+		d += 3.0
+	if rng.randf() > flash:
+		_rest = b.time_in_state + rng.randf_range(0.5, 1.2)
+		return
+	_dir = 1.0 if rng.randf() < 0.5 else -1.0
+	_show = rng.randf_range(0.28, 0.5)
 
 
 ## Laddar före kanten och släpper precis på den. Upp på ett räcke utan ramp räknas avstampet ut ur farten.
@@ -245,15 +296,23 @@ func _pick(s: float) -> void:
 		turns = int(room / PI)
 		if turns > 1 and rng.randf() < 0.45: turns -= rng.randi_range(1, turns - 1)
 	if time > 1.3 and not b.from_rail and rng.randf() < love.get("flip", 0.3):
-		flips = 2 if time > 2.5 and skill > 0.8 else 1
-		turns = mini(turns, 2 if skill > 0.7 and time > 1.55 else (1 if time > 1.5 and skill > 0.5 else 0))
+		flips = 2 if time > 2.1 and skill > 0.75 and rng.randf() < 0.3 + 0.6 * skill else 1
+		turns = mini(turns, (3 if time > 2.0 and flips == 1 else 2) if skill > 0.7 and time > 1.5 else (1 if time > 1.4 and skill > 0.5 else 0))
 	var g: Grab = Grab.NONE
-	if time > 0.6 and rng.randf() < love.get("grab", 0.7): g = info.grabs[rng.randi() % info.grabs.size()]
-	if turns == 0 and flips == 0 and g == Grab.NONE: return
+	if time > 0.6 and rng.randf() < love.get("grab", 0.7): g = _any_grab()
+	if turns == 0 and flips == 0 and g == Grab.NONE:
+		if rng.randf() > flash: return
+		if time > 0.6: g = _any_grab()
+		else: turns = 1
 	var hard := clampf(0.25 * turns + 0.5 * flips, 0.15, 1.5)
-	var oops: bool = rng.randf() < info.bail * hard * 1.6
+	var oops: bool = rng.randf() < bail * hard * 1.6
 	_trick = {"name": true, "spin": turns * PI * dir, "flip": flips * TAU * (1.0 if rng.randf() < 0.65 else -1.0), "grab": g,
 		"tweak": (1.0 if rng.randf() < 0.5 else -1.0) if rng.randf() < 0.3 + 0.5 * skill else 0.0, "oops": oops, "time": time, "spun": turns == 0, "flipped": flips == 0}
+
+
+## Sin egen favorit oftast, annars vilken som helst. Samma grab om och om igen ger mindre och mindre poäng.
+func _any_grab() -> Grab:
+	return info.grabs[rng.randi() % info.grabs.size()] if rng.randf() > 0.55 * skill else (rng.randi() % 8) as Grab
 
 
 func _air(fresh: bool, s: float) -> void:
@@ -285,7 +344,7 @@ func _grind(fresh: bool, s: float) -> void:
 		_end = maxf(_end, -g.rail.points[-1].z + 4.0)
 		_slide = {"in": rng.randf_range(0.15, 0.4) if left > 1.0 and rng.randf() < 0.25 + 0.6 * skill else -1.0, "dir": 1 if rng.randf() < 0.5 else -1, "on": g.is_slide(),
 			"pop": rng.randf() < 0.2 + 0.6 * skill, "swap": rng.randf_range(0.8, 1.3) if skill > 0.7 and left > 2.2 else -1.0}
-		_slip_at = rng.randf_range(0.4, 1.2) if rng.randf() < info.bail * (0.5 if g.rail.kind == GrindRail.Kind.BOX else 1.0) else INF
+		_slip_at = rng.randf_range(0.4, 1.2) if rng.randf() < bail * (0.5 if g.rail.kind == GrindRail.Kind.BOX else 1.0) else INF
 	steer.x = clampf(-(g.balance * 2.5 + g.balance_v * 1.2), -1.0, 1.0)
 	if g.time > _slip_at: steer.x = signf(g.balance if g.balance != 0.0 else 1.0)
 	if not _slide.on and _slide.in >= 0.0 and g.time > _slide.in and left > 0.7:

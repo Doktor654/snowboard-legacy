@@ -1,6 +1,6 @@
 extends TestHarness
 ## Tävlingen: reglerna, vägen genom menyerna och hur mycket de andra tar. Delar som börjar på s_ körs på gatan.
-## par = hela tre minuter, skriver ut talen till Contest.PAR
+## par<nivå>_<frö> = hela tre minuter, skriver ut hur mycket de tar
 
 func before() -> void:
 	main.course_id = "street" if part.begins_with("s_") else "hill"
@@ -8,12 +8,13 @@ func before() -> void:
 
 
 func run() -> void:
-	match part.trim_prefix("s_"):
+	var p := part.trim_prefix("s_")
+	if p.begins_with("par"): # par0_2 = nivå 0, frö 2
+		Game.data.contest_level = int(p.substr(3, 1)); await _par(int(p.get_slice("_", 1)))
+	match p:
 		"rules": await _rules()
 		"menu": await _menu()
 		"arrive": await _arrive()
-		"par": await _par(0)
-		"par2": await _par(1)
 
 
 func _rules() -> void:
@@ -40,12 +41,12 @@ func _rules() -> void:
 	await until(func() -> bool: return c.laps == 2, 3.0); await ticks(5)
 	check(c.laps == 2 and main.session.tracker.total == 5000 and -rider.global_position.z < 40.0 and rider.speed() > 5.0 and not main.session.done, "i mål: upp igen i fart, poängen kvar")
 	check(main.session.tracker.counts.is_empty(), "samma trick ger full poäng på nytt åk")
-	var goal: Rival = main.rivals.list[0]; goal.raw = 777.0
+	var goal: Rival = main.rivals.list[0]; goal.tracker.total = 777
 	goal.global_position = Vector3(main.field.center(main.course.finish_s + 1.0), main.field.height(main.field.center(main.course.finish_s + 1.0), -main.course.finish_s - 1.0), -main.course.finish_s - 1.0)
 	await until(func() -> bool: return goal.done, 3.0)
 	var fin := goal.done
 	await until(func() -> bool: return not goal.done, 5.0)
-	check(fin and not goal.done and goal.raw >= 777.0 and goal.s() < main.course.finish_s - 60.0, "de andra tar också ett åk till med poängen kvar")
+	check(fin and not goal.done and goal.tracker.total >= 777 and goal.s() < main.course.finish_s - 60.0, "de andra tar också ett åk till med poängen kvar")
 	# tiden går ut mitt i luften: sista tricket räknas
 	await until(func() -> bool: return c.left < 0.5, 14.0)
 	await at(150, main.field.center(150.0), 14.0); rider.global_position.y += 4.0; rider.velocity.y = 4.0; rider.state = RiderBody.State.AIR
@@ -60,7 +61,9 @@ func _rules() -> void:
 	for i in range(1, r.rows.size()): ok = ok and r.rows[i - 1].score >= r.rows[i].score
 	check(ok and r.rows[r.place - 1].you, "nio rader i ordning, spelaren på plats %d" % r.place)
 	var s := Contest.saved(main.course.id)
-	check(int(s.place) == r.place and s.level < 40000.0 and s.level > Contest.FLOOR, "placeringen sparas och nivån följer efter (%.0f)" % s.level)
+	check(int(s.place) == r.place and Contest.saved(main.course.id, 3).is_empty(), "placeringen sparas på sin nivå")
+	Game.data.contest = {"hill": {"place": 1, "score": 688570, "level": 318570.4}}
+	check(int(Contest.saved("hill", 1).place) == 1 and Contest.saved("hill", 0).is_empty(), "gamla rekord räknas som Solid")
 	check(Game.data.best_score == 100000 and Game.data.best_score_street == 100000, "vanliga rekord rörs inte")
 	c.quit()
 	check(main.rivals.list.is_empty() and main.session.contest == null and rider.inp.enabled and not main.rivals.tags, "fri åkning igen")
@@ -111,7 +114,7 @@ func _arrive() -> void:
 func _menu() -> void:
 	process_mode = PROCESS_MODE_ALWAYS
 	var m: Menu = main.menu; var f := m.front; var c: Contest = main.contest
-	Game.data.contest = {"hill": {"place": 2, "score": 12340, "level": 20000.0}}
+	Game.data.contest_level = 1; Game.data.contest = {"hill": {"place": 2, "score": 12340, "level": 20000.0}}
 	c.length = 3.0
 	f.open(); await wait(0.2)
 	await press(JOY_BUTTON_DPAD_DOWN)
@@ -155,13 +158,20 @@ func _par(seed_: int) -> void:
 	for x in c.over.get_connections(): c.over.disconnect(x.callable)
 	c.start()
 	for r in main.rivals.list: r.brain.rng.seed = 500 + seed_ * 91 + main.rivals.list.find(r)
+	var why := {}; var ends := {}
+	for r in main.rivals.list:
+		r.bailed.connect(func(x: String) -> void:
+			var k := "%s %s" % [x.get_slice(" into", 0), "luft" if r.air_time > 0.05 and r.brain._was == RiderBody.State.AIR else "mark"]
+			if x.begins_with("Came"): k += " spin%d flip%d %s" % [absi(int(r.brain._trick.get("spin", 0.0) / PI + 0.1 * signf(r.brain._trick.get("spin", 0.0)))), absi(int(r.brain._trick.get("flip", 0.0) / 6.0)), "slarv" if r.brain._trick.get("oops", false) else ""]
+			why[k] = why.get(k, 0) + 1)
+		r.tracker.combo_banked.connect(func(_t: int, l: Array) -> void: ends[mini(l.size(), 12)] = ends.get(mini(l.size(), 12), 0) + 1)
 	await until(func() -> bool: return c.phase == Contest.Phase.RUN, 5.0)
 	rider.place(Vector3(main.field.center(-9.0), 0, 9.0), 0.0); rider.inp.enabled = false
 	await until(func() -> bool:
 		if rider.speed() > 0.1: rider.place(Vector3(main.field.center(-9.0), 0, 9.0), 0.0)
 		return c.phase == Contest.Phase.OVER, 185.0)
-	var l := []
-	for r in main.rivals.list: l.append('"%s": %d' % [r.info.name, r.raw])
-	print("  PAR %s {%s}" % [main.course.id, ", ".join(l)])
-	print("  NIVÅ %d: %s" % [Contest.level(main.course.id), ", ".join(c.result.rows.map(func(d: Dictionary) -> String: return "%s %d" % [d.name, d.score]))])
-	check(main.rivals.list.all(func(r: Rival) -> bool: return r.raw > 0.0), "alla tar poäng")
+	var rows_: Array = c.result.rows.filter(func(d: Dictionary) -> bool: return not d.you)
+	print("  NIVÅ %s %s: %s" % [main.course.id, Contest.LEVELS[Contest.level()].name, ", ".join(rows_.map(func(d: Dictionary) -> String: return "%s %d" % [d.name, d.score]))])
+	print("    ", ", ".join(main.rivals.list.map(func(r: Rival) -> String: return "%s combo %d fall %d" % [r.info.name, r.longest, r.bails])))
+	print("     fall ", why, " combolängder ", ends)
+	check(rows_.all(func(d: Dictionary) -> bool: return d.score > 0), "alla tar poäng")

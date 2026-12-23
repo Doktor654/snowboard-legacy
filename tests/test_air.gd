@@ -88,10 +88,10 @@ func _rotations() -> void:
 	check(rider.switch_stance and last_q == 0, "180 landar i switch (spin %.0f, q %d)" % [rad_to_deg(rider.spin), last_q])
 	# håller man spinnet in i marken på 90 grader blir det bail
 	var bails := 0
-	for mag: float in [1.0, 0.9, 0.8, 0.7]:
+	for mag: float in [1.0, 0.95, 0.9, 0.85, 0.8, 0.75, 0.7]:
 		await _big(mag, 0, 99)
 		bails += 1 if last_q == 2 else 0
-	print("  bails av fyra som aldrig släpper: ", bails)
+	print("  bails av sju som aldrig släpper: ", bails)
 	check(bails >= 1, "sned landning ger bail")
 
 

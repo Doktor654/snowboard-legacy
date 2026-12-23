@@ -89,7 +89,7 @@ func setup(r: RiderBody) -> void:
 func _process(dt: float) -> void:
 	if rider == null:
 		return
-	var v := clampf(rider.speed() / 20.0, 0.0, 1.4)
+	var v := clampf(rider.speed() / 27.0, 0.0, 1.4)
 	var g := {}
 	for n in LOOPS:
 		g[n] = 0.0

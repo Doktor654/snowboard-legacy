@@ -3,18 +3,19 @@ extends Resource
 ## Alla känslovärden. Ändras live i debugpanelen (F1) och sparas till user://ride_tuning.tres.
 
 @export_group("Fart")
-@export_range(0.5, 2.0, 0.01) var slope_pull := 1.05 ## Hur hårt lutningen drar
+@export_range(0.5, 2.0, 0.01) var slope_pull := 1.6 ## Hur hårt lutningen drar
 @export_range(0.0, 2.0, 0.01) var friction := 0.22
-@export_range(0.0, 0.03, 0.0001) var drag := 0.0112
-@export_range(0.0, 0.03, 0.0001) var drag_tuck := 0.0076
+@export_range(0.0, 0.03, 0.0001) var drag := 0.0080
+@export_range(0.0, 0.03, 0.0001) var drag_tuck := 0.0052
 @export_range(0.0, 20.0, 0.1) var brake_decel := 9.0
-@export_range(0.0, 10.0, 0.1) var push_accel := 4.0 ## Hjälp att komma igång under 4 m/s
+@export_range(0.0, 10.0, 0.1) var push_accel := 6.0 ## Hur hårt man skjuter ifrån i starten
+@export_range(2.0, 25.0, 0.5) var push_to := 14.0 ## Farten där man slutar skjuta ifrån, m/s
 @export_range(0.0, 0.2, 0.001) var powder_drag := 0.03 ## Extra motstånd i djup snö
 
 @export_group("Carve")
 @export_range(0.5, 5.0, 0.01) var turn_low := 2.5 ## rad/s i låg fart
-@export_range(0.2, 4.0, 0.01) var turn_high := 1.3 ## rad/s i hög fart
-@export_range(5.0, 40.0, 0.5) var turn_high_speed := 24.0
+@export_range(0.2, 4.0, 0.01) var turn_high := 1.45 ## rad/s i hög fart
+@export_range(5.0, 40.0, 0.5) var turn_high_speed := 30.0
 @export_range(1.0, 30.0, 0.1) var steer_response := 8.5 ## Hur snabbt kanten läggs på
 @export_range(1.0, 3.0, 0.01) var steer_curve := 1.35
 @export_range(1.0, 25.0, 0.1) var grip := 10.0 ## Kantgrepp i lugn carve
@@ -25,8 +26,8 @@ extends Resource
 @export_range(0.1, 1.0, 0.01) var revert_time := 0.32
 
 @export_group("Hopp")
-@export_range(0.0, 10.0, 0.1) var pop_min := 2.4
-@export_range(0.0, 12.0, 0.1) var pop_max := 4.7
+@export_range(0.0, 10.0, 0.1) var pop_min := 2.75
+@export_range(0.0, 12.0, 0.1) var pop_max := 5.4
 @export_range(0.1, 2.0, 0.01) var charge_time := 0.55
 @export_range(1.0, 2.0, 0.01) var lip_pop := 1.2 ## Extra pop nära kanten
 @export_range(0.0, 0.5, 0.01) var lip_window := 0.16
@@ -35,7 +36,7 @@ extends Resource
 @export_range(5.0, 80.0, 0.5) var stick_accel := 24.0 ## Hur hårt brädan följer guppig mark
 
 @export_group("Luft")
-@export_range(4.0, 25.0, 0.1) var air_gravity := 11.2
+@export_range(4.0, 25.0, 0.1) var air_gravity := 14.0
 @export_range(1.0, 15.0, 0.1) var spin_max := 7.4
 @export_range(1.0, 40.0, 0.1) var spin_accel := 15.0
 @export_range(1.0, 15.0, 0.1) var flip_max := 5.6

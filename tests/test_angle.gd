@@ -32,7 +32,7 @@ func hop(name_: String, v: float, sx: float, sy: float, keep: bool, yaw := 0.0, 
 func run() -> void:
 	var rows_: Array = []
 	for sw: bool in [false, true]:
-		for v: float in [3.0, 8.0, 14.0]:
+		for v: float in [4.0, 8.0, 14.0]:
 			rows_.append(await hop("tvär %s%.0f" % ["switch " if sw else "", v], v, 0.4, 1.0, true, 0, sw))
 	rows_.append(await hop("tvär vänster 10", 10, -0.4, 1.0, true))
 	rows_.append(await hop("halvsladd 10", 10, 0.4, 0.6, true))

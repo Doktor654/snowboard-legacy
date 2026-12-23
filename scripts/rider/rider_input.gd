@@ -23,6 +23,7 @@ var _cand: Grab = Grab.NONE
 var _cand_time := 0.0
 var _tw_armed := true
 var _ignore_jump := false
+var _ignore_revert := false
 
 
 static func raw_left() -> Vector2:
@@ -51,7 +52,8 @@ func poll(dt: float) -> void:
 	jump_pressed = down and not jump
 	jump_released = jump and not down
 	jump = down
-	revert_pressed = Input.is_action_just_pressed("revert")
+	revert_pressed = Input.is_action_just_pressed("revert") and not _ignore_revert # B stängde menyn: ingen revert
+	_ignore_revert = false
 	tweak = Input.get_action_raw_strength("tweak_right") - Input.get_action_raw_strength("tweak_left")
 	tweak_edge = 0
 	if absf(tweak) > 0.5 and _tw_armed:
@@ -62,7 +64,7 @@ func poll(dt: float) -> void:
 
 
 func swallow() -> void:
-	_ignore_jump = true
+	_ignore_jump = true; _ignore_revert = true
 	jump = false
 
 

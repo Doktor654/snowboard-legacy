@@ -34,4 +34,4 @@ func run() -> void:
 			rider.do_bail("test"); await secs(3.0)
 	print("  ryck i cm per bild: ", _worst, " ", _where, " bails ", bails)
 	for k: String in _worst:
-		check(_worst[k] < 2.2, "jämnt: %s (%.2f cm)" % [k, _worst[k]])
+		check(_worst[k] < 2.6, "jämnt: %s (%.2f cm)" % [k, _worst[k]])

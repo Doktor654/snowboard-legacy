@@ -28,6 +28,7 @@ func at(d: float) -> Vector3:
 
 ## Riktning, mjukt rundad vid knäckar
 func tangent(d: float) -> Vector3:
+	d = clampf(d, 0.0, length) # i över 40 m/s hinner man förbi änden på ett steg
 	return (at(minf(d + 0.35, length)) - at(maxf(d - 0.35, 0.0))).normalized()
 
 

@@ -52,6 +52,7 @@ var _wobble := 0.0
 var _stoked := 0.0
 var _pop := 0.0
 var _grab_w := 0.0
+var _let_go := 1.0 ## 0 = släppte nyss en grab: armarna sätts i rörelse mjukt i stället för med ett ryck
 var _grab_hand := ""
 var _grab_pt := Vector3.ZERO
 var _rag: Ragdoll
@@ -437,6 +438,9 @@ func _process(dt: float) -> void:
 		rate = rider.t.grab_speed if rider.grab != RiderInput.Grab.NONE else 9.0
 	elif rider and rider.state == RiderBody.State.GROUND:
 		rate = 15.0
+	if rider:
+		_let_go = 0.0 if rider.grab != RiderInput.Grab.NONE else minf(1.0, _let_go + dt / 0.09)
+		if rider.grab == RiderInput.Grab.NONE: rate *= smoothstep(-0.05, 1.0, _let_go)
 	var k := 1.0 if _w.is_empty() or force_pose != "" else 1.0 - exp(-rate * dt)
 	var sum := 0.0
 	for n: String in tg:
@@ -594,9 +598,9 @@ func _springs(dt: float) -> void:
 	_add("chest", Vector3.RIGHT, -_sink * 0.9)
 	for s in SIDES: # armarna gungar lite för sig
 		var sg := 1.0 if s == "L" else -1.0
-		if s != _grab_hand or _grab_w < 0.1:
-			_add("uarm_" + s, Vector3.RIGHT, _arm_v * 0.10 + _twist * 0.4 * sg + sin(_t * 2.1 + sg) * 0.03)
-			_add("farm_" + s, Vector3.RIGHT, _arm_v * 0.08 + sin(_t * 2.7 + sg * 2.0) * 0.04)
+		var free := 1.0 - smoothstep(0.0, 0.7, _grab_w) if s == _grab_hand else 1.0 # handen som håller i brädan gungar inte
+		_add("uarm_" + s, Vector3.RIGHT, (_arm_v * 0.10 + _twist * 0.4 * sg + sin(_t * 2.1 + sg) * 0.03) * free)
+		_add("farm_" + s, Vector3.RIGHT, (_arm_v * 0.08 + sin(_t * 2.7 + sg * 2.0) * 0.04) * free)
 
 
 func _add(bone: String, axis: Vector3, a: float) -> void:

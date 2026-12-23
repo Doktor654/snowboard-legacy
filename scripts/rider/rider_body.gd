@@ -332,8 +332,10 @@ func _ground(dt: float) -> void:
 	var d := lerpf(t.drag, t.drag_tuck, maxf(tuck, charge * 0.7)) + t.powder_drag * in_powder
 	var ss := sin(slip)
 	var loss := t.friction + d * spd * spd + t.scrub * ss * ss * spd * 2.0 + t.brake_decel * brake + t.butter_drag * press * (1.0 + absf(sin(swing)))
-	if spd < 4.0 and inp.steer.y < -0.3:
-		a += t.push_accel
+	# skjuter ifrån tills farten är uppe: nedför av sig själv, spaken framåt ger mer och hjälper även på plan mark
+	var go := 1.0 if inp.steer.y < -0.3 else 0.6 * smoothstep(1.0, 2.2, pull.dot(fwd))
+	if inp.enabled and want_brake < 0.05 and press < 0.1:
+		a += t.push_accel * go * (1.0 - smoothstep(t.push_to * 0.4, t.push_to, spd))
 	var ns := spd + a * dt
 	if _ease > 0.0: # landningens fartändring sprids ut
 		_ease -= dt
@@ -361,14 +363,22 @@ func _ground_move(dt: float) -> void:
 			heading = dir_yaw(velocity)
 		cur_q = _ground_q()
 		return
+	var ramp := field.rail_ramp(p) if velocity.z < 0.0 and absf(velocity.x) < -0.25 * velocity.z else null
 	var n2: Vector3 = mid[1]
+	if ramp and -p.z > ramp.lip - 0.25: n2 = _probe(Vector3(p.x, p.y, 0.25 - ramp.lip))[1] # glappet före räcket får inte luta farten neråt
 	var fwd := yaw_dir(heading)
 	var gap := p.y - y
 	var leaving := velocity.dot(n2) # fart bort från den nya ytan
-	if gap > 0.22 or (leaving > 0.0 and leaving / dt > t.stick_accel and velocity.length() > 5.0):
+	var off_ramp := field.rail_ramp(from) if ramp == null else null
+	if off_ramp and -p.z >= off_ramp.lip and absf(velocity.x) < -0.25 * velocity.z: # förbi rampens slut: vidare ut på räcket utan att trilla ner i glappet
+		_take_off(v0)
+		return
+	if (gap > 0.22 or (leaving > 0.0 and leaving / dt > t.stick_accel and velocity.length() > 5.0)) and ramp == null:
 		_take_off(v0)
 		return
 	global_position.y = y
+	if ramp and absf(steer_s) < 0.6: # samma lilla hjälp i sidled som i luften, så att man hamnar mitt på räcket
+		global_position.x = move_toward(p.x, ramp.x, minf(absf(velocity.z) * 0.14, 3.5) * dt)
 	# nos och svans jämnar ut lutningen så att korta gupp inte märks
 	var nose: Vector3 = _probe(p + fwd * 0.6)[1]
 	var tail: Vector3 = _probe(p - fwd * 0.6)[1]
@@ -465,7 +475,7 @@ func _take_off(v: Vector3) -> void:
 	velocity = v
 	# vinkel och rotation följer med precis som de var på snön
 	spin = 0.0; flip = 0.0; flip_rate = 0.0
-	spin_gain = 1.0 + t.speed_spin * smoothstep(4.0, 20.0, v.length())
+	spin_gain = 1.0 + t.speed_spin * smoothstep(4.0, 22.0, v.length())
 	spin_cap = t.spin_max * spin_gain
 	spin_rate = clampf(yaw_rate * t.carry_spin, -14.0, 14.0)
 	air_up = ground_n

@@ -11,13 +11,13 @@ enum Phase {OFF, COUNT, RUN, LAST, OVER}
 
 const LENGTH := 180.0
 const LAST_MAX := 6.0 ## Så länge får sista tricket hålla på
-const FLOOR := 9000.0 ## Lägsta nivå på motståndet, för den som är ny
-## Åkarnas del av nivån. Nivån är vad spelaren brukar få, så den som åker som vanligt hamnar i toppen men vinner inte gratis.
-const SHARE := {"Doris": 1.08, "Gun-Britt": 0.94, "Nisse P": 0.82, "Bettan": 0.72, "Ragge": 0.58, "Lill-Jocke": 0.47, "Kebab-Kent": 0.36, "Slasken": 0.25}
-## Vad de i snitt samlar på en tävling innan nivån räknats in, se contest:par i testerna
-const PAR := {
-	"hill": {"Ragge": 14200, "Gun-Britt": 27100, "Slasken": 12300, "Lill-Jocke": 22800, "Doris": 27500, "Bettan": 20300, "Kebab-Kent": 13700, "Nisse P": 15500},
-	"street": {"Ragge": 7500, "Gun-Britt": 21900, "Slasken": 12800, "Lill-Jocke": 14100, "Doris": 22300, "Bettan": 10200, "Kebab-Kent": 13500, "Nisse P": 13700}}
+## Hur bra de andra är. Alla får riktiga poäng på samma villkor som spelaren, skillnaden ligger i hur de åker (RivalBrain.LEVELS).
+const LEVELS: Array[Dictionary] = [
+	{"name": "CHILL", "sub": "They're hungover", "color": "9dff3c"},
+	{"name": "SOLID", "sub": "They know what they're doing", "color": "28e0ff"},
+	{"name": "SAVAGE", "sub": "Combos all the way down", "color": "ffc42e"},
+	{"name": "LEGEND", "sub": "Good luck, mate", "color": "ff2f7d"},
+]
 
 var session: Session
 var rivals: Rivals
@@ -29,12 +29,10 @@ var length := LENGTH ## Kortare i testerna
 var result := {}
 var _final: Array[Dictionary] = []
 var _wait := 0.0
-var _rng := RandomNumberGenerator.new()
 
 
 func setup(s: Session, r: Rivals) -> void:
 	session = s; rivals = r
-	_rng.randomize()
 
 
 func on() -> bool:
@@ -49,11 +47,9 @@ func start() -> void:
 	session.challenges.teleported() # flera åk i rad är inte ett helt åk utan fall
 	session.rider.inp.enabled = false
 	rivals.tags = true
+	rivals.level = level()
 	rivals.start(RivalCrew.LIST.size(), true)
-	var lv := level(session.course.id)
-	for r in rivals.list:
-		var par: float = PAR[session.course.id].get(r.info.name, 12000.0)
-		r.gain = lv * SHARE.get(r.info.name, 0.5) * _rng.randf_range(0.85, 1.18) / par
+	rivals.laps = true
 
 
 ## Tillbaka till fri åkning
@@ -63,7 +59,7 @@ func quit() -> void:
 	session.contest = null
 	session.rider.inp.enabled = true
 	rivals.tags = false
-	rivals.stop()
+	rivals.stop(); rivals.level = 2
 	if Game.data.riders and not Game.testing: rivals.enable(true)
 
 
@@ -122,7 +118,7 @@ func _end() -> void:
 	_final.append({"name": "YOU", "score": tr.total, "you": true, "color": "ff2f7d"})
 	_final.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.score > b.score or a.score == b.score and a.you)
 	var place := 1 + _final.find_custom(func(d: Dictionary) -> bool: return d.you)
-	result = {"rows": _final, "place": place, "score": tr.total, "record": _save(place, tr.total)}
+	result = {"level": level(), "rows": _final, "place": place, "score": tr.total, "record": _save(place, tr.total)}
 	over.emit(result)
 
 
@@ -133,25 +129,27 @@ func place_now() -> int:
 
 # ---------------------------------------------------------------- nivå och rekord
 
-static func saved(id: String) -> Dictionary:
-	return (Game.data.contest as Dictionary).get(id, {})
+static func level() -> int:
+	return clampi(int(Game.data.contest_level), 0, LEVELS.size() - 1)
 
 
-## Vad spelaren brukar få på en tävling här. Första gången gissas det lågt från bästa åket, som ofta är en enda lyckad combo.
-static func level(id: String) -> float:
-	var s := saved(id)
-	return maxf(FLOOR, float(s.get("level", FrontMenu.best_of(id) * 0.2)))
+## Bästa placeringen på en bana och nivå: {place, score} eller tomt. Rekord från före nivåerna räknas som Solid.
+static func saved(id: String, l := -1) -> Dictionary:
+	var d: Dictionary = (Game.data.contest as Dictionary).get(id, {})
+	if d.has("place"): d = {"1": {"place": d.place, "score": d.score}}
+	return d.get(str(level() if l < 0 else l), {})
 
 
 func _save(place: int, score: int) -> bool:
-	var id := session.course.id; var s := saved(id).duplicate()
-	var first := not s.has("place")
-	var better := first or place < int(s.place) or place == int(s.place) and score > int(s.score)
-	s.level = maxf(FLOOR, lerpf(level(id), score, 0.4))
+	var id := session.course.id; var s := saved(id)
+	var better := s.is_empty() or place < int(s.place) or place == int(s.place) and score > int(s.score)
 	if better:
-		s.place = place; s.score = score
-	Game.data.contest[id] = s
-	Game.save()
+		var all := {}
+		for l in LEVELS.size():
+			if saved(id, l): all[str(l)] = saved(id, l)
+		all[str(level())] = {"place": place, "score": score}
+		Game.data.contest[id] = all
+		Game.save()
 	return better
 
 

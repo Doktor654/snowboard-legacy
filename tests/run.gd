@@ -11,6 +11,7 @@ func _ready() -> void:
 		part = suite.get_slice(":", 1)
 		suite = suite.get_slice(":", 0)
 	seed(7)
+	for kv in OS.get_environment("FART").split(",", false): Game.tuning.set(kv.get_slice("=", 0), float(kv.get_slice("=", 1))) # prova andra värden: FART="drag=0.01,slope_pull=1.2"
 	var h: TestHarness = load("res://tests/test_%s.gd" % suite).new()
 	h.part = part
 	add_child(h)

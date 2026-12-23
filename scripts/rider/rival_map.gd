@@ -109,6 +109,14 @@ func lane(s: float) -> float:
 	return field.half(s) - 2.6
 
 
+## Någon kant på vägen inom dist meter?
+func lip_within(s: float, x: float, dist: float) -> bool:
+	for l in lips:
+		if l.x > s + dist: return false
+		if l.x > s - 0.5 and absf(x - l.y) < l.z + 1.0: return true
+	return false
+
+
 ## Nästa kant man kan poppa från, eller INF
 func next_lip(s: float, x: float) -> float:
 	for l in lips:

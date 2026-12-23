@@ -162,7 +162,7 @@ func _kick(k: Kicker, s: float, du: float) -> float:
 		var t := (s - k.s0) / k.ramp
 		if k.ride_on:
 			t = sqrt(smoothstep(0.0, 1.0 - 0.6 / k.ramp, t))
-		return k.height * t * t * (1.0 - smoothstep(k.width, k.width + k.side, du))
+		return k.height * t * t * (1.0 - smoothstep(k.width, k.width + k.side + 1.5 * clampf(t, 0.0, 1.0), du)) # sidan breddas uppåt och möter det som kommer efter läppen, aldrig ett trappsteg
 	var d := s - k.lip
 	var w := lerpf(k.width, k.land_width, smoothstep(0.0, k.deck + 2.0, d))
 	var f := 1.0 - smoothstep(w, w + k.side + 1.5, du)
@@ -193,6 +193,13 @@ func slant(c: float, left: float, right: float, down: float, up: float) -> Vecto
 ## Meter utanför pisten (0 = på pisten)
 func off_piste(x: float, z: float) -> float:
 	return maxf(0.0, absf(x - center(-z)) - half(-z))
+
+
+## På rampen upp till ett räcke? Den ska bära upp en på railet i vilken fart som helst, inte kasta iväg en.
+func rail_ramp(p: Vector3) -> Kicker:
+	for k in kickers:
+		if k.ride_on and -p.z > k.s0 - 0.5 and -p.z < k.lip and absf(p.x - k.x) < k.width + 0.4: return k
+	return null
 
 
 ## Är det en läpp inom dist meter längs färdriktningen?

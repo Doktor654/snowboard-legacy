@@ -15,6 +15,8 @@ const INK := 8 ## Så många får tusch, samma tal som i comic.gdshader
 
 var list: Array[Rival] = []
 var race := false
+var laps := false ## Tävling på tid: den som är nere tar ett åk till
+var level := 2 ## Hur bra de är, se RivalBrain.LEVELS
 var player: RiderBody
 var course: Course
 var terrain: Terrain
@@ -70,7 +72,7 @@ func _join() -> void:
 	var r := list[i]
 	r.fresh_run()
 	var s := -player.global_position.z
-	if not _again(r): _put(r, s + 40.0 + 35.0 * i if s + 240.0 < map.finish_s else _behind(s), 9.0)
+	if not _again(r): _put(r, s + 40.0 + 35.0 * i if s + 240.0 < map.finish_s else _behind(s), 14.0)
 
 
 func start(n: int, as_race := false) -> void:
@@ -93,6 +95,7 @@ func _add(i: int) -> void:
 	var r := Rival.new()
 	add_child(r)
 	r.setup_rival(RivalCrew.LIST[i], i, course, map, player.t)
+	r.brain.set_level(level)
 	r.place(course.start_pos(), 0.0)
 	r.vis = RivalVisual.new()
 	r.vis.rider = r; r.vis.look = r.info.look; r.vis.goofy = r.info.goofy; r.vis.turn = i
@@ -114,7 +117,7 @@ func _drop(r: Rival) -> void:
 
 func stop() -> void:
 	for r in list: _drop(r)
-	list.clear(); _all.clear(); _touch.clear(); race = false; _want = 0
+	list.clear(); _all.clear(); _touch.clear(); race = false; laps = false; _want = 0
 	if comic: comic.crew([])
 
 
@@ -155,7 +158,7 @@ func spread() -> void:
 	for r in list:
 		at += _rng.randf_range(12.0, 30.0)
 		r.fresh_run(); r.brain.hold = false
-		if s + at < map.finish_s - 30.0: _put(r, s + at, _rng.randf_range(7.0, 11.0))
+		if s + at < map.finish_s - 30.0: _put(r, s + at, _rng.randf_range(12.0, 17.0))
 		else: _put(r, _behind(s), player.speed() + 2.0)
 	_draw_near()
 
@@ -203,7 +206,7 @@ func _again(r: Rival) -> bool:
 		if race: r.next_run()
 		else: r.fresh_run()
 		r.brain.hold = false
-		_put(r, q, 5.0 if q == map.top_s else (player.speed() + 2.5 if q < s else 9.0))
+		_put(r, q, 8.0 if q == map.top_s else (player.speed() + 2.5 if q < s else 14.0))
 		return true
 	return false
 
@@ -239,10 +242,10 @@ func _tend(r: Rival, dt: float) -> void:
 		if (lost or r.stuck > 2.5) and not r.done:
 			r.tracker.lose()
 			_put(r, clampf(s, map.start_s, map.finish_s - 10.0), 4.0)
-		elif r.done and r.gain > 0.0 and r.since_done > 1.5: _again(r) # tävlingen går på tid: ett åk till
+		elif r.done and laps and r.since_done > 1.0: _again(r) # tävlingen går på tid: ett åk till
 		return
 	var gap := s - me
-	r.brain.cap = maxf(player.speed() * 0.85, 7.0) if gap > 55.0 and not player.waiting else INF
+	r.brain.cap = maxf(player.speed() * 0.85, 9.0) if gap > 55.0 and not player.waiting else INF
 	var gone := lost or r.stuck > 3.5 or gap < -42.0 or gap > (130.0 if player.speed() < 3.0 else 260.0) or (r.done and r.since_done > 3.0)
 	if gone and (not seen(r.global_position) or (r.since_done > 12.0 and absf(gap) > 90.0) or r.stuck > 9.0 or lost): _again(r)
 
