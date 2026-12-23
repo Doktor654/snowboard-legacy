@@ -90,7 +90,7 @@ const ITEMS := { # col = linjära värden
 	"lens": [{"name": "Lava", "color": "ff6a1a", "low": "d0203f"}, {"name": "Ice", "color": "39c0e0", "low": "2f4fc8"}, {"name": "Rose", "color": "f0709a", "low": "8a3fc0"},
 		{"name": "Smoke", "color": "8a93a0", "low": "2c3038"}, {"name": "Gold", "color": "ffcf3a", "low": "e0701c"}, {"name": "Toxic", "color": "a8e23a", "low": "1f9a72"}],
 	"buff": [{"name": "Off", "mesh": ""}, {"name": "Around the neck", "mesh": "buff"}, {"name": "Over the face", "mesh": "buff_up"},
-		{"name": "Tube, ear to ear", "mesh": "tube"}, {"name": "Balaclava", "mesh": "bala"}, {"name": "Robber hood", "mesh": "robber"}, {"name": "Balaclava, face out", "mesh": "bala_down"}],
+		{"name": "Tube, ear to ear", "mesh": "tube"}, {"name": "Balaclava", "mesh": "bala"}, {"name": "Robber hood", "mesh": "robber"}, {"name": "Balaclava, face out", "mesh": "bala_down"}, {"name": "Spliff", "mesh": "spliff"}],
 	"buffcol": [{"name": "Red", "color": "b8442a"}, {"name": "Black", "color": "222123"}, {"name": "Teal", "color": "2b7d77"}, {"name": "Bone", "color": "d6cdb6"},
 		{"name": "Ash", "color": "7d8186"}, {"name": "Navy", "color": "26324c"}, {"name": "Olive", "color": "565c38"}, {"name": "Plogbil orange", "color": "d8611c"},
 		{"name": "Rånare", "color": "1b1b1e", "rim": "b32a22", "id": "m_ran"}, {"name": "Slask tab", "color": "2a2a2d", "id": "m_slask"}, {"name": "Hagel classic", "color": "e2dccd", "rim": "c4922a", "id": "m_hagel"}, {"name": "Grandma stripes", "color": "2e4a3a", "rim": "d6cdb6", "id": "m_rand"},

@@ -62,6 +62,7 @@ var _rag_rot: Array[Quaternion] = []
 var _rag_hips := Vector3.ZERO
 var _rag_xf := Transform3D.IDENTITY
 var _t := 0.0
+var _spliff: Spliff
 var _lift: Array = [] ## [mesh, form, namn] för tyget under armarna och fållen över låren
 
 
@@ -235,6 +236,10 @@ func apply_look(look: Dictionary) -> void:
 			if bs.begins_with("lyft_") or bs.begins_with("sitt_") or bs == "djup": continue
 			if gog: m.set_blend_shape_value(i, 1.0 if bs == (hat if hat != "" else ("huva" if veil >= 2 else "")) else 0.0)
 			else: m.set_blend_shape_value(i, form.get(bs, 1.0 if bs == "f%d" % face_i else 0.0))
+	if it.buff.mesh == "spliff":
+		if _spliff == null: _spliff = Spliff.new(); skel.add_child(_spliff)
+		_spliff.setup(self, face_i)
+	if _spliff: _spliff.visible = it.buff.mesh == "spliff"
 	# hud, ögon, hår
 	var hc: Vector3 = it.haircol.col
 	for n: String in ["skin", "face", "bust"]:
