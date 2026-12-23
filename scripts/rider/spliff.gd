@@ -1,24 +1,22 @@
 class_name Spliff
 extends BoneAttachment3D
-## En spliff mellan läpparna. En tunn slinga från glöden hela tiden, och då och då ett bloss: glöden lyser upp, och
-## sedan blåser hen ut ett moln som hänger kvar i luften när hen drar vidare.
+## En spliff mellan läpparna. Då och då ett bloss: glöden lyser upp, hen håller andan lite och blåser ut ett moln som
+## hänger kvar i luften när hen drar vidare. Däremellan ryker det inte alls.
 
 const LONG := 0.112
 const SIDE := 0.0135 ## i sidled från mitten, en bit in från mungipan
 const MOUTH := 1.5822 ## springan mellan läpparna i modellens vila, samma på alla ansikten
 
-const N := 600 ## bollar som mest
+const N := 360 ## bollar som mest
 const GAP := 0.12 ## meter mellan bollarna i fart
 const RATE := 48.0 ## bollar per sekund stillastående
 const IN := 0.032 ## så långt in mellan läpparna
 const DRAG := 0.9 ## bloss, sekunder
 const HOLD := 0.35
-const BLOW := 1.15 ## utandning
 const NONE := Transform3D(Basis(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO), Vector3.ZERO)
 
 static var _at := {} ## ansikte -> munnens läge i huvudets rum
 var _ember: StandardMaterial3D
-var _tip: Node3D
 var _mm: MultiMesh
 var _p := PackedVector3Array()
 var _v := PackedVector3Array()
@@ -27,9 +25,11 @@ var _life := PackedFloat32Array()
 var _size := PackedFloat32Array()
 var _next := 0
 var _count := 0
-var _owed := [0.0, 0.0] ## glöden, munnen
-var _was := [Vector3.INF, Vector3.INF]
-var _wait := 1.6 ## tid kvar till nästa bloss
+var _owed := 0.0
+var _was := Vector3.INF
+var _blow := 1.15 ## hur lång utandningen blir, olika varje gång
+var _deep := 1.0 ## och hur stort molnet blir
+var _wait := 0.8 ## tid kvar till nästa bloss
 var _beat := -1.0 ## tid in i bloss och utandning, eller -1
 var _lips: Node3D
 var _vel := Vector3.ZERO
@@ -76,7 +76,6 @@ func _build() -> void:
 	_part(stick, 0.0079, 0.0070, 0.007, LONG - 0.003, _mat("4a4548")) # aska
 	_ember = _mat("ff6a1a"); _ember.emission_enabled = true; _ember.emission = Color("ff5a10"); _ember.emission_energy_multiplier = 3.0
 	_part(stick, 0.0071, 0.0045, 0.006, LONG + 0.003, _ember)
-	var tip := Node3D.new(); tip.position = Vector3(0, LONG + 0.006, 0); stick.add_child(tip); _tip = tip
 	_lips = Node3D.new(); add_child(_lips)
 	_mm = MultiMesh.new(); _mm.transform_format = MultiMesh.TRANSFORM_3D; _mm.use_custom_data = true
 	var q := QuadMesh.new(); q.size = Vector2.ONE * 2.0
@@ -104,25 +103,24 @@ func _part(to: Node3D, r0: float, r1: float, long: float, at: float, m: Material
 func _process(dt: float) -> void:
 	if not is_visible_in_tree() or dt <= 0.0: return
 	_t += dt
-	var p := _tip.global_position; var lips := _lips.global_position
-	if _was[0] == Vector3.INF or p.distance_to(_was[0]) > maxf(3.0, 90.0 * dt): # flyttad till ett nytt ställe
-		_was = [p, lips]; _vel = Vector3.ZERO; _go = 0.0; _born.fill(-99.0)
-	_vel = _vel.lerp((p - _was[0]) / dt, 1.0 - exp(-14.0 * dt))
+	var lips := _lips.global_position
+	if _was == Vector3.INF or lips.distance_to(_was) > maxf(3.0, 90.0 * dt): # flyttad till ett nytt ställe
+		_was = lips; _vel = Vector3.ZERO; _go = 0.0; _born.fill(-99.0)
+	_vel = _vel.lerp((lips - _was) / dt, 1.0 - exp(-14.0 * dt))
 	_go = lerpf(_go, clampf(_vel.length() / 11.0, 0.0, 1.0), 1.0 - exp(-5.0 * dt))
 	if _beat < 0.0:
 		_wait -= dt
-		if _wait <= 0.0: _beat = 0.0
+		if _wait <= 0.0: _beat = 0.0; _deep = randf_range(0.75, 1.1); _blow = 1.2 * _deep; _owed = 0.0
 	else:
 		_beat += dt
-		if _beat > DRAG + HOLD + BLOW: _beat = -1.0; _wait = randf_range(2.6, 4.8)
+		if _beat > DRAG + HOLD + _blow: _beat = -1.0; _wait = randf_range(2.4, 5.2)
 	var suck := sin(clampf(_beat / DRAG, 0.0, 1.0) * PI) if _beat >= 0.0 else 0.0
-	_ember.emission_energy_multiplier = 1.6 + 5.0 * suck + 0.3 * sin(_t * 13.0)
-	_emit(0, p, dt, lerpf(0.012, 0.030, _go) * (1.0 - 0.7 * suck), Vector3(0, 0.36, 0), lerpf(1.5, 0.55, _go))
-	var f := (_beat - DRAG - HOLD) / BLOW if _beat >= 0.0 else -1.0
-	if f > 0.0:
-		var puff := pow(sin(clampf(f, 0.0, 1.0) * PI), 0.6)
-		_emit(1, lips, dt, lerpf(0.075, 0.155, _go) * (0.25 + 0.75 * puff), _lips.global_basis.y.normalized() * lerpf(1.5, 2.6, _go) * (0.5 + 0.5 * puff), lerpf(1.7, 1.15, _go))
-	_was = [p, lips]
+	_ember.emission_energy_multiplier = 1.4 + 5.2 * suck + 0.2 * sin(_t * 9.0)
+	var f := (_beat - DRAG - HOLD) / _blow if _beat >= 0.0 else -1.0
+	if f > 0.0: # börjar tvärt och tunnar ut
+		var puff := smoothstep(0.0, 0.14, f) * pow(1.0 - minf(f, 1.0), 0.7)
+		_emit(lips, dt, lerpf(0.075, 0.155, _go) * _deep * (0.18 + 0.82 * puff), _lips.global_basis.y.normalized() * lerpf(1.5, 2.6, _go) * (0.35 + 0.65 * puff), lerpf(1.7, 1.15, _go) * (0.7 + 0.3 * puff))
+	_was = lips
 	for i in N:
 		var a := (_t - _born[i]) / maxf(_life[i], 0.01)
 		if a >= 1.0:
@@ -137,13 +135,13 @@ func _process(dt: float) -> void:
 
 
 ## Bollar i jämn takt, eller tätare när det går fort, så att de alltid går i varandra
-func _emit(k: int, p: Vector3, dt: float, size: float, push: Vector3, life: float) -> void:
-	var add := maxf(RATE * dt, p.distance_to(_was[k]) / (GAP if k else 0.05)); var had: float = _owed[k]
-	_owed[k] += add
-	while _owed[k] >= 1.0:
-		_owed[k] -= 1.0; had -= 1.0
+func _emit(p: Vector3, dt: float, size: float, push: Vector3, life: float) -> void:
+	var add := maxf(RATE * dt, p.distance_to(_was) / GAP); var had := _owed
+	_owed += add
+	while _owed >= 1.0:
+		_owed -= 1.0; had -= 1.0
 		var f := clampf(-had / add, 0.0, 1.0)
 		var i := _next; _next = (_next + 1) % N; _count += 1
-		_p[i] = (_was[k] as Vector3).lerp(p, f); _born[i] = _t - dt * (1.0 - f)
+		_p[i] = _was.lerp(p, f); _born[i] = _t - dt * (1.0 - f)
 		_v[i] = _vel * 0.42 + push; _life[i] = life
-		_size[i] = size * (0.72 + 0.40 * fposmod(_count * 0.618, 1.0) + (0.30 * sin(_count * 0.33) * _go if k else 0.0))
+		_size[i] = size * (0.72 + 0.40 * fposmod(_count * 0.618, 1.0) + 0.30 * sin(_count * 0.33) * _go)

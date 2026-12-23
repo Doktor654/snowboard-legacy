@@ -17,20 +17,29 @@ func run() -> void:
 	check(good, "går in mitt mellan läpparna på alla %d ansikten" % Looks.ITEMS.face.size())
 	await at(60, 0, 25.0)
 	var s := vis._spliff; s._beat = -1.0; s._wait = 0.2
-	var calm := 0; var blow := 0; var t := 0.0
-	while t < 7.0: # ska komma i omgångar
+	var blow := 0; var clear := 0; var leak := 0; var t := 0.0; var n := s._count; var gaps: Array[float] = []; var last := -1.0
+	while t < 20.0: # bara rök när hen andas ut, och helt rökfritt däremellan
 		await get_tree().physics_frame; t += 1.0 / 120.0
-		if s._beat > Spliff.DRAG + Spliff.HOLD: blow += 1
-		else: calm += 1
-	check(blow > 100 and blow < 400 and calm > blow, "andas ut i omgångar (%d av %d steg)" % [blow, blow + calm])
-	await at(60, 0, 25.0); s._beat = -1.0; s._wait = 9.0; await secs(0.8)
+		var out := s._beat > Spliff.DRAG + Spliff.HOLD
+		if out:
+			if last >= 0.0 and t - last > 0.5: gaps.append(t - last)
+			blow += 1; last = t
+		elif s._count > n + 3: leak += 1 # några bollar kan höra till bilden innan
+		n = s._count
+		var live := false
+		for i in Spliff.N: live = live or s._t - s._born[i] < s._life[i]
+		if not live: clear += 1
+		if t > 6.0 and rider.velocity.length() < 1.0: await at(60, 0, 25.0)
+	check(leak == 0 and blow > 200 and clear > 900, "ryker bara vid utandning (%.1f s ute, %.1f s helt rökfritt av 20)" % [blow / 120.0, clear / 120.0])
+	check(gaps.size() >= 2 and gaps.min() > 3.0 and gaps.max() - gaps.min() > 0.05, "olika långt mellan andetagen %s" % str(gaps.map(func(g: float) -> String: return "%.1f s" % g)))
+	await at(60, 0, 25.0); await secs(0.3); s._deep = 1.0; s._blow = 1.2; s._beat = Spliff.DRAG + Spliff.HOLD; await secs(0.8)
 	var worst := 0.0; var live := 0; var own := 0.0
 	for k in range(1, 60): # bakåt från den senaste
 		var i := posmod(s._next - k, Spliff.N); var j := posmod(i - 1, Spliff.N)
 		if s._t - s._born[j] < s._life[j]:
 			live += 1; worst = maxf(worst, s._p[i].distance_to(s._p[j]))
-	own = s._p[posmod(s._next - 1, Spliff.N)].distance_to(s._tip.global_position)
-	check(live > 40 and worst < 0.15 and own < 0.6, "röken hänger ihop i 25 m/s (%d bollar, största glapp %.2f m, %.2f m från glöden)" % [live, worst, own])
+	own = s._p[posmod(s._next - 1, Spliff.N)].distance_to(s._lips.global_position)
+	check(live > 40 and worst < 0.25 and own < 0.6, "molnet hänger ihop i 25 m/s (%d bollar, största glapp %.2f m, %.2f m från munnen)" % [live, worst, own])
 	await at(300, 0, 5.0); await secs(0.15)
 	var far := 0
 	for i in Spliff.N:
