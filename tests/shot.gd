@@ -7,6 +7,8 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if not a.begins_with("--"):
 			name_ = a
+		elif a.begins_with("--quality="): # 0 = Low, 1 = Medium, 2 = High
+			Game.data.quality = int(a.trim_prefix("--quality="))
 	seed(7)
 	DisplayServer.window_set_size(Vector2i(1280, 720))
 	var h: TestHarness = load("res://tests/scenes/shot_%s.gd" % name_.get_slice(":", 0)).new()

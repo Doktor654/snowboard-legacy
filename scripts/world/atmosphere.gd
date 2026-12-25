@@ -149,10 +149,11 @@ func _process(dt: float) -> void:
 
 ## Hur tungt spelet är för grafikkortet. High är spelets riktiga utseende, de andra är för svagare datorer.
 ## lines = så många rader 3D-bilden ritas med som mest (0 = skärmens egna), den skalas sedan upp skarpt. HUD och menyer är alltid i full upplösning.
+## trees = hur långt bort granarna är riktiga modeller, längre bort är de impostorbilder (Scenery.plant).
 const QUALITY: Array[Dictionary] = [
-	{"name": "Low", "lines": 720, "msaa": Viewport.MSAA_2X, "shadow": 2048, "blur": 0.8, "filter": RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW, "splits": DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, "far": 90.0, "lod": 2.0},
-	{"name": "Medium", "lines": 1080, "msaa": Viewport.MSAA_2X, "shadow": 4096, "blur": 1.2, "filter": RenderingServer.SHADOW_QUALITY_SOFT_LOW, "splits": DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS, "far": 130.0, "lod": 1.0},
-	{"name": "High", "lines": 0, "msaa": Viewport.MSAA_4X, "shadow": 8192, "blur": 2.2, "filter": RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, "splits": DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS, "far": 150.0, "lod": 1.0},
+	{"name": "Low", "lines": 720, "msaa": Viewport.MSAA_2X, "shadow": 2048, "blur": 0.8, "filter": RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW, "splits": DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, "far": 90.0, "lod": 2.0, "trees": 45.0},
+	{"name": "Medium", "lines": 1080, "msaa": Viewport.MSAA_2X, "shadow": 4096, "blur": 1.2, "filter": RenderingServer.SHADOW_QUALITY_SOFT_LOW, "splits": DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS, "far": 130.0, "lod": 1.0, "trees": 70.0},
+	{"name": "High", "lines": 0, "msaa": Viewport.MSAA_4X, "shadow": 8192, "blur": 2.2, "filter": RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, "splits": DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS, "far": 150.0, "lod": 1.0, "trees": 100.0},
 ]
 var _lines := 0
 
@@ -165,6 +166,7 @@ func set_quality(i: int) -> void:
 	RenderingServer.directional_soft_shadow_filter_set_quality(q.filter)
 	sun.directional_shadow_mode = q.splits; sun.directional_shadow_max_distance = q.far; sun.shadow_blur = q.blur
 	sun.directional_shadow_split_1 = 0.055 if q.splits == DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS else 0.14
+	Scenery.set_tree_range(get_tree(), q.trees)
 	_lines = q.lines
 	_fit_scale()
 

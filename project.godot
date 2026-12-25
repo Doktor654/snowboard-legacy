@@ -642,6 +642,13 @@ jolt_physics_3d/simulation/velocity_steps=40
 jolt_physics_3d/simulation/position_steps=14
 jolt_physics_3d/simulation/baumgarte_stabilization_factor=0.35
 
+[shader_globals]
+
+tree_eye={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+
 [rendering]
 
 lights_and_shadows/directional_shadow/size=8192

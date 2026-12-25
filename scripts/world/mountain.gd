@@ -274,7 +274,7 @@ static func lanes(s: float) -> Array[float]:
 
 
 func _woods() -> void:
-	var inst := {}; var taken := {}
+	var trees := []; var taken := {}
 	var body := StaticBody3D.new(); body.collision_layer = 2; body.collision_mask = 0
 	add_child(body)
 	var cyl := CylinderShape3D.new(); cyl.radius = 0.32; cyl.height = 6.0
@@ -304,18 +304,12 @@ func _woods() -> void:
 		if not taken.has(cell): taken[cell] = []
 		taken[cell].append(Vector2(x, s))
 		var kind: String = "tree_a" if rng.randf() < 0.5 else ("tree_b" if rng.randf() < 0.6 else "tree_c")
-		var key := "%s|%d|%d" % [kind, int(floor(s / 40.0)), 0 if u < 0.0 else 1]
-		if not inst.has(key): inst[key] = []
 		var sc := rng.randf_range(0.75, 1.3); var p := Vector3(x, field.height(x, -s) - 0.35, -s)
-		inst[key].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(sc, sc * rng.randf_range(0.9, 1.15), sc)), p))
+		trees.append([kind, Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(sc, sc * rng.randf_range(0.9, 1.15), sc)), p)])
 		if out < 22.0:
 			var cs := CollisionShape3D.new(); cs.shape = cyl
 			body.add_child(cs); cs.position = p + Vector3.UP * 2.5
-	for key: String in inst:
-		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = meshes[key.get_slice("|", 0)]; mm.instance_count = inst[key].size()
-		for i in inst[key].size(): mm.set_instance_transform(i, inst[key][i])
-		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm
-		add_child(mi)
+	plant(trees)
 
 
 # ---------------------------------------------------------------- stugan

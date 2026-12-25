@@ -12,9 +12,12 @@ uniform float frost = 0.25;
 uniform float glow = 0.0;
 uniform float relief = 0.0; // hur mycket texturen buktar
 uniform float strands = 0.0; // barrens streck
+uniform float tree_fade = 0.0; // granar: härifrån och TREE_FADE meter ut tar impostorbilden över (0 = inte en gran)
+global uniform vec3 tree_eye; // den riktiga kamerans plats, även i skuggpasset
 varying float rnd;
 varying vec3 wn;
 varying vec3 wp;
+varying float tree_keep;
 float h3(vec3 p) { p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
 float vn3(vec3 p) {
 	vec3 i = floor(p); vec3 f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -24,12 +27,15 @@ float vn3(vec3 p) {
 void vertex() {
 	vec3 o = MODEL_MATRIX[3].xyz;
 	rnd = fract(sin(dot(o.xz, vec2(12.98, 78.23))) * 43758.5);
+	tree_keep = tree_fade > 0.0 ? 1.0 - smoothstep(tree_fade, tree_fade + 10.0, distance(tree_eye, o)) : 1.0;
+	if (tree_keep <= 0.0) VERTEX = vec3(0.0); // impostorn har tagit över helt
 	if (sway > 0.0) VERTEX.xz *= max(smoothstep(0.8, 4.6, distance(CAMERA_POSITION_WORLD.xz, o.xz)), 0.04); // en gran som kameran är på väg in i smalnar av, så att den aldrig skymmer åkaren
 	VERTEX.x += sway * VERTEX.y * VERTEX.y * 0.0009 * sin(TIME * 1.3 + rnd * 20.0);
 	wn = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 void fragment() {
+	if (tree_keep < 1.0 && fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715)))) >= tree_keep) discard; // samma mönster som impostorn, så de delar pixlarna
 	vec3 c = texture(tex, UV).rgb * tint;
 	c *= 1.0 + (rnd - 0.5) * variation;
 	float ao = COLOR.r;

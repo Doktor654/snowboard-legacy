@@ -11,6 +11,8 @@ uniform vec3 snow_color : source_color = vec3(0.80, 0.825, 0.875);
 uniform vec3 deep_color : source_color = vec3(0.60, 0.72, 0.90);
 uniform float sparkle = 1.0;
 uniform float SPAN = 0.30; // meter mellan svart och vitt i höjdkanalen
+uniform float shade_dist = 60.0; // spårens skuggor räknas så här långt bort (kvaliteten sänker den)
+uniform float glitter_dist = 70.0; // glittret räknas så här långt bort
 #ifdef DEEP
 // Djupsnö: närmast åkaren ritas snön av ett fint nät som trycks ner i spåren. Där har den vanliga marken ett hål.
 uniform sampler2D height_map : filter_nearest, repeat_disable; // r = höjd, g = 1 där marken är ett stup, ba = lutning. En punkt per halvmeter
@@ -81,7 +83,7 @@ void fragment() {
 		vec3 m = (c0 * 2.0 + l + r + d + u) / 6.0;
 		h = (m.r - 0.5) * SPAN; used = m.g; loose = m.b;
 		g += vec2(r.r - l.r, u.r - d.r) * SPAN / (2.0 * e);
-		if (dist < 60.0) {
+		if (dist < shade_dist) {
 			vec3 lt = sun_dir - n * dot(sun_dir, n);
 			float rise = dot(sun_dir, n) / max(length(lt), 0.05);
 			vec2 ld = normalize(lt.xz) / track_rect.zw;
@@ -90,7 +92,7 @@ void fragment() {
 				float s = 0.028 * float(i) * (1.0 + 0.18 * float(i)) * (SPAN / 0.30);
 				occ = max(occ, th(uv + ld * s) - h - s * rise);
 			}
-			shade = 1.0 - smoothstep(0.0, 0.012, occ) * 0.85 * (1.0 - smoothstep(35.0, 60.0, dist));
+			shade = 1.0 - smoothstep(0.0, 0.012, occ) * 0.85 * (1.0 - smoothstep(shade_dist * 0.58, shade_dist, dist));
 		}
 	}
 
@@ -158,6 +160,8 @@ void fragment() {
 
 	// glitter: små iskristaller med egen lutning. Rutan växer med avståndet, och varje glimt ritas som en rund
 	// prick på en dryg bildpunkt oavsett hur platt man ser snön
+	facet = vec4(0.0);
+	if (dist < glitter_dist) {
 	float size = exp2(ceil(log2(max(foot * 2.4, 0.009))));
 	vec2 cell = floor(wp.xz / size);
 	vec3 rnd = hash3(cell + size * 917.0);
@@ -167,7 +171,8 @@ void fragment() {
 	vec2 px = vec2(q.x * jy.y - q.y * jy.x, q.y * jx.x - q.x * jx.y) / (abs(det) > 1e-12 ? det : 1e-12);
 	float dot_ = 1.0 - smoothstep(0.5, 1.45, length(px));
 	vec3 tilt = normalize(n + (hash3(cell.yx + 71.3 + size * 311.0) - 0.5) * vec3(1.6, 0.9, 1.6));
-	facet = vec4(normalize((VIEW_MATRIX * vec4(tilt, 0.0)).xyz), dot_ * smoothstep(0.2, 1.0, rnd.z) * (1.0 - smoothstep(25.0, 70.0, dist)) * mix(1.0, 0.75, groom) * sparkle);
+	facet = vec4(normalize((VIEW_MATRIX * vec4(tilt, 0.0)).xyz), dot_ * smoothstep(0.2, 1.0, rnd.z) * (1.0 - smoothstep(glitter_dist * 0.36, glitter_dist, dist)) * mix(1.0, 0.75, groom) * sparkle);
+	}
 }
 
 void light() {

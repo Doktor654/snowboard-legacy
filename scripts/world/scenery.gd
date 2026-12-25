@@ -3,6 +3,11 @@ extends Node3D
 ## Klär banan: modeller från Blender, skog, lift, graffiti och hinder.
 
 const TEX := "res://assets/textures/"
+const TREE_KINDS: Array[String] = ["tree_a", "tree_b", "tree_c"]
+const TREE_CELL := 20.0 ## Skogen ritas i rutor om så många meter. Nära är riktiga granar, längre bort impostorbilder
+const TREE_FADE := 10.0 ## Så många meter tar övergången mellan gran och bild. Samma tal står i shadrarna
+const IMPOSTOR_CELL := Vector2i(256, 512) ## En sorts ruta i tree_impostor.png
+static var tree_range := 45.0 ## Närmare än så är granarna riktiga modeller. Sätts av kvaliteten
 static var _mats := {}
 var course: Course
 var field: SnowField
@@ -22,12 +27,14 @@ static func material(n: String) -> Material:
 		"window": ["", "ffb95e", 0.4, 0.0, 0.0, 0.0], "bamboo": ["", "c9a45c", 0.8, 0.0, 0.0, 0.0], "gate": ["", "e2541f", 0.7, 0.0, 0.0, 0.0],
 		"banner": ["banner", "ffffff", 0.9, 0.0, 0.0, 0.0],
 		"grey": ["", "8b8f99", 0.9, 0.0, 0.0, 0.0], "grey_light": ["", "a9adb8", 0.9, 0.0, 0.0, 0.0], "grey_dark": ["", "646873", 0.9, 0.0, 0.0, 0.0], "yellow": ["", "f2b51d", 0.7, 0.0, 0.0, 0.0]}
-	var d: Array = s.get(n, ["", "ff00ff", 1.0, 0.0, 0.0, 0.0])
+	var base := n.trim_suffix("_tree") # granarnas egna kopior, de som byts mot impostorn på avstånd
+	var d: Array = s.get(base, ["", "ff00ff", 1.0, 0.0, 0.0, 0.0])
 	var m := ShaderMaterial.new()
-	m.shader = load("res://shaders/prop.gdshader")
+	m.resource_name = n
+	m.shader = load("res://shaders/prop_toon.gdshader" if _toon else "res://shaders/prop.gdshader")
 	if d[0] != "":
 		m.set_shader_parameter("tex", load(TEX + d[0] + ".png"))
-		if n != "banner":
+		if base != "banner":
 			m.set_shader_parameter("relief", 1.0)
 	m.set_shader_parameter("tint", Color(d[1]))
 	m.set_shader_parameter("rough", d[2]); m.set_shader_parameter("metal", d[3])
@@ -36,18 +43,24 @@ static func material(n: String) -> Material:
 		m.set_shader_parameter("glow", 1.6)
 	if n == "yellow": # räcken ska synas även i skugga
 		m.set_shader_parameter("glow", 0.45)
-	if n in ["needle", "snowcap"]:
-		m.set_shader_parameter("strands", 1.0 if n == "needle" else 0.16)
-	if n in ["needle", "snowcap", "bark"]:
+	if base in ["needle", "snowcap"]:
+		m.set_shader_parameter("strands", 1.0 if base == "needle" else 0.16)
+	if base in ["needle", "snowcap", "bark"]:
 		m.set_shader_parameter("sway", 1.0)
+	if n.ends_with("_tree"):
+		m.set_shader_parameter("tree_fade", tree_range)
 	# tecknat läge: ytråheten är ett märke som säger åt tuschen att dra en fet linje, se prop_toon.gdshader
-	m.set_shader_parameter("bold", n not in ["needle", "bark", "bamboo", "gate"])
+	m.set_shader_parameter("bold", base not in ["needle", "bark", "bamboo", "gate"])
 	_mats[n] = m
 	return m
 
 
 static func set_toon(on: bool) -> void:
+	_toon = on
 	for n: String in _mats:
+		if n == "impostor":
+			_mats[n].shader = load("res://shaders/impostor_toon.gdshader" if on else "res://shaders/impostor.gdshader")
+			continue
 		if n.begins_with("town") or n in ["snowfall", "water", "cave_top", "cave"]:
 			_mats[n].set_shader_parameter("toon", 1.0 if on else 0.0)
 			continue
@@ -56,6 +69,113 @@ static func set_toon(on: bool) -> void:
 
 static func free_shared() -> void:
 	_mats = {}
+	_impostor_mesh = null
+
+
+# ---------------------------------------------------------------- skogen
+
+static var _impostor_mesh: ArrayMesh
+## Granarnas modeller får egna material, så att bara de tonas bort på avstånd (snön på hyddor och containrar gör det inte)
+const TREE_MATS := ["needle", "bark", "snowcap"]
+static var _toon := false ## Senaste läget från set_toon, för impostorer som skapas efteråt
+
+## Rutan i impostorbilden för en gransort: Vector3(bredd, höjd, botten) i modellens mått. Delas med tools/make_impostors.gd.
+static func impostor_box(m: Mesh) -> Vector3:
+	var a := m.get_aabb(); var h := a.size.y * 1.04
+	return Vector3(h * float(IMPOSTOR_CELL.x) / IMPOSTOR_CELL.y, h, a.position.y - a.size.y * 0.02)
+
+
+static func _impostor() -> ArrayMesh:
+	if _impostor_mesh: return _impostor_mesh
+	var m := ShaderMaterial.new()
+	m.set_shader_parameter("albedo_tex", load(TEX + "tree_impostor.png"))
+	m.set_shader_parameter("normal_tex", load(TEX + "tree_impostor_n.png"))
+	m.set_shader_parameter("kinds", float(TREE_KINDS.size()))
+	m.shader = load("res://shaders/impostor_toon.gdshader" if _toon else "res://shaders/impostor.gdshader")
+	_mats["impostor"] = m
+	var arr := []; arr.resize(Mesh.ARRAY_MAX) # bara uv betyder något, shadern bygger rutan
+	arr[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3(-1, 1, 0), Vector3(1, 1, 0), Vector3(1, 0, 0), Vector3(-1, 0, 0)])
+	arr[Mesh.ARRAY_TEX_UV] = PackedVector2Array([Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)])
+	arr[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 1, 2, 0, 2, 3])
+	_impostor_mesh = ArrayMesh.new()
+	_impostor_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	_impostor_mesh.surface_set_material(0, m)
+	_impostor_mesh.custom_aabb = AABB(Vector3(-4.5, -1.0, -4.5), Vector3(9.0, 16.0, 9.0)) # största granen, så att rutan inte gallras bort för tidigt
+	return _impostor_mesh
+
+
+## Planterar granar. trees = [[sort, Transform3D], ...]. Varje ruta får riktiga granar nära och en impostor per gran
+## längre bort; Godot tonar mellan dem per ruta (visibility range).
+func plant(trees: Array) -> void:
+	for k: String in TREE_KINDS:
+		var mesh: Mesh = meshes[k]
+		for i in mesh.get_surface_count():
+			var n := mesh.surface_get_material(i).resource_name.trim_suffix("_tree")
+			if n in TREE_MATS: mesh.surface_set_material(i, material(n + "_tree"))
+	add_child(TreeEye.new())
+	var near := {}; var far := {}
+	for t: Array in trees:
+		var p: Vector3 = (t[1] as Transform3D).origin
+		var c := Vector2i(int(floor(p.x / TREE_CELL)), int(floor(p.z / TREE_CELL)))
+		var key := "%s|%d|%d" % [t[0], c.x, c.y]
+		if not near.has(key): near[key] = []
+		near[key].append(t[1])
+		if not far.has(c): far[c] = []
+		far[c].append(t)
+	for key: String in near:
+		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = meshes[key.get_slice("|", 0)]; mm.instance_count = near[key].size()
+		for i in near[key].size(): mm.set_instance_transform(i, near[key][i])
+		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm
+		mi.add_to_group("tree_near")
+		add_child(mi)
+	var boxes := {}
+	for k: String in TREE_KINDS: boxes[k] = impostor_box(meshes[k])
+	for c: Vector2i in far:
+		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true
+		mm.mesh = _impostor(); mm.instance_count = far[c].size()
+		for i in far[c].size():
+			var k: String = far[c][i][0]; var b: Vector3 = boxes[k]
+			mm.set_instance_transform(i, far[c][i][1])
+			mm.set_instance_custom_data(i, Color(TREE_KINDS.find(k), b.x, b.y, b.z))
+		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm
+		mi.add_to_group("tree_far")
+		add_child(mi)
+	_tree_ranges(get_children())
+
+
+## Hur långt bort granarna byts mot bilder, i meter
+static func set_tree_range(tree: SceneTree, r: float) -> void:
+	tree_range = r
+	if tree: _tree_ranges(tree.get_nodes_in_group("tree_near") + tree.get_nodes_in_group("tree_far"))
+
+
+## Övergången görs per gran i shadern (tree_fade), med samma prickmönster åt båda hållen. Rutorna slås bara av och på
+## med marginal, eftersom Godot mäter till rutans mitt.
+static func _tree_ranges(list: Array) -> void:
+	for n: String in TREE_MATS:
+		if _mats.has(n + "_tree"): _mats[n + "_tree"].set_shader_parameter("tree_fade", tree_range)
+	if _mats.has("impostor"): _mats["impostor"].set_shader_parameter("tree_fade", tree_range)
+	var slack := TREE_CELL * 0.75 + 4.0 # halva diagonalen plus lite
+	for n: Node in list:
+		if not n is GeometryInstance3D: continue
+		var g := n as GeometryInstance3D
+		g.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+		if g.is_in_group("tree_near"):
+			g.visibility_range_end = tree_range + TREE_FADE + slack; g.visibility_range_end_margin = 2.0
+		elif g.is_in_group("tree_far"):
+			g.visibility_range_begin = maxf(tree_range - slack, 0.0); g.visibility_range_begin_margin = 2.0
+
+
+## Talar om för granarnas shaders var den riktiga kameran är, så att skuggorna tonas likadant
+class TreeEye extends Node:
+	func _ready() -> void:
+		process_mode = Node.PROCESS_MODE_ALWAYS
+		process_priority = 100 # efter kameran
+
+	func _process(_dt: float) -> void:
+		var cam := get_viewport().get_camera_3d()
+		if cam: RenderingServer.global_shader_parameter_set("tree_eye", cam.global_position)
 
 
 static func dress(m: Mesh) -> void:
@@ -237,7 +357,7 @@ func _curve(st: SurfaceTool, p: Array[Vector3], w0: float, w1: float) -> void:
 
 
 func _forest() -> void:
-	var inst := {}
+	var trees := []
 	var body := StaticBody3D.new()
 	body.collision_layer = 2; body.collision_mask = 0
 	add_child(body)
@@ -255,27 +375,15 @@ func _forest() -> void:
 		if sin(s * 0.045 + side * 2.0) + sin(s * 0.017) > 1.25 and u < 38.0: # gläntor
 			continue
 		var kind: String = "tree_a" if rng.randf() < 0.5 else ("tree_b" if rng.randf() < 0.6 else "tree_c")
-		var key := "%s|%d|%d" % [kind, int(floor((s + 60.0) / 40.0)), int(side)] # små rutor: det som inte syns eller skuggar något ritas inte
-		if not inst.has(key):
-			inst[key] = []
 		var sc := rng.randf_range(0.72, 1.25)
 		var p := Vector3(x, field.height(x, -s) - 0.1, -s)
-		inst[key].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(sc, sc * rng.randf_range(0.9, 1.15), sc)), p))
+		trees.append([kind, Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(sc, sc * rng.randf_range(0.9, 1.15), sc)), p)])
 		if u < field.half_width + 34.0:
 			var cs := CollisionShape3D.new()
 			cs.shape = cyl
 			body.add_child(cs)
 			cs.position = p + Vector3.UP * 2.5
-	for key: String in inst:
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = meshes[key.get_slice("|", 0)]
-		mm.instance_count = inst[key].size()
-		for i in inst[key].size():
-			mm.set_instance_transform(i, inst[key][i])
-		var mi := MultiMeshInstance3D.new()
-		mi.multimesh = mm
-		add_child(mi)
+	plant(trees)
 	for i in 26:
 		var s := rng.randf_range(20.0, 700.0)
 		var side := -1.0 if rng.randf() < 0.5 else 1.0
