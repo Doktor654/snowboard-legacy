@@ -7,7 +7,6 @@ extends AudioStreamPlayer
 signal on_air(who: String)
 signal off_air
 
-const LANGS := {"sv": "Svenska", "en": "English"}
 const WHO := {"dj": "Ronny Halka", "rek": "A word from our sponsors", "korv": "Göte, hot dogs", "hot": "A word from our sponsors", "gosta": "Gösta, on the lift", "rob": "Piste report", "kor": "The station that stays"}
 const MIN_MUSIC := 100.0 ## så många sekunder musik måste det vara mellan pauserna
 const MAX_MUSIC := 300.0 ## efter så här mycket musik kommer den säkert
@@ -41,19 +40,13 @@ static func station() -> String:
 	return "%s %s" % [data().station, data().freq]
 
 
-static func step_lang(d: int) -> String:
-	var k := LANGS.keys()
-	return k[posmod(k.find(Game.data.radio_lang) + d, k.size())]
-
-
 static func path(c: Dictionary) -> String:
-	return "res://assets/radio/%s/%s.ogg" % [Game.data.radio_lang, c.id]
+	return "res://assets/radio/%s.ogg" % c.id
 
 
 func setup(m: Jukebox) -> void:
 	bus = "Radio"
 	music = m
-	if not LANGS.has(Game.data.radio_lang): Game.data.radio_lang = "sv"
 	music.started.connect(_new_song)
 	music.finished.connect(_song_over) # efter jukeboxens egen koppling: nästa låt är redan vald
 	finished.connect(_next_clip)
@@ -114,11 +107,11 @@ func skip() -> bool:
 	return true
 
 
-## Smakprov i inställningarna: en jingel, så att man hör volymen och språket
-func taste(again := false) -> void:
+## Smakprov i inställningarna: en jingel, så att man hör volymen
+func taste() -> void:
 	if Game.data.radio < 0.05:
 		cut()
-	elif again or not on:
+	elif not on:
 		cut()
 		talk([_pick("jingel")] as Array[Dictionary], true)
 
@@ -130,7 +123,7 @@ func duck_db() -> float:
 func _process(dt: float) -> void:
 	if on:
 		_t += dt
-		if music.stream_paused and _plan.is_empty() and _clip.kind == "prat" and _t > float(_clip.len[Game.data.radio_lang]) - LEAD:
+		if music.stream_paused and _plan.is_empty() and _clip.kind == "prat" and _t > float(_clip.len) - LEAD:
 			music.stream_paused = false; _duck = DUCK
 	if music.playing and not music.stream_paused:
 		_heard += dt; _played += dt

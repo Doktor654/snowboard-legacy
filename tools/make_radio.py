@@ -1,11 +1,13 @@
-"""Bygger Radio Skavsår: röst + ljudbild -> assets/radio/<språk>/<klipp>.ogg och data/radio.json.
+"""Bygger Radio Skavsår: röst + ljudbild -> assets/radio/<klipp>.ogg och data/radio.json.
 
-python tools/make_radio.py                      allt, med rösterna i Windows
-python tools/make_radio.py --rost piper         samma manus, rösterna i .voices/*.onnx (se ROSTER)
-python tools/make_radio.py --bara r_korv,i_pist --sprak sv
+python tools/make_radio.py                      allt, med människolika röster från VoxCPM2 (se tools/radio/roster.py)
+python tools/make_radio.py --klara              bygg bara klipp vars repliker redan är gjorda
+python tools/make_radio.py --rost windows       reserv: rösterna i Windows. Får inte spridas.
+python tools/make_radio.py --rost piper         reserv: rösterna i .voices/*.onnx (se ROSTER)
+python tools/make_radio.py --bara r_korv,i_pist
 python tools/make_radio.py --prov ut.mp3        en hel radiopaus med musik runt, till förhandslyssning
 
-Egna inspelningar går före alla röster: tools/radio/inspelat/<språk>/<klipp>_<replik>.wav (mp3, m4a, ogg går också).
+Egna inspelningar går före alla röster: tools/radio/inspelat/<klipp>_<replik>.wav (mp3, m4a, ogg går också).
 Texten finns i tools/radio/manus.py. Inget spelas upp, allt skrivs till fil.
 """
 import argparse, hashlib, json, os, re, subprocess, sys, wave
@@ -13,7 +15,7 @@ from xml.sax.saxutils import escape
 import numpy as np
 HAR = os.path.dirname(os.path.abspath(__file__)); ROT = os.path.dirname(HAR)
 sys.path.insert(0, os.path.join(HAR, 'radio'))
-import manus
+import manus, roster
 _argv, sys.argv = sys.argv, ['make_audio', '-']
 sys.path.insert(0, HAR)
 import make_audio as A
@@ -26,15 +28,43 @@ rng = np.random.default_rng(97)
 # ------------------------------------------------------------------ röster
 # (röst, storlek, takt): storlek < 1 = större kropp och mörkare, > 1 = mindre och ljusare. Takten är den man hör.
 ROSTER = {
-    'windows': {
-        'sv': {'dj': ('Bengt', .90, .97), 'rek': ('Bengt', 1.06, 1.20), 'korv': ('Bengt', .87, .95), 'hot': ('Bengt', 1.27, 1.02), 'gosta': ('Bengt', 1.12, .88), 'rob': ('Bengt', 1., .95), 'kor': ('Bengt', 1., .72)},
-        'en': {'dj': ('David', .88, .96), 'rek': ('Mark', 1.03, 1.16), 'korv': ('David', .86, .96), 'hot': ('Zira', 1.04, 1.02), 'gosta': ('Mark', 1.13, .90), 'rob': ('Zira', .97, .95), 'kor': ('Mark', 1., .72)}},
-    'piper': {
-        'sv': {k: ('sv_SE-nst-medium.onnx', p, t) for k, p, t in (('dj', .88, 1.), ('rek', 1.05, 1.18), ('korv', .80, 1.), ('hot', 1.25, 1.02), ('gosta', 1.10, .92), ('rob', 1., .95), ('kor', 1., .75))},
-        'en': {'dj': ('en_US-norman-medium.onnx', .94, .98), 'rek': ('en_US-joe-medium.onnx', 1.03, 1.15), 'korv': ('en_US-john-medium.onnx', .84, 1.), 'hot': ('en_US-kristin-medium.onnx', 1., 1.), 'gosta': ('en_US-joe-medium.onnx', 1.12, .9), 'rob': ('en_US-kristin-medium.onnx', 1., .95), 'kor': ('en_US-joe-medium.onnx', 1., .75)}}}
-# Stavning efter ljud, för röster som inte kan svenska
-UTTAL = {'en': {'Skavsår': 'Skahv sore', 'Ronny Halka': 'Ronnie Hal kah', 'Ronny': 'Ronnie', 'Folköl': 'Folk earl', 'Slaskköping': 'Slask shopping', 'Slask': 'Slusk', 'slask': 'slusk', 'Kladd': 'Clud', 'Hagel': 'Hah ghell', 'Gnag': 'G nahg', 'Duvslag': 'Doove slahg', 'Råtta': 'Rotta', 'Hotell': 'Hotel', 'Berget': 'Berryet', 'Gösta': 'Yursta', 'Göte': 'Yurta', 'Margit': 'Margeet', 'Pelle': 'Pelleh', 'kronor': 'kronor', 'Lofi': 'low fie'}, 'sv': {'Lofi': 'låwfaj', 'by night': 'baj najt'}}
+    'windows': {'dj': ('Bengt', .90, .97), 'rek': ('Bengt', 1.06, 1.20), 'korv': ('Bengt', .87, .95), 'hot': ('Bengt', 1.27, 1.02), 'gosta': ('Bengt', 1.12, .88), 'rob': ('Bengt', 1., .95), 'kor': ('Bengt', 1., .72)},
+    'piper': {k: ('sv_SE-nst-medium.onnx', p, t) for k, p, t in (('dj', .88, 1.), ('rek', 1.05, 1.18), ('korv', .80, 1.), ('hot', 1.25, 1.02), ('gosta', 1.10, .92), ('rob', 1., .95), ('kor', 1., .75))}}
+# Stavning efter ljud, för reservrösterna
+UTTAL = {'Lo-Fi': 'låwfaj', 'by night': 'baj najt'}
 PAUS = {'dj': .30, 'rek': .13, 'korv': .26, 'hot': .24, 'gosta': .30, 'rob': .30, 'kor': .1}
+
+
+# Med VoxCPM2 sägs en hel tur i taget. Tonen och takten är människans egen och ändras aldrig efteråt.
+def rostnamn(vem): return roster.VAL.get(vem, vem)
+def linje(vem, text): return f"{vem}_{hashlib.md5((text + '|' + roster.FOLK[vem]['text']).encode()).hexdigest()[:10]}"
+def linjefil(vem, text): return os.path.join(roster.ROSTER, 'cache', linje(vem, text) + '.wav')
+def alla_i(vem): return roster.KOR[roster.KORVAL] if vem == 'kor' else [rostnamn(vem)]
+
+
+def syntes_vox(rader, gor=True):
+    """[(vem, text)] -> {(vem, text): [ljudfil, ...]}. Kören har en fil per person."""
+    jobb, ut = [], {}
+    for vem, text in rader:
+        ut[vem, text] = [linjefil(r, text) for r in alla_i(vem)]
+        for r in alla_i(vem):
+            if inte_klar(linjefil(r, text)) and not any(j['namn'] == linje(r, text) for j in jobb): jobb.append({'namn': linje(r, text), 'vem': r, 'text': text})
+    if jobb and gor:
+        j = os.path.join(roster.ROSTER, 'cache', 'jobb.json'); os.makedirs(os.path.dirname(j), exist_ok=True); json.dump(jobb, open(j, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+        subprocess.run([os.path.join(roster.ROSTER, 'venv', 'Scripts' if os.name == 'nt' else 'bin', 'python'), os.path.join(HAR, 'radio', 'vox.py'), j], check=True)
+    return ut
+def inte_klar(f): return not os.path.exists(f)
+
+
+def ihop(filer, korn):
+    """Flera som ropar samtidigt: skjuts i sidled tills orden möts, men aldrig exakt"""
+    r = []
+    for f in filer: a, sr = las(f); a = vrid(framat(putsa(a, sr), sr), sr, 1.); r.append(a / talniva(a) * .1)
+    r.sort(key=len); m = r[len(r) // 2]; h = SR // 200; e = lambda a: folj(a, 5, 40)[::h]; em = e(m); o = np.zeros(1); lagen = []
+    for a in r:
+        ea = e(a); k = range(-50, 51); s = [np.sum(em[max(0, i):i + len(ea)][:max(0, len(ea) - max(0, -i))] * ea[max(0, -i):][:len(em[max(0, i):i + len(ea)])]) for i in k]; lagen.append(0 if a is m else k[int(np.argmax(s))] * h / SR)
+    for i, a in enumerate(r): o = lagg(o, a, lagen[i] - min(lagen) + .03 * slump(korn, i), .8 + .3 * slump(korn, i, 'v'))
+    return o
 
 
 def slump(*a): return int(hashlib.md5('|'.join(map(str, a)).encode()).hexdigest()[:8], 16) / 0xffffffff  # samma varje gång
@@ -43,24 +73,23 @@ def slump(*a): return int(hashlib.md5('|'.join(map(str, a)).encode()).hexdigest(
 def meningar(t): return [m.strip() for m in re.findall(r'[^.!?:]+(?:[.!?:]+|$)', t) if m.strip()]
 
 
-def uttal(t, sprak):
-    for a, b in UTTAL[sprak].items(): t = re.sub(r'\b%s\b' % a, b, t)
+def uttal(t):
+    for a, b in UTTAL.items(): t = re.sub(r'\b%s\b' % a, b, t)
     return t
 
 
-def syntes(rader, motor, sprak):
+def syntes(rader, motor):
     """[(vem, mening)] -> {(vem, mening): (ljud, takt)}. Alla nya meningar görs i ett svep och sparas i cachen."""
     os.makedirs(CACHE, exist_ok=True); jobb, ut = [], {}
     for vem, m in rader:
-        namn, p, takt = ROSTER[motor][sprak][vem]
+        namn, p, takt = ROSTER[motor][vem]
         r = takt / p * (1 + .08 * (slump(m, 'r') - .5)) if vem in ('dj', 'korv', 'gosta') else takt / p  # levande takt
         ton = 0 if vem in ('rob', 'kor') else round(14 * (slump(m, 't') - .5))
-        text = uttal(m, sprak); f = os.path.join(CACHE, hashlib.md5(f'{motor}|{namn}|{r:.3f}|{ton}|{text}'.encode()).hexdigest() + '.wav')
+        text = uttal(m); f = os.path.join(CACHE, hashlib.md5(f'{motor}|{namn}|{r:.3f}|{ton}|{text}'.encode()).hexdigest() + '.wav')
         ut[vem, m] = f
         if os.path.exists(f) or any(j['ut'] == f for j in jobb): continue
         if motor == 'windows':
-            lang = {'sv': 'sv-SE', 'en': 'en-US'}[sprak]
-            ssml = f'<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="{lang}"><prosody rate="{r:.2f}" pitch="{ton:+d}%">{escape(text)}</prosody></speak>'
+            ssml = f'<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="sv-SE"><prosody rate="{r:.2f}" pitch="{ton:+d}%">{escape(text)}</prosody></speak>'
             jobb.append({'ssml': ssml, 'rost': namn, 'ut': f})
         else:
             jobb.append({'ut': f})
@@ -81,6 +110,11 @@ def las(f):
 def putsa(a, sr):  # bort med tystnaden runt om
     n = sr // 100; e = np.sqrt(np.convolve(a * a, np.ones(n) / n, 'same')); i = np.flatnonzero(e > .012 * max(e.max(), 1e-6))
     return a[max(0, i[0] - n):i[-1] + 3 * n] if len(i) else a
+
+
+def framat(a, sr):  # röstmodellen drar ofta efter andan innan första ordet
+    n = sr // 50; e = np.sqrt(np.mean(a[:len(a) // n * n].reshape(-1, n) ** 2, 1)); i = np.flatnonzero(e > .06 * np.percentile(e, 95))
+    return a[max(0, i[0] * n - int(.09 * sr)):]
 
 
 def vrid(a, sr, storlek, svaj=0.):
@@ -158,6 +192,19 @@ def karaktar(vem, a):
     raise KeyError(vem)
 
 
+def latt(vem, a):
+    """Samma personer, men rösterna är redan bra: bara mikrofon, rum och för två av dem en telefon och en tratt."""
+    a = a / rms(a) * .1; torr = a
+    if vem == 'dj': a = komp(filt(a, lambda f: band(65, 15000)(f) * klocka_(140, .8, 2)(f) * klocka_(3400, 1., 1.5)(f)), -20, 2.5, 6, 120); return rum(a, .18, .045)
+    if vem == 'rek': a = komp(filt(a, lambda f: band(90, 15000)(f) * klocka_(3000, 1., 2.5)(f)), -22, 3, 4, 90); return rum(a, .3, .05, 500)
+    if vem == 'hot': a = komp(filt(a, lambda f: band(110, 12000)(f) * klocka_(3000, 1, 1.5)(f)), -22, 2.5, 6, 120); return rum(a, .7, .09, 400)
+    if vem == 'korv': a = np.tanh(komp(filt(a, lambda f: band(230, 5600, 2)(f) * klocka_(1900, .8, 3)(f)), -24, 3, 4, 80) * 1.6) / 1.6; a = a / rms(a) * .1 + .3 * torr; return rum(eko(a, [(.17, .07), (.36, .03)]), .6, .05, 500, 3000)
+    if vem == 'gosta': a = komp(filt(a, lambda f: band(230, 3900, 3)(f) * klocka_(2000, .9, 2)(f)), -24, 3, 4, 90); a = a / rms(a) * .1 + .12 * torr; n = len(a) / SR; return a + .0025 * nz(n, band(300, 3000))[:len(a)] + .012 * A.crackle(n, 9, .001, band(500, 3000))[:len(a)]
+    if vem == 'rob': a = komp(filt(a, lambda f: band(240, 5200, 2)(f) * klocka_(1700, .9, 2.5)(f)), -24, 3, 4, 90); a = a / rms(a) * .1 + .25 * torr; return rum(eko(a, [(.13, .11), (.27, .05)]), .8, .07, 500, 3500)  # högtalare på en stolpe
+    if vem == 'kor': return rum(komp(filt(a, band(90, 14000)), -20, 2.5, 6, 120), .9, .13, 300)
+    raise KeyError(vem)
+
+
 # ------------------------------------------------------------------ ljudeffekter
 def T(s): return A.T(s)
 def lagg(b, a, t, v=1.):
@@ -202,7 +249,7 @@ def fx_tuut():
 def fx_vind(): return filt(nz(2.2, lambda f: band(250, 1400, 1)(f)) * A.lfo(2.2, (1, 2, 3), .2) * np.hanning(int(2.2 * SR)) ** .5, band(200, 5000))
 def fx_svep(): return svep(.7, 300, 6000, 1.4)
 FX = {k[3:]: v for k, v in list(globals().items()) if k.startswith('fx_')}
-FX_NIVA = {'pip': .5, 'duva': .8, 'tut': .55, 'vind': .55, 'klick': .8, 'tuut': .5, 'klocka': .5, 'plong': .7, 'klunk': .9, 'svep': .7, 'fras': .6}
+FX_NIVA = {'pip': .5, 'duva': .8, 'tut': .55, 'vind': .55, 'klick': .8, 'tuut': .2, 'klocka': .5, 'plong': .7, 'klunk': .9, 'svep': .7, 'fras': .6}
 
 
 # ------------------------------------------------------------------ musiken under
@@ -261,26 +308,31 @@ def lufs(a):
 
 
 # ------------------------------------------------------------------ ett klipp
-def inspelning(sprak, id, i):
+def inspelning(id, i):
     for x in ('wav', 'mp3', 'm4a', 'ogg'):
-        f = os.path.join(INSPELAT, sprak, f'{id}_{i}.{x}')
+        f = os.path.join(INSPELAT, f'{id}_{i}.{x}')
         if os.path.exists(f): return f
 
 
-def bygg(k, sprak, motor, ljud):
+def bygg(k, motor, ljud):
     global rng
     rng = A.rng = np.random.default_rng(int(slump(k['id']) * 1e9)); bed = k['badd']; t = .75 if bed and bed != 'ackord' else .28 if bed else .06
     tal = np.zeros(1); eff = np.zeros(1); fore = None; nr = 0
-    for vem, text in k[sprak]:
+    for vem, text in k['rader']:
         if vem == '*':
             if not isinstance(text, str): t += text; continue
             a = A.norm(FX[text]()) * .5 * FX_NIVA.get(text, 1.); eff = lagg(eff, a, t); t += {'vind': .7, 'fras': .2, 'svep': .5, 'klocka': .8, 'plong': 1.25}.get(text, len(a) / SR + .08 if text not in ('tut', 'duva') else 1.45 if text == 'duva' else .6); fore = None; continue
-        nr += 1; egen = inspelning(sprak, k['id'], nr)
+        nr += 1; egen = inspelning(k['id'], nr)
         if fore and fore != vem: t += .12
+        if motor == 'vox' and not egen:
+            f = ljud[vem, text]
+            if vem == 'kor': a = ihop(f, k['id'])
+            else: a, sr = las(f[0]); a = vrid(framat(putsa(a, sr), sr), sr, 1.)
+            u = len(a) / SR; rep = latt(vem, a); tal = lagg(tal, rep / talniva(rep) * .1 * {'kor': 1.05, 'gosta': .9}.get(vem, 1.), max(t, 0)); t += u; fore = vem; continue
         delar = [egen] if egen else [ljud[vem, m] for m in meningar(text)]
         rep = np.zeros(1); u = 0.
         for m, f in enumerate(delar):
-            a, sr = las(f); a = putsa(a, sr); a = vrid(a, sr, 1. if egen else ROSTER[motor][sprak][vem][1], .012 if vem == 'dj' and not egen else 0.)
+            a, sr = las(f); a = putsa(a, sr); a = vrid(a, sr, 1. if egen else ROSTER[motor][vem][1], .012 if vem == 'dj' and not egen else 0.)
             rep = lagg(rep, a / rms(a) * .1, u); u += len(a) / SR + PAUS[vem] * (.75 + .6 * slump(k['id'], nr, m))
         rep = karaktar(vem, rep); tal = lagg(tal, rep / talniva(rep) * .1 * {'kor': 1.1, 'gosta': .95}.get(vem, 1.), t); t += u; fore = vem
     slut = t
@@ -288,7 +340,7 @@ def bygg(k, sprak, motor, ljud):
         b, hit = badd(bed, slut - .05 if bed != 'ackord' else slut); n = max(len(b), len(tal), len(eff)); tal = np.pad(tal, (0, n - len(tal)))
         e = np.clip(folj(tal, 25, 260) / .08, 0, 1); b = np.pad(b, (0, n - len(b))) * (.5 - .36 * e) * np.interp(np.arange(n) / SR, [0, slut, slut + 1.7], [1, .8, 0]); mix = tal + b
     else: mix = tal
-    mix = lagg(mix, eff * .8, 0); mix = filt(mix, band(65, 9800, 2)); mix = komp(mix, -20, 2.5, 8, 160)
+    mix = lagg(mix, eff * .8, 0); mix = filt(mix, band(65, 14000 if motor == 'vox' else 9800, 2)); mix = komp(mix, -20, 2.5, 8, 160)
     n = np.flatnonzero(np.abs(mix) > .0025 * np.abs(mix).max())[-1] + 1; mix = mix[:n]; f = int(.04 * SR); mix[-f:] *= np.linspace(1, 0, f); mix[:200] *= np.linspace(0, 1, 200)
     for _ in range(3): mix = tak(mix * db(MAL_LUFS - lufs(mix)))
     return mix
@@ -302,51 +354,52 @@ def skriv(a, f, q='3'):
     subprocess.run(['ffmpeg', '-y', '-v', 'error', '-i', tmp, *kod, f], check=True); os.remove(tmp)
 
 
-def prov(ut, sprak):
+def prov(ut):
     """Två minuter radio som det låter i spelet: slutet på en låt, en paus, och Ronny över introt på nästa"""
     las_ = lambda p: np.frombuffer(subprocess.run(['ffmpeg', '-v', 'error', '-i', p, '-f', 's16le', '-ac', '2', '-ar', str(SR), '-'], check=True, capture_output=True).stdout, '<i2').reshape(-1, 2) / 32768.
     m = {d['file']: d['gain'] for d in json.load(open(os.path.join(ROT, 'data', 'music.json'), encoding='utf-8'))}; lat = lambda f: las_(os.path.join(ROT, 'assets', 'music', f)) * db(m[f])
     a = lat('hagel_lofi.ogg')[-12 * SR:]; b = lat('slask.ogg')[:22 * SR]; o = np.zeros((SR * 200, 2)); a[:SR] *= np.linspace(0, 1, SR)[:, None]; o[:len(a)] += a; t = len(a) / SR + .25
     ids = ['j_sitter', 'l_hagel', 'i_gosta1', 'r_hotell', 'i_pist', 'r_gnag', 'd_unders', 'd_mandag']
     for i in ids:
-        k = las_(os.path.join(ROT, 'assets', 'radio', sprak, i + '.ogg')); n = int(t * SR); o[n:n + len(k)] += k; sist = t; t += len(k) / SR + .35
+        k = las_(os.path.join(ROT, 'assets', 'radio', i + '.ogg')); n = int(t * SR); o[n:n + len(k)] += k; sist = t; t += len(k) / SR + .35
     s = max(sist, t - .35 - 4.5); g = np.interp(np.arange(len(b)) / SR + s, [t - .35, t + .85], [db(-15), 1])[:, None]; b[-3 * SR:] *= np.linspace(1, 0, 3 * SR)[:, None]; n = int(s * SR); o[n:n + len(b)] += b * g; o = o[:n + len(b)]
     skriv(o * min(1, TOPP / np.abs(o).max()), ut); print(f'{len(o) / SR:.1f} s -> {ut}')
 
 
 def main():
-    p = argparse.ArgumentParser(); p.add_argument('--rost', default='windows', choices=list(ROSTER)); p.add_argument('--sprak', default='sv,en'); p.add_argument('--bara', default=''); p.add_argument('--ut', default='', help='mapp för lösa mp3 i stället för spelet'); p.add_argument('--manus', default='', help='skriv manuset som md'); p.add_argument('--prov', default='', help='skriv en radiopaus med musik runt (--sprak väljer språk)'); o = p.parse_args()
-    if o.prov: prov(o.prov, o.sprak.split(',')[0]); return
+    p = argparse.ArgumentParser(); p.add_argument('--rost', default='vox', choices=['vox', *ROSTER]); p.add_argument('--klara', action='store_true', help='gör inga nya repliker'); p.add_argument('--bara', default=''); p.add_argument('--ut', default='', help='mapp för lösa mp3 i stället för spelet'); p.add_argument('--manus', default='', help='skriv manuset som md'); p.add_argument('--prov', default='', help='skriv en radiopaus med musik runt'); p.add_argument('--val', default='', help='prova ett annat förslag: hot=hot_b,rob=rob_b,kor=b'); o = p.parse_args()
+    for x in filter(None, o.val.split(',')):
+        a, b = x.split('=')
+        if a == 'kor': roster.KORVAL = b
+        else: roster.VAL[a] = b
+    if o.prov: prov(o.prov); return
     if o.manus: skriv_manus(o.manus); return
     val = [k for k in manus.KLIPP if not o.bara or k['id'] in o.bara.split(',')]; langd = {}
-    for s in o.sprak.split(','):
-        ut = o.ut or os.path.join(ROT, 'assets', 'radio', s); os.makedirs(ut, exist_ok=True)
-        rader = [(v, m) for k in val for v, t in k[s] if v != '*' for m in meningar(t)]; ljud = syntes(rader, o.rost, s)
-        for k in val:
-            a = bygg(k, s, o.rost, ljud); langd.setdefault(k['id'], {})[s] = round(len(a) / SR, 2)
-            skriv(a, os.path.join(ut, f"v_radio_{k['id']}_{s}.mp3" if o.ut else k['id'] + '.ogg'))
-            print(f"{s} {k['id']:12} {len(a) / SR:5.1f} s  {lufs(a):6.1f} LUFS  topp {20 * np.log10(np.abs(a).max()):5.1f} dB", flush=True)
+    ut = o.ut or os.path.join(ROT, 'assets', 'radio'); os.makedirs(ut, exist_ok=True)
+    rader = [(v, m) for k in val for v, t in k['rader'] if v != '*' for m in ([t] if o.rost == 'vox' else meningar(t))]; ljud = syntes_vox(rader, not o.klara) if o.rost == 'vox' else syntes(rader, o.rost)
+    for k in val:
+        if o.rost == 'vox' and any(inte_klar(f) for v, t in k['rader'] if v != '*' for f in ljud[v, t]): print(f"{k['id']:12} väntar på repliker"); continue
+        a = bygg(k, o.rost, ljud); langd[k['id']] = round(len(a) / SR, 2)
+        skriv(a, os.path.join(ut, f"v_radio_{k['id']}.mp3" if o.ut else k['id'] + '.ogg'))
+        print(f"{k['id']:12} {len(a) / SR:5.1f} s  {lufs(a):6.1f} LUFS  topp {20 * np.log10(np.abs(a).max()):5.1f} dB", flush=True)
     if o.ut: return
     f = os.path.join(ROT, 'data', 'radio.json'); gammal = {c['id']: c for c in json.load(open(f, encoding='utf-8'))['clips']} if os.path.exists(f) else {}
     clips = []
     for k in manus.KLIPP:
-        l = {**gammal.get(k['id'], {}).get('len', {}), **langd.get(k['id'], {})}
-        clips.append({'id': k['id'], 'kind': k['sort'], 'who': next(v for v, _ in k['sv'] if v != '*'), 'course': k['villkor'].get('bana', ''), 'song': k['villkor'].get('lat', ''), 'after': k['villkor'].get('efter', ''), 'len': l})
+        clips.append({'id': k['id'], 'kind': k['sort'], 'who': next(v for v, _ in k['rader'] if v != '*'), 'course': k['villkor'].get('bana', ''), 'song': k['villkor'].get('lat', ''), 'after': k['villkor'].get('efter', ''), 'len': langd.get(k['id'], gammal.get(k['id'], {}).get('len', 0))})
     json.dump({'station': manus.STATION, 'freq': manus.FREKVENS, 'voices': o.rost, 'clips': clips}, open(f, 'w', encoding='utf-8', newline='\n'), ensure_ascii=False, indent=1)
 
 
 def skriv_manus(f):
-    namn = {'dj': 'Ronny', 'rek': 'Reklamrösten', 'korv': 'Korv-Göte', 'hot': 'Receptionen', 'gosta': 'Gösta', 'rob': 'Pistsystemet', 'kor': 'Kören'}; rub = {'jingel': 'Jinglar', 'prat': 'Ronny Halka', 'reklam': 'Reklam', 'info': 'Information och lyssnare'}
-    o = [f'# {manus.STATION} {manus.FREKVENS}', '', '*Den sitter där den sitter.*', '', 'Programledare: Ronny Halka. Trött, kaxig, lite på lyset, och helt såld på åkarna. Bor i skidförrådet.', '', f'{len(manus.KLIPP)} klipp, svenska först och engelska under.', '']
+    namn = {'dj': 'Ronny', 'rek': 'Reklamrösten', 'korv': 'Korv-Göte', 'hot': 'Receptionen', 'gosta': 'Gösta', 'rob': 'Pistrapporten', 'kor': 'Gänget'}; rub = {'jingel': 'Jinglar', 'prat': 'Ronny Halka', 'reklam': 'Reklam', 'info': 'Information och lyssnare'}
+    o = [f'# {manus.STATION} {manus.FREKVENS}', '', '*Den sitter där den sitter.*', '', 'Programledare: Ronny Halka. Trött, kaxig, lite på lyset, och helt såld på åkarna. Bor i skidförrådet.', '', f'{len(manus.KLIPP)} klipp.', '']
     for s, r in rub.items():
         o += [f'## {r}', '']
         for k in manus.KLIPP:
             if k['sort'] != s: continue
             v = k['villkor']; o += [f"### {k['id']}" + (f"  (bara på {v['bana']})" if 'bana' in v else f"  (bara efter {'egen låt' if v['lat'] == 'own' else v['lat']})" if 'lat' in v else ''), '']
-            for sp in ('sv', 'en'):
-                o += [f'**{sp.upper()}**  ']
-                for vem, t in k[sp]: o += [f'*({t})*  ' if vem == '*' and isinstance(t, str) else '*(paus)*  ' if vem == '*' else f'{namn[vem]}: {t}  ']
-                o += ['']
+            for vem, t in k['rader']: o += [f'*({t})*  ' if vem == '*' and isinstance(t, str) else '*(paus)*  ' if vem == '*' else f'{namn[vem]}: {t}  ']
+            o += ['']
     open(f, 'w', encoding='utf-8', newline='\n').write('\n'.join(o))
 
 
