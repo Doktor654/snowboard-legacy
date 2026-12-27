@@ -15,7 +15,7 @@ void fragment() {
 	vec4 t = texture(tex, UV);
 	vec3 c = mix(color, tip, COLOR.g) * COLOR.r * t.rgb * gain;
 	ALBEDO = c;
-	ROUGHNESS = 0.52; SPECULAR = 0.22;
+	ROUGHNESS = 0.63; SPECULAR = 0.22; // 0.63 har bara hår: tuschen känner igen det på det
 	vec3 n = FRONT_FACING ? NORMAL : -NORMAL;
 	NORMAL = n;
 	float rim = pow(1.0 - clamp(dot(n, VIEW), 0.0, 1.0), 3.0);
