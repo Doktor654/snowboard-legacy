@@ -10,6 +10,6 @@ func run() -> void:
 	r.talk(c); await secs(0.6); await shot("v_radio_skylt")
 	r.cut(); await secs(0.4)
 	main.menu.open_pause(); main.menu.front.visit("settings"); await get_tree().create_timer(0.5).timeout
-	(main.menu._list.get_children().filter(func(x: Button) -> bool: return x.text.begins_with("Radio language"))[0] as Button).grab_focus()
+	(main.menu._list.get_children().filter(func(x: Button) -> bool: return x.text.begins_with("Radio"))[0] as Button).grab_focus()
 	await get_tree().create_timer(0.3).timeout; await shot("v_radio_meny")
 	main.menu.close()

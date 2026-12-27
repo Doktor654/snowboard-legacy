@@ -65,7 +65,7 @@ func run() -> void:
 	chest = v.skel.global_transform * v.skel.get_bone_global_pose(v.skel.find_bone("chest")).origin
 	check(b.global_position.distance_to(chest) < 0.8, "och följer med i åket")
 	# radion och spelets jukebox tiger
-	snd.radio._heard = 999.0; snd.radio._played = 99.0; j.finished.emit(); snd.radio.taste(true); await get_tree().process_frame
+	snd.radio._heard = 999.0; snd.radio._played = 99.0; j.finished.emit(); snd.radio.taste(); await get_tree().process_frame
 	check(not snd.radio.on and j.stream_paused and players() == 1, "radion och spelets nästa låt håller tyst")
 	check(hud._song.title.text == b.now.title, "och skylten fortsätter visa lådans låt")
 	# styrkorset

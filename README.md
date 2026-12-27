@@ -34,13 +34,13 @@ Tangentbord: WASD, IJKL (höger spak), Q/E, U (RB), Space, F, T, R, Esc.
 
 ## Radio Skavsår 97,4
 
-Ronny Halka, reklam och en lyssnare i liften mellan låtarna, ungefär varannan gång en låt tar slut. Volym, av och språk
+Ronny Halka, reklam och en lyssnare i liften mellan låtarna, ungefär varannan gång en låt tar slut. Alla pratar svenska. Volym och av
 finns i Settings. Nästa låt på styrkorset hoppar över pratet.
 
-- Texten finns i `tools/radio/manus.py`. Bygg om med `python tools/make_radio.py`, eller bara ett klipp: `--bara r_korv --sprak sv`.
-- Egna inspelningar går före datorrösten: `tools/radio/inspelat/sv/r_korv_1.wav` är första repliken i klippet r_korv.
-- Andra röster: `python tools/make_radio.py --rost piper` med modellerna i `.voices/`.
-- Rösterna är nu ett utkast med rösterna i Windows. Byt dem innan spelet sprids.
+- Texten finns i `tools/radio/manus.py`. Bygg om med `python tools/make_radio.py`, eller bara ett klipp: `--bara r_korv`.
+- Rösterna är gjorda med VoxCPM2 (Apache 2.0). Modellen, förlagorna och alla repliker ligger utanför git i `snowboard-roster` i hemmappen (eller där `SKAVSAR_ROSTER` pekar). Vem som låter hur står i `tools/radio/roster.py`. Bara nya repliker görs om, och det går att avbryta och fortsätta.
+- Egna inspelningar går före datorrösten: `tools/radio/inspelat/r_korv_1.wav` är första repliken i klippet r_korv.
+- Reserv: `--rost piper` med modellerna i `.voices/`, eller `--rost windows`. Klipp med rösterna i Windows får inte spridas.
 
 ## Boomboxen
 
