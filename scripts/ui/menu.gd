@@ -171,6 +171,7 @@ func show_front(id: String) -> void:
 
 ## Tomt bord inför nästa sida
 func _clean() -> void:
+	_list.scale = Vector2.ONE
 	_clear(_list)
 	_list.modulate.a = 1.0
 	_page.visible = false
@@ -436,6 +437,8 @@ func _settings() -> void:
 	_list.add_child(_opt("Graffiti trails", func() -> String: return "On" if Game.data.graffiti else "Off", func(_d: int) -> void: Game.data.graffiti = not Game.data.graffiti; graffiti.enable(Game.data.graffiti)))
 	_list.add_child(_opt("Other riders", func() -> String: return "On" if Game.data.riders else "Off", func(_d: int) -> void: Game.data.riders = not Game.data.riders; rivals.enable(Game.data.riders)))
 	_list.add_child(_opt("Fullscreen", func() -> String: return "On" if Game.data.fullscreen else "Off", func(_d: int) -> void: Game.data.fullscreen = not Game.data.fullscreen; Game.apply_window()))
+	_list.add_child(_opt("Radio", func() -> String: return "%d" % roundi(Game.data.radio * 10) if Game.data.radio > 0.05 else "Off", func(d: int) -> void: Game.data.radio = clampf(Game.data.radio + d * 0.1, 0, 1); sound.apply_volumes(); sound.radio.taste()))
+	_list.add_child(_opt("Radio language", func() -> String: return Radio.LANGS[Game.data.radio_lang], func(d: int) -> void: Game.data.radio_lang = Radio.step_lang(d); sound.radio.taste(true)))
 	_list.add_child(_btn("Next song", func() -> void: sound.music.next(); _songs(), 36))
 	_list.add_child(_btn("Songs and credits", _songs, 36))
 	_list.add_child(_btn("Done", _back, 36))
@@ -446,7 +449,9 @@ func _settings() -> void:
 ## Långa listor flyttas upp så att sista raden syns
 func _fit() -> void:
 	_list.reset_size()
-	_list.position = Vector2(120, clampf(_root.size.y - 72.0 - _list.get_combined_minimum_size().y, 176.0, 270.0))
+	var h := _list.get_combined_minimum_size().y; var room := _root.size.y - 72.0 - 176.0
+	_list.scale = Vector2.ONE * minf(1.0, room / h) # fler rader än som får plats krymper lite
+	_list.position = Vector2(120, clampf(_root.size.y - 72.0 - h, 176.0, 270.0))
 
 
 ## Låtlistan med upphov och licens. Den som spelas nu är röd.
