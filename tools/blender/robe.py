@@ -244,6 +244,11 @@ def main(what):
         y0 = -.875 if arm[f.vertices[0]] else 1.6
         k = int(np.abs(np.array(f.normal)).argmax()); i, j = [(1, 2), (0, 2), (0, 1)][k]
         for l in f.loop_indices: c = me.vertices[me.loops[l].vertex_index].co; uv[l].uv = ((c[i] + k * .37) / 1.6, (c[j] + y0 + (0 if y0 < 0 and k < 2 else k * .21)) / 1.6)
+    bz = sum(len(p['v']) for p in P[:-4]); [me.materials.append(bpy.data.materials.get(x) or bpy.data.materials.new(x)) for x in ('skort', 'skarp')]; k, k2, rb = (me.materials.find(x) for x in ('skort', 'skarp', 'robe'))  # skörtet under skärpet får ett eget lager: axelremmar behöver bara gå utanpå överdelen
+    for f in me.polygons:
+        if f.material_index != rb: continue
+        if f.vertices[0] >= bz: f.material_index = k2  # skärp, knut och ändar
+        elif not arm[f.vertices[0]] and max(me.vertices[i].co.z for i in f.vertices) < 1.016: f.material_index = k
     for n, L in F:
         tailor.ao(L, [bp] + P[:2], n=14)
         for x in L: x['ao'] = np.maximum(x['ao'], .35)

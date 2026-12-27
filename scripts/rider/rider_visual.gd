@@ -499,7 +499,7 @@ func _process(dt: float) -> void:
 	mats["pants"].set_shader_parameter("wind", wind)
 	mats["under"].set_shader_parameter("wind", wind)
 	mats["buff"].set_shader_parameter("wind", wind)
-	if robe: _mat("robe", "wind", wind); _mat("krage", "wind", wind)
+	if robe: _mat("robe", "wind", wind); _mat("skort", "wind", wind); _mat("skarp", "wind", wind); _mat("krage", "wind", wind)
 
 
 ## Vägd summa av alla poser. Poserna ligger på samma halvklot (_align), så summan är alltid

@@ -154,7 +154,7 @@ func _solve(dt: float, turn: Quaternion, snap: bool) -> void:
 			if over > 0.0:
 				e *= 0.5 * over / l; _p[j][c] += e; _p[j][c + 1] -= e
 	for c in _n: # ut ur benen
-		var a := hip * _p0[c]; var add := 0.022 if c >= ENDS else 0.0
+		var a := hip * _p0[c]; var add := (0.050 if _v.parts.sag.visible else 0.022) if c >= ENDS else 0.0
 		for side in 2:
 			if side != _side(c) and c != 4 and c < ENDS: continue
 			var m := _out((a + _p[0][c]) * 0.5, th[side], kn[side], THIGH_R, add)

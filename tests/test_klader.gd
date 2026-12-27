@@ -56,7 +56,7 @@ func state(v: RiderVisual = null) -> Dictionary:
 	var d := {}
 	if v == null: v = main.vis
 	for n: String in v.mats:
-		if n in ["robe", "krage", "huva_in", "pals", "hatt", "marke", "under_in"]: continue
+		if n in ["robe", "skort", "skarp", "krage", "huva_in", "pals", "hatt", "marke", "under_in"]: continue
 		var m: ShaderMaterial = v.mats[n]
 		for u: Dictionary in m.shader.get_shader_uniform_list(): if u.name != "wind": d[n + "." + u.name] = m.get_shader_parameter(u.name)
 	for n: String in v.parts:

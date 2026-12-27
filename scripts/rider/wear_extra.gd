@@ -3,7 +3,7 @@ extends RefCounted
 ## Badrocken och björnfittan. De ligger i robe.glb och läses in först när någon tar på sig dem.
 
 const MODEL := "res://assets/models/robe.glb"
-const LAGER := {"robe": 0.012, "krage": 0.024, "huva_in": 0.026} ## som jackan och huvan i RiderVisual.LAYER: axelremmar (0.017) går under kragen
+const LAGER := {"robe": 0.012, "skort": 0.018, "skarp": 0.035, "krage": 0.024, "huva_in": 0.026} ## som jackan och huvan i RiderVisual.LAYER: axelremmar (0.017) går under kragen
 
 
 static func wants(it: Dictionary) -> bool:
@@ -65,7 +65,7 @@ static func _material(n: String) -> ShaderMaterial:
 		for k: Array in [["rough", 0.95], ["cloth", true], ["detail", load(RiderVisual.TEX + "v_twill.png")], ["detail_scale", 20.0], ["detail_amt", 0.6], ["rib_tex", load(RiderVisual.TEX + "v_rib.png")], ["rib_scale", 60.0], ["rib_own", 1.0], ["worn", 0.15],
 				["stitch_amt", 0.4], ["wear_tex", load(RiderVisual.TEX + "wear.png")]]:
 			m.set_shader_parameter(k[0], k[1])
-	if n in ["robe", "krage"]:
+	if n in ["robe", "skort", "skarp", "krage"]:
 		var terry: Texture2D = load(RiderVisual.TEX + "v_terry.png")
 		for k: Array in [["rough", 1.0], ["flutter", 0.0022], ["cloth", true], ["detail", terry], ["detail_scale", 9.0], ["detail_amt", 0.9], ["rib_tex", terry], ["rib_scale", 9.0], ["rib_own", 1.0], ["worn", 0.10],
 				["stitch_amt", 0.35], ["wear_tex", load(RiderVisual.TEX + "wear.png")], ["lager", LAGER[n]]]:
@@ -78,11 +78,12 @@ static func paint(v: RiderVisual, it: Dictionary) -> void:
 	if it.jacket.get("mesh", "") == "robe":
 		var hoodie: bool = it.under.mesh == "hoodie"
 		var col := Color(it.jacket.color)
-		for n: String in ["robe", "krage"]:
+		for n: String in ["robe", "skort", "skarp", "krage"]:
 			v._print(n, it.jacket, "jacket")
 			v._mat(n, "rib_tint", Color(it.jacket.get("trim", it.jacket.color)))
 			v._mat(n, "stitch", col.lightened(0.2) if col.get_luminance() < 0.35 else col.darkened(0.2))
-		for n: String in ["robe", "krage"]: v._mat(n, "under", hoodie) # huvan ligger där kragen annars står
+		v._mat("skarp", "lager", 0.055 if v.parts.sag.visible else LAGER.skarp) # hängbyxan buktar mer i knät
+		for n: String in ["robe", "skort", "skarp", "krage"]: v._mat(n, "under", hoodie) # huvan ligger där kragen annars står
 		# tröjan i halsöppningen: samma färg och tryck som den riktiga
 		var inner: ShaderMaterial = (v.mats["under"] as ShaderMaterial).duplicate()
 		inner.set_shader_parameter("under", false); inner.set_shader_parameter("lager", 0.0)
