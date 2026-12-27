@@ -67,6 +67,7 @@ Tryck **F1** i spelet, dra i värdet och spara. Panelen sparar för dig. Standar
 | För tecknat / för tjock tusch | av i Settings → Cartoon / `STYLE.ink_width` i `scripts/world/comic.gd` ner |
 | Graffitin kommer för sent / försvinner för fort | `graffiti_streak` ner / `graffiti_life` upp (F1 → Graffiti) |
 | Kameran för nära / för stel | `cam_distance` upp / `cam_follow` ner |
+| Kameran dunsar för mycket / för lite | Settings → Juice, eller `cam_juice_land` och `cam_juice_nod` |
 
 ## Verktyg
 

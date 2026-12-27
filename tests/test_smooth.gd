@@ -15,7 +15,7 @@ func _process(_d: float) -> void:
 	var c: Camera3D = main.cam
 	_p.append(c.global_transform.affine_inverse() * main.vis.global_position)
 	if _p.size() > 3: _p.pop_front()
-	if _p.size() == 3 and _since > 8: # själva nedslaget räknas inte, det ska kännas
+	if _p.size() == 3 and _since > (14 if main.cam.juice.dip.x > 0.05 else 8): # själva nedslaget och kamerans duns (0,1 s) räknas inte, det ska kännas
 		var j := (_p[2] - _p[1] * 2.0 + _p[0]).length() * 100.0
 		var k: String = RiderBody.State.keys()[_st]
 		if j > _worst.get(k, 0.0):

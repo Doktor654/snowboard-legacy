@@ -439,6 +439,7 @@ func _settings() -> void:
 	_list.add_child(_opt("Fullscreen", func() -> String: return "On" if Game.data.fullscreen else "Off", func(_d: int) -> void: Game.data.fullscreen = not Game.data.fullscreen; Game.apply_window()))
 	_list.add_child(_opt("Radio", func() -> String: return "%d" % roundi(Game.data.radio * 10) if Game.data.radio > 0.05 else "Off", func(d: int) -> void: Game.data.radio = clampf(Game.data.radio + d * 0.1, 0, 1); sound.apply_volumes(); sound.radio.taste()))
 	_list.add_child(_opt("Radio language", func() -> String: return Radio.LANGS[Game.data.radio_lang], func(d: int) -> void: Game.data.radio_lang = Radio.step_lang(d); sound.radio.taste(true)))
+	_list.add_child(_opt("Juice", func() -> String: return CameraJuice.LEVELS[Game.data.juice], func(d: int) -> void: Game.data.juice = posmod(Game.data.juice + d, 3)))
 	_list.add_child(_btn("Next song", func() -> void: sound.music.next(); _songs(), 36))
 	_list.add_child(_btn("Songs and credits", _songs, 36))
 	_list.add_child(_btn("Done", _back, 36))
