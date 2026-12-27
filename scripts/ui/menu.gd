@@ -11,6 +11,7 @@ var atmo: Atmosphere
 var graffiti: Graffiti
 var comic: Comic
 var fps: FpsLabel
+var ghost: Ghost
 var rivals: Rivals
 var contest: Contest
 var hud: Hud
@@ -232,6 +233,7 @@ func big_button(t: String) -> Button:
 
 
 func _clear(n: Node) -> void:
+	if n == _list: _list.add_theme_constant_override("separation", 6)
 	for c in n.get_children():
 		n.remove_child(c)
 		c.queue_free()
@@ -340,8 +342,8 @@ func _overview() -> void:
 	g.add_theme_constant_override("h_separation", 14); g.add_theme_constant_override("v_separation", 3)
 	_page.body.add_child(g)
 	for a: Array in [["Left stick", "Turn, spin, flip, balance"], ["{A}", "Hold and let go to ollie"], ["Stick up / down", "Tuck / brake"], ["{B}", "Revert to switch"],
-			["Right stick in air", "Grab, let go to land"], ["{RT} / {LT} on snow", "Butter: nose / tail, stick spins"], ["{LT} / {RT}", "Tweak a grab, turn on a rail"], ["{Back}", "Set session marker"], ["{Y}", "Back to marker"],
-			["Right stick on snow", "Look around"], ["{RB} + right stick", "Harder grabs"], ["{RB} in a turn", "Lay it down in the snow"], ["{RB} + brake", "Slash"], ["{RB} over a pipe edge", "Handplant"], ["Stick up / down on rail", "Nose or tail"], ["{Start} / F1", "Pause / tuning panel"]]:
+			["Right stick in air", "Grab, let go to land"], ["{RT} / {LT} on snow", "Butter: nose / tail, stick spins"], ["{LT} / {RT}", "Tweak a grab, turn on a rail"], ["{Back} / {Y}", "Set / back to marker"],
+			["Right stick on snow", "Look around"], ["{RB} + right stick", "Harder grabs"], ["{RB} in a turn", "Lay it down in the snow"], ["{RB} + brake", "Slash"], ["{RB} over a pipe edge", "Handplant"], ["Stick up / down on rail", "Nose or tail"], ["{Start} / F1", "Pause / tuning panel"], ["D-pad left", "Watch your last big trick"]]:
 		var p := PanelContainer.new(); p.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		var st := Style.box(Style.INK, Style.INK, 0, 9, 10); st.content_margin_top = 1; st.content_margin_bottom = 2
 		p.add_theme_stylebox_override("panel", st); p.add_child(Pad.label(a[0], 21, Style.PAPER))
@@ -445,6 +447,7 @@ func _settings() -> void:
 	_list.add_child(_opt("Graffiti trails", func() -> String: return "On" if Game.data.graffiti else "Off", func(_d: int) -> void: Game.data.graffiti = not Game.data.graffiti; graffiti.enable(Game.data.graffiti)))
 	_list.add_child(_opt("Other riders", func() -> String: return "On" if Game.data.riders else "Off", func(_d: int) -> void: Game.data.riders = not Game.data.riders; rivals.enable(Game.data.riders)))
 	_list.add_child(_opt("Fullscreen", func() -> String: return "On" if Game.data.fullscreen else "Off", func(_d: int) -> void: Game.data.fullscreen = not Game.data.fullscreen; Game.apply_window()))
+	_list.add_child(_opt("Ghost run", func() -> String: return "On" if Game.data.ghost else "Off", func(_d: int) -> void: Game.data.ghost = not Game.data.ghost; ghost.enable(Game.data.ghost)))
 	_list.add_child(_opt("Radio", func() -> String: return "%d" % roundi(Game.data.radio * 10) if Game.data.radio > 0.05 else "Off", func(d: int) -> void: Game.data.radio = clampf(Game.data.radio + d * 0.1, 0, 1); sound.apply_volumes(); sound.radio.taste()))
 	_list.add_child(_opt("Radio language", func() -> String: return Radio.LANGS[Game.data.radio_lang], func(d: int) -> void: Game.data.radio_lang = Radio.step_lang(d); sound.radio.taste(true)))
 	_list.add_child(_btn("Next song", func() -> void: sound.next_song(); _songs(), 36))
@@ -456,6 +459,8 @@ func _settings() -> void:
 
 ## Långa listor flyttas upp så att sista raden syns
 func _fit() -> void:
+	var over := _list.get_combined_minimum_size().y - (_root.size.y - 72.0 - 176.0) # får de ändå inte plats står de tätare
+	if over > 0.0: _list.add_theme_constant_override("separation", maxi(6 - ceili(over / maxi(_list.get_child_count() - 1, 1)), 0))
 	_list.reset_size()
 	var h := _list.get_combined_minimum_size().y; var room := _root.size.y - 72.0 - 176.0
 	_list.scale = Vector2.ONE * minf(1.0, room / h) # fler rader än som får plats krymper lite

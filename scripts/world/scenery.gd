@@ -127,7 +127,7 @@ func plant(trees: Array) -> void:
 		mm.mesh = meshes[key.get_slice("|", 0)]; mm.instance_count = near[key].size()
 		for i in near[key].size(): mm.set_instance_transform(i, near[key][i])
 		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm
-		mi.add_to_group("tree_near")
+		mi.add_to_group("tree_near"); mi.set_meta("trees", near[key]) # filmaren håller kameran borta från dem
 		add_child(mi)
 	var boxes := {}
 	for k: String in TREE_KINDS: boxes[k] = impostor_box(meshes[k])

@@ -21,6 +21,9 @@ var scenery: Scenery
 var rivals: Rivals
 var contest: Contest
 var fps: FpsLabel
+var recorder: RideRecorder
+var film: Film
+var ghost: Ghost
 var riders := -1 ## Andra åkare i tester: antal, -1 = som inställningen (tester börjar tomma)
 
 
@@ -90,6 +93,13 @@ func _ready() -> void:
 		var flag := MarkerFlag.new()
 		add_child(flag)
 		session.marker_changed.connect(flag.place)
+		recorder = RideRecorder.new(); add_child(recorder) # sist, efter att åkaren ritats
+		recorder.setup(rider, vis, session.tracker, rails)
+		film = Film.new(); add_child(film)
+		film.setup(self, recorder, fx)
+		ghost = Ghost.new(); add_child(ghost)
+		ghost.setup(self, recorder)
+		menu.ghost = ghost
 		if not Game.testing:
 			Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
 		menu.start.call_deferred()
