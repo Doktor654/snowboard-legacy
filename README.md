@@ -30,6 +30,16 @@ Tangentbord: WASD, IJKL (höger spak), Q/E, U (RB), Space, F, T, R, Esc.
 - **Slaskköping by Night:** street i stan på natten.
 - **Berget:** 1 400 m opistat med djupsnö. Kuddar till vänster, ravin i mitten, lugnt till höger, sedan klippan, skogen och hoppet över stugan. I slutet av ravinen finns en hemlig snötunnel på höger sida.
 
+## Radio Skavsår 97,4
+
+Ronny Halka, reklam och en lyssnare i liften mellan låtarna, ungefär varannan gång en låt tar slut. Volym, av och språk
+finns i Settings. Nästa låt på styrkorset hoppar över pratet.
+
+- Texten finns i `tools/radio/manus.py`. Bygg om med `python tools/make_radio.py`, eller bara ett klipp: `--bara r_korv --sprak sv`.
+- Egna inspelningar går före datorrösten: `tools/radio/inspelat/sv/r_korv_1.wav` är första repliken i klippet r_korv.
+- Andra röster: `python tools/make_radio.py --rost piper` med modellerna i `.voices/`.
+- Rösterna är nu ett utkast med rösterna i Windows. Byt dem innan spelet sprids.
+
 ## Om känslan är fel
 
 Tryck **F1** i spelet, dra i värdet och spara. Panelen sparar för dig. Standardvärdena finns i

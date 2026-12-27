@@ -2,6 +2,7 @@
 .export_templates/
 build/
 shots/
+.voices/
 *.blend1
 __pycache__/
 *.tmp

@@ -9,13 +9,14 @@ var _loops := {}
 var _vol := {}
 var _shots := {}
 var music: Jukebox
+var radio: Radio
 var duck := 0.0 ## 1 = pausad: dämpa världen
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	add_to_group("sound")
-	for n: String in ["Sfx", "Music"]:
+	for n: String in ["Sfx", "Music", "Radio"]:
 		if AudioServer.get_bus_index(n) < 0:
 			AudioServer.add_bus()
 			AudioServer.set_bus_name(AudioServer.bus_count - 1, n)
@@ -33,12 +34,16 @@ func _ready() -> void:
 		_shots[n].max_polyphony = 3
 	music = Jukebox.new()
 	add_child(music)
+	radio = Radio.new()
+	add_child(radio)
+	radio.setup(music)
 	apply_volumes()
 	music.start()
 
 
 func silence() -> void:
 	set_process(false)
+	radio.silence()
 	music.silence()
 	for p in get_children():
 		if p is AudioStreamPlayer:
@@ -56,6 +61,7 @@ func _player(s: AudioStream, bus: String) -> AudioStreamPlayer:
 func apply_volumes() -> void:
 	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Sfx"), linear_to_db(maxf(Game.data.sfx, 0.0001)))
 	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Music"), linear_to_db(maxf(Game.data.music * 0.7, 0.0001)))
+	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Radio"), linear_to_db(maxf(Game.data.radio * 0.7, 0.0001)))
 
 
 static func music_dir() -> String:
