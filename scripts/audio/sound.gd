@@ -106,6 +106,7 @@ func _process(dt: float) -> void:
 	elif rider.state == RiderBody.State.AIR:
 		g.wind = clampf(0.25 + v * 0.45, 0.0, 0.9)
 	elif rider.state == RiderBody.State.GRIND and rider.grind.rail:
+		Rides.sound(_loops)
 		var rail := rider.grind.rail.kind == GrindRail.Kind.RAIL
 		g["grind_rail" if rail else "grind_box"] = 0.55 if rail else 0.7
 		if Engine.get_process_frames() % 6 == 0:

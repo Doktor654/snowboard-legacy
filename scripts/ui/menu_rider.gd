@@ -35,6 +35,17 @@ func _ready() -> void:
 	force_wind = 0.10
 
 
+## Dörren och de andra sakerna har egen form, så brädan i handen får samma mesh som den på åkaren
+func apply_look(look: Dictionary) -> void:
+	super(look)
+	if _deck == null: return
+	for i in 2:
+		var src: MeshInstance3D = parts[["Board", "Bindings"][i]]; var m: MeshInstance3D = _deck.get_child(i)
+		if m.mesh == src.mesh: continue
+		m.mesh = src.mesh
+		for k in src.mesh.get_surface_count(): m.set_surface_override_material(k, src.get_surface_override_material(k))
+
+
 func hop() -> void:
 	_bump_v = -1.5
 

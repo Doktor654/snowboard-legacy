@@ -9,6 +9,7 @@ uniform float metal = 0.0;
 group_uniforms bend;
 uniform bool bent = false;
 uniform bool stiff = false; // bindningarna böjs inte, de följer med där de är skruvade
+uniform bool turned = false; // saker med spetsig nos vänds ett halvt varv för goofy, se rides.gd
 uniform vec3 curve[33]; // y, z, vinkel runt x, från z = -0.8 till 0.8
 
 vec3 spot(float z) {
@@ -18,6 +19,7 @@ vec3 spot(float z) {
 }
 
 void vertex() {
+	if (turned) { VERTEX.xz = -VERTEX.xz; NORMAL.xz = -NORMAL.xz; }
 	if (bent) {
 		float z0 = stiff ? sign(VERTEX.z) * 0.265 : VERTEX.z;
 		vec3 c = spot(z0);

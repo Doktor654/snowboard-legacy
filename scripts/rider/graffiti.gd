@@ -11,9 +11,11 @@ const WIDE: Array[float] = [0.95, 1.25, 1.50] ## Hela motivets bredd i meter, di
 ## Färg, kontur och detalj per bräda, i samma ordning som Looks "board"
 const PALETTE := [["f04a26", "1b181a", "ffb81c"], ["ffc800", "17151a", "ee3524"], ["ff6f12", "4b2170", "ffc52e"], ["e8500f", "4a1f10", "ffb020"], ["ff2f70", "17131a", "2ec9ee"], ["ffb70f", "2f1f7c", "f0452a"], ["0c9a55", "123a26", "ffb81a"],
 	["ff8512", "2b2a2d", "ffd23c"], ["5a55ff", "121016", "b9c6ff"], ["10b3a4", "17151a", "ff86b4"], ["ff9420", "5b2d12", "34b6e6"], ["ffbe12", "24324d", "ee3f2a"], ["f0301f", "17151a", "46bfea"], ["6fdc12", "42208f", "ff3f92"],
-	["f2441f", "17151a", "ffd9a0"], ["35b2ee", "16264f", "ffe14a"], ["ff8a1f", "1c181a", "ffd54a"], ["ffc21c", "123f2c", "ff7a2e"], ["f22a20", "141216", "8fdcff"], ["12b8a6", "0f3b46", "ffcf3a"], ["2f62ff", "121a4a", "ff4a34"], ["ff3a2a", "17131a", "ffd23c"]]
+	["f2441f", "17151a", "ffd9a0"], ["35b2ee", "16264f", "ffe14a"], ["ff8a1f", "1c181a", "ffd54a"], ["ffc21c", "123f2c", "ff7a2e"], ["f22a20", "141216", "8fdcff"], ["12b8a6", "0f3b46", "ffcf3a"], ["2f62ff", "121a4a", "ff4a34"], ["ff3a2a", "17131a", "ffd23c"],
+	["f0701e", "4a2614", "ffc12e"], ["1fa3a0", "123a3c", "f2b632"], ["f0648c", "2b3f6b", "7fdc7a"], ["ffc21c", "17151a", "ee2f22"]]
 ## Brädor med egna motiv, ritade av tools/graffiti_brands.py. Resten delar på paint_art
-const SHEETS := {14: "paint_slask", 15: "paint_hagel", 16: "paint_gnag", 17: "paint_duva", 18: "paint_fan", 19: "paint_slask", 20: "paint_hagel", 21: "paint_gnag"}
+const SHEETS := {14: "paint_slask", 15: "paint_hagel", 16: "paint_gnag", 17: "paint_duva", 18: "paint_fan", 19: "paint_slask", 20: "paint_hagel", 21: "paint_gnag",
+	22: "paint_tray", 23: "paint_door", 24: "paint_iron", 25: "paint_sign"}
 
 var rider: RiderBody
 var terrain: Terrain

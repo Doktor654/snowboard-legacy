@@ -68,6 +68,7 @@ var _rag_rot: Array[Quaternion] = []
 var _rag_hips := Vector3.ZERO
 var _rag_xf := Transform3D.IDENTITY
 var _t := 0.0
+var ride: Rides ## Något annat än en bräda under fötterna, null = vanlig bräda
 var _spliff: Spliff
 var _bit: MouthBit
 var _lift: Array = [] ## [mesh, form, namn] för tyget under armarna och fållen över låren
@@ -310,6 +311,7 @@ func apply_look(look: Dictionary) -> void:
 		var p := "res://assets/textures/board_%d_%s.png" % [Looks.index("board", look), side]
 		if ResourceLoader.exists(p):
 			_mat("board_" + side, "tex", load(p)); _mat("board_" + side, "use_tex", true)
+	Rides.dress(self, look)
 
 
 ## Färg, helmönster och tryck för ett plagg
@@ -427,7 +429,7 @@ func _bend_board() -> void:
 	var on := absf(f) > 0.0005
 	if not on and _curve.is_empty():
 		return
-	_curve = BoardFlex.table(_model_end(), f, deg_to_rad(Game.tuning.butter_bend)) if on else PackedVector3Array()
+	_curve = BoardFlex.table(_model_end(), f, deg_to_rad(Game.tuning.butter_bend) * (ride.bend if ride else 1.0)) if on else PackedVector3Array()
 	for n in BOARD_MATS:
 		_mat(n, "bent", on)
 		if on: _mat(n, "curve", _curve)
@@ -476,6 +478,7 @@ func _process(dt: float) -> void:
 		else:
 			sum += _w[n]
 	_blend(sum, dt)
+	if ride: ride.follow()
 	_bend_board()
 	if rider and force_pose == "":
 		_place(dt)
@@ -698,6 +701,9 @@ func _grab_target(dt: float) -> void:
 		_grab_pt = Vector3(m.point[0], m.point[1], m.point[2] if lead_l else -m.point[2])
 		_grab_two = m.has("point2")
 		if _grab_two: _grab_pt2 = Vector3(m.point2[0], m.point2[1], m.point2[2] if lead_l else -m.point2[2])
+		if ride:
+			_grab_pt = ride.hand(_grab_pt)
+			if _grab_two: _grab_pt2 = ride.hand(_grab_pt2)
 		if not _curve.is_empty(): _grab_pt = BoardFlex.xf(_curve, _grab_pt.z) * _grab_pt
 	_grab_go = lerpf(_grab_go, 1.0 if on else 0.0, 1.0 - exp(-rider.t.grab_speed * 1.9 * dt))
 	_grab_w = lerpf(_grab_w, _grab_go, 1.0 - exp(-rider.t.grab_speed * 1.9 * dt))
