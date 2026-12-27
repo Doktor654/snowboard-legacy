@@ -236,7 +236,7 @@ func apply_look(look: Dictionary) -> void:
 		"on": show_.append("gog")
 		"up": show_.append("gog_up")
 	var form := {"hat": 1.0 if hat != "" else 0.0, "over": 1.0 if jacket else 0.0, "strap": 1.0 if hat == "" and it.goggles.mesh == "on" else 0.0,
-		"strap_up": 1.0 if hat == "" and it.goggles.mesh == "up" else 0.0, "huva": 1.0 if hood else 0.0}
+		"strap_up": 1.0 if hat == "" and it.goggles.mesh == "up" else 0.0, "huva": 1.0 if hood else 0.0, "hat_bak": 1.0 if hat == "cap_back" else 0.0}
 	if it.buff.mesh == "snus": # överläppen putar ut över prillan
 		form["mun_snus"] = 1.0
 		for n: String in parts:

@@ -54,7 +54,7 @@ func run() -> void:
 
 ## Bakifrån i backen med spelets egen kamera. Filen: [{val, "_goofy", "_s", "_x", "_steer"}, ...]
 func ingame(file: String) -> void:
-	main.panel.visible = false; main.rivals.visible = false
+	DisplayServer.window_set_size(Vector2i(1920, 1080)); main.panel.visible = false; main.rivals.visible = false
 	var i := 0
 	for r: Dictionary in JSON.parse_string(FileAccess.get_file_as_string("res://shots/%s.json" % file)):
 		var look := Looks.DEFAULT.merged(r, true)
