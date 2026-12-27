@@ -11,7 +11,7 @@ var testing := false ## Tester läser och skriver aldrig spelarens filer
 var data := {
 	"challenges": {}, "course": "hill", "best_score": 0, "best_combo": 0,
 	"goofy": false, "music": 0.6, "sfx": 0.9, "rumble": true, "fullscreen": true, "grain": 1.0, "picture": "punchy", "graffiti": true, "toon": true, "riders": true, "contest": {}, "contest_level": 1, "quality": 2, "show_fps": false,
-	"radio": 0.7, "radio_lang": "sv", "radio_recent": [], "boom_on": false, "ghost": true,
+	"radio": 0.7, "radio_lang": "sv", "radio_recent": [], "boom_on": false, "ghost": true, "grudges": {}, "trash_talk": true,
 	"look": Looks.DEFAULT.duplicate(),
 }
 

@@ -7,6 +7,7 @@ var sound: Sound
 var _clock: Sticker
 var _place: Sticker
 var _big: Tagg
+var _rev: Sticker ## Vem som vill ha revansch, under nedräkningen
 var _was := 0
 var _sec := -1
 var _hide := 0.0
@@ -20,6 +21,8 @@ func setup(c: Contest, s: Sound) -> void:
 	_clock.put("3:00"); _clock.position = Vector2(60, 44); _clock.title.add_theme_color_override("font_color", Tagg.YEL)
 	_place = Sticker.new(Style.RED, 52, 22); add_child(_place)
 	_place.position = Vector2(232, 54)
+	_rev = Sticker.new(Tagg.HOT, 44, 24); add_child(_rev)
+	_rev.position = Vector2(232, 54); _rev.visible = false
 	_big = Tagg.new("3", 210, Tagg.YEL, 0.8); add_child(_big); _big.visible = false
 	visible = false
 	c.counted.connect(func(n: int) -> void:
@@ -55,6 +58,9 @@ func _process(dt: float) -> void:
 	if s > 10 and _sec <= 10: _clock.color(Style.INK); _clock.title.add_theme_color_override("font_color", Tagg.YEL)
 	_sec = s
 	_tick += 1
+	var angry := contest.rivals.hunter if contest.phase == Contest.Phase.COUNT else null
+	if angry and not _rev.visible: _rev.put(angry.info.name, "wants revenge"); _rev.slap(3.0)
+	elif not angry and _rev.visible: _rev.visible = false
 	_place.visible = contest.phase in [Contest.Phase.RUN, Contest.Phase.LAST]
 	if _place.visible and (_tick % 12 == 0 or _was == 0):
 		var p := contest.place_now()

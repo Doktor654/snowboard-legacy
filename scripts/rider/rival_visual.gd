@@ -10,6 +10,8 @@ var goofy := false
 var stride := 1 ## Posen räknas var så här många bilder
 var turn := 0 ## Så att alla inte räknar på samma bild
 var show_me := true
+var manner: RivalManner ## Hållning och gester
+var talking := false ## Har en pratbubbla uppe
 var far := false ## För långt bort för ragdoll och smådetaljer
 var _acc := 0.0
 var _n := 0
@@ -18,6 +20,7 @@ var _off := Vector3.ZERO
 
 func _ready() -> void:
 	super()
+	if rider is Rival: manner = RivalManner.new(self, (rider as Rival).info)
 	apply_look(Looks.DEFAULT.merged(look, true))
 	for n: String in parts.keys(): # looken byts aldrig, så resten av garderoben slängs
 		var m: MeshInstance3D = parts[n]
@@ -28,6 +31,21 @@ func _ready() -> void:
 
 func is_goofy() -> bool:
 	return goofy
+
+
+func lead_left() -> bool:
+	return rider.switch_stance == goofy
+
+
+func _targets() -> Dictionary:
+	var g := super()
+	if manner and force_pose == "": manner.pose(g)
+	return g
+
+
+func _springs(dt: float) -> void:
+	super(dt)
+	if manner: manner.body(dt)
 
 
 func _at() -> Vector3:
@@ -44,6 +62,11 @@ func _process(dt: float) -> void:
 	_n += 1
 	if back or _rag.active or (_n + turn) % stride == 0: refresh()
 	else: global_position = _at() + _off
+
+
+## Räknar posen dt framåt, utan att vänta på sin tur (för tester)
+func super_step(dt: float) -> void:
+	super._process(dt)
 
 
 func refresh() -> void:

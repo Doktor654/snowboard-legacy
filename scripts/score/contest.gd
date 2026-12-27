@@ -30,10 +30,14 @@ var length := LENGTH ## Kortare i testerna
 var result := {}
 var _final: Array[Dictionary] = []
 var _wait := 0.0
+var _crashes := {} ## Vem spelaren krockat med, och hur många gånger. Det glöms inte.
 
 
 func setup(s: Session, r: Rivals) -> void:
 	session = s; rivals = r
+	r.crashed.connect(func(a: RiderBody, b: RiderBody) -> void:
+		var o := b if a == s.rider else (a if b == s.rider else null)
+		if o is Rival: _crashes[(o as Rival).info.name] = _crashes.get((o as Rival).info.name, 0) + 1)
 
 
 func on() -> bool:
@@ -51,7 +55,13 @@ func start() -> void:
 	rivals.level = level()
 	rivals.start(RivalCrew.LIST.size(), true)
 	rivals.laps = true
-	for r in rivals.list: r.edge = LEVELS[level()].edge
+	_crashes.clear()
+	var hunter := Grudges.hunter() # den som är surast sitter i hasorna på spelaren hela tävlingen
+	for r in rivals.list:
+		r.edge = LEVELS[level()].edge
+		r.brain.set_level(rivals.level) # de som redan var ute i fri åkning får rätt nivå, och ilskan läggs aldrig på två gånger
+		r.brain.fire(Grudges.heat(r.info.name))
+		if r.info.name == hunter: rivals.hunter = r
 
 
 ## Tillbaka till fri åkning
@@ -120,8 +130,19 @@ func _end() -> void:
 	_final.append({"name": "YOU", "score": tr.total, "you": true, "color": "ff2f7d"})
 	_final.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.score > b.score or a.score == b.score and a.you)
 	var place := 1 + _final.find_custom(func(d: Dictionary) -> bool: return d.you)
-	result = {"level": level(), "rows": _final, "place": place, "score": tr.total, "record": _save(place, tr.total)}
+	var mood := Grudges.settle(_final, session.course.id, _crashes)
+	result = {"level": level(), "rows": _final, "place": place, "score": tr.total, "record": _save(place, tr.total), "tags": mood.tags, "moods": mood.moods, "words": mood.words}
+	result.quote = _quote(place)
+	if not result.record: Game.save() # ilskan sparas även när placeringen inte var ny
 	over.emit(result)
+
+
+## Raden på resultattavlan: den som ville ha revansch, annars vinnaren, eller tvåan när spelaren vann
+func _quote(place: int) -> Dictionary:
+	if not RivalTalk.on(): return {}
+	var who: String = rivals.hunter.info.name if rivals.hunter else (_final[1] if place == 1 else _final[0]).name
+	var mood: String = result.moods.get(who, "won"); var rng := RandomNumberGenerator.new(); rng.seed = session.tracker.total + 7 * laps
+	return {"who": who, "text": RivalLines.pick(who, mood, rng, result.words.get(who, {})), "rev": mood.begins_with("rev_")}
 
 
 ## Platsen just nu, 1 är först
