@@ -12,6 +12,7 @@ var graffiti: Graffiti
 var comic: Comic
 var fps: FpsLabel
 var ghost: Ghost
+var film: Film ## det senaste stora tricket, visas härifrån
 var rivals: Rivals
 var contest: Contest
 var hud: Hud
@@ -285,13 +286,16 @@ func open_pause(focus := 0) -> void:
 		if session.done: items.clear()
 		items.append_array([["top", "Back to the top", func() -> void: close(); session.restart_top()], ["marker", "Go to marker", func() -> void: close(); session.go_marker()],
 			["locker", "Locker", func() -> void: front.visit("locker")]])
+		if film and film.has_tape(): items.insert(1, ["film", "Roll the tape", func() -> void: close(); film.start()])
 	items.append(["settings", "Settings", func() -> void: front.visit("settings")])
 	if not race:
 		for id: String in Course.LIST:
 			if id != session.course.id: items.append(["switch", TO[id], front.travel.bind(id)])
 	items.append_array([["main", "Main menu", to_front], ["quit", "Quit", _quit]])
+	var tall := PaintRow.TALL + PaintRow.LOW * (items.size() - 1); var gaps := 6.0 * (items.size() - 1)
+	var k := minf(ROW, (_root.size.y - 62.0 - 262.0 - 24.0 - gaps) / tall) # fler rader än vanligt blir lite mindre
 	for i in items.size():
-		_list.add_child(front.painted(items[i][0], items[i][1], func() -> void: row = i; sound.play("slap", 0.8); items[i][2].call(), ROW))
+		_list.add_child(front.painted(items[i][0], items[i][1], func() -> void: row = i; sound.play("slap", 0.8); items[i][2].call(), k))
 	var hints := [["A", "Enter", "Pick", Tagg.LIME, Callable()]]
 	if not session.done: hints.append(["B", "Esc", "Keep riding", Color("ff5a4a"), close])
 	if session.done and _last:
@@ -301,7 +305,7 @@ func open_pause(focus := 0) -> void:
 		front.dress("PAUSED", hints, 150, Tagg.CYAN)
 		if race: _standings()
 		elif not session.done: _overview() # nyss i mål: tavlan kommer strax
-	var h := (PaintRow.TALL + PaintRow.LOW * (items.size() - 1)) * ROW
+	var h := tall * k + gaps
 	_list.reset_size()
 	_list.position = Vector2(128, 262.0 + (_root.size.y - 62.0 - 262.0 - h) * 0.5) # mitt emellan rubriken och knappraden
 	_lay()
@@ -343,7 +347,7 @@ func _overview() -> void:
 	_page.body.add_child(g)
 	for a: Array in [["Left stick", "Turn, spin, flip, balance"], ["{A}", "Hold and let go to ollie"], ["Stick up / down", "Tuck / brake"], ["{B}", "Revert to switch"],
 			["Right stick in air", "Grab, let go to land"], ["{RT} / {LT} on snow", "Butter: nose / tail, stick spins"], ["{LT} / {RT}", "Tweak a grab, turn on a rail"], ["{Back} / {Y}", "Set / back to marker"],
-			["Right stick on snow", "Look around"], ["{RB} + right stick", "Harder grabs"], ["{RB} in a turn", "Lay it down in the snow"], ["{RB} + brake", "Slash"], ["{RB} over a pipe edge", "Handplant"], ["Stick up / down on rail", "Nose or tail"], ["{Start} / F1", "Pause / tuning panel"], ["D-pad left", "Watch your last big trick"]]:
+			["Right stick on snow", "Look around"], ["{RB} + right stick", "Harder grabs"], ["{RB} in a turn", "Lay it down in the snow"], ["{RB} + brake", "Slash"], ["{RB} over a pipe edge", "Handplant"], ["Stick up / down on rail", "Nose or tail"], ["{Start} / F1", "Pause / tuning panel"]]:
 		var p := PanelContainer.new(); p.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		var st := Style.box(Style.INK, Style.INK, 0, 9, 10); st.content_margin_top = 1; st.content_margin_bottom = 2
 		p.add_theme_stylebox_override("panel", st); p.add_child(Pad.label(a[0], 21, Style.PAPER))

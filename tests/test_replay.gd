@@ -89,12 +89,19 @@ func _state() -> Array:
 	return [rider.global_position, rider.velocity, rider.cur_q, rider.state, rider.heading, main.session.time, main.session.tracker.total, main.session.tracker.combo_points, main.recorder.now]
 
 
+func _row() -> PaintRow:
+	for c in main.menu._list.get_children():
+		if c is PaintRow and c.id == "film": return c
+	return null
+
+
 func _film() -> void:
 	var film: Film = main.film
-	await at(80, 0, 8.0); await _tap(JOY_BUTTON_DPAD_LEFT)
-	check(not film.on and not get_tree().paused, "utan trick händer inget")
-	await _hop(374, -8, 21.0, -411.0); await until(func() -> bool: return film._note.visible, 2.5)
-	check(film.clip.get("points", 0) >= Film.BIG_AIR and film._note.visible, "stort trick ger en lapp (%s %d)" % [film.clip.get("name", "-"), film.clip.get("points", 0)])
+	await at(80, 0, 8.0); main.menu.open_pause()
+	check(_row() == null, "utan trick finns ingen rad i pausen"); main.menu.close()
+	await _hop(374, -8, 21.0, -411.0); await until(func() -> bool: return not film.clip.is_empty(), 2.5)
+	check(film.clip.get("points", 0) >= Film.BIG_AIR, "stort trick hamnar på band (%s %d)" % [film.clip.get("name", "-"), film.clip.get("points", 0)])
+	await _tap(JOY_BUTTON_DPAD_LEFT)
 	check(not film.on and not get_tree().paused, "filmen startar aldrig av sig själv")
 	var bones: Array = main.vis._rot.duplicate(); var cam := get_viewport().get_camera_3d()
 	# spelet fryses på en känd fysikbild
@@ -131,11 +138,14 @@ func _film() -> void:
 	check(not film.on, "ingen film i en tävling"); main.session.contest = null
 	main.session.done = true; film.start(); check(not film.on, "ingen film i mål"); main.session.done = false
 	get_tree().paused = true; film.start(); check(not film.on, "ingen film i pausmenyn"); get_tree().paused = false
-	await _tap(JOY_BUTTON_DPAD_LEFT)
-	check(film.on, "styrkors vänster spelar upp")
+	await _tap(JOY_BUTTON_START); await secs(0.3)
+	check(main.menu._open and _row() != null, "pausen har raden Roll the tape")
+	_row().grab_focus(); var spot := rider.global_position; await _tap(JOY_BUTTON_A)
+	check(film.on and not main.menu._open, "raden spelar upp filmen")
 	for i in 30: await get_tree().process_frame
 	await _tap(JOY_BUTTON_START)
-	check(not film.on and not get_tree().paused, "Start hoppar över utan att öppna menyn")
+	check(not film.on and not get_tree().paused and not main.menu._open, "Start hoppar över utan att öppna menyn")
+	check(rider.global_position.distance_to(spot) < 3.0, "åket fortsätter där det var")
 	# små trick räknas inte, och en krasch ger ingen film
 	film.clip = {}; await at(80, 0, 12.0); button(JOY_BUTTON_A, true); await secs(0.4); button(JOY_BUTTON_A, false); await secs(3.0)
 	check(film.clip.is_empty(), "ett litet hopp filmas inte")

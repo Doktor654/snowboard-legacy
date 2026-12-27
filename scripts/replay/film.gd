@@ -1,7 +1,7 @@
 class_name Film
 extends Node
-## Filmaren. Efter ett riktigt stort trick säger en lapp att det finns på band. Knappen (replay) visar det, som en gammal
-## skatefilm. Spelet står pausat under tiden, så åket fortsätter precis där det var. Startar aldrig av sig själv.
+## Filmaren. Det senaste riktigt stora tricket ligger på band och visas från pausmenyn, som en gammal skatefilm.
+## Efter filmen fortsätter åket precis där det var. Under åkningen syns och händer ingenting.
 
 signal started
 signal ended
@@ -10,7 +10,6 @@ const BIG_AIR := 900 ## Så många poäng är värda film
 const BIG_RAIL := 260
 const BEFORE := 1.6 ## Sekunder före avstampet
 const AFTER := 1.1 ## och efter landningen
-const NOTE := 6.0 ## Så länge sitter lappen
 
 var main: Node3D
 var session: Session
@@ -27,8 +26,6 @@ var cam: Camera3D
 var _chain := {} ## det man är mitt i
 var _wait := -1.0
 var _again := -1.0
-var _note: Sticker
-var _note_left := 0.0
 var _trees := {}
 var _layer: CanvasLayer
 var _osd: FilmOsd
@@ -60,10 +57,6 @@ func setup(m: Node3D, r: RideRecorder, f: SnowFx) -> void:
 	rider.teleported.connect(func() -> void: _chain = {}; _wait = -1.0; _again = -1.0)
 	body = TapeBody.new(); add_child(body)
 	body.setup_tape(main.field, Game.tuning, main.rails)
-	_note = Sticker.new(Style.INK, 30, 21)
-	_note.title.add_theme_color_override("font_color", Style.GOLD)
-	main.hud._place(_note, Vector2(1, 0), Vector2(-60, 168), true)
-	_note.visible = false
 
 
 # ---------------------------------------------------------------- vilka trick som är värda film
@@ -95,8 +88,6 @@ func _save() -> void:
 	if _again >= 0.0: _chain = _new(_again)
 	_again = -1.0
 	clip = {"tape": rec.ring.clip(maxf(c.up - BEFORE, rec.ring.last_cut(c.up)), rec.now), "up": c.up, "down": c.down, "name": c.name, "points": c.points}
-	_note.put("GOT THAT ON TAPE", "V  roll it" if KeyHint.keys else "D-pad left  roll it")
-	_note.slap(2.0); _note_left = NOTE
 
 
 func _process(dt: float) -> void:
@@ -107,14 +98,11 @@ func _process(dt: float) -> void:
 	if _wait > 0.0:
 		_wait -= dt
 		if _wait <= 0.0: _save()
-	if _note_left > 0.0:
-		_note_left -= dt
-		if _note_left <= 0.0 or session.done or session.contest: _note_left = 0.0; _note.peel(0.2)
 
 
-## Går det att visa något just nu? Aldrig i en tävling, i mål eller i en meny.
-func ready_() -> bool:
-	return not on and not get_tree().paused and not session.done and session.contest == null and main.hud.visible and (not clip.is_empty() or _wait > 0.0)
+## Finns det något att visa? Aldrig i en tävling eller i mål.
+func has_tape() -> bool:
+	return not on and not session.done and session.contest == null and (not clip.is_empty() or _wait > 0.0)
 
 
 func _input(e: InputEvent) -> void:
@@ -122,25 +110,17 @@ func _input(e: InputEvent) -> void:
 	if e is InputEventMouseMotion: return
 	get_viewport().set_input_as_handled() # inget annat ska höra knapparna under filmen
 	if e.is_echo() or _clock < 0.15: return
-	for a: String in ["replay", "jump", "revert", "pause", "marker_go", "ui_accept", "ui_cancel"]:
+	for a: String in ["jump", "revert", "pause", "marker_go", "ui_accept", "ui_cancel"]:
 		if e.is_action_pressed(a):
 			stop()
 			rider.inp.swallow()
 			return
 
 
-func _unhandled_input(e: InputEvent) -> void:
-	if on or e.is_echo() or not e.is_action_pressed("replay") or get_tree().paused or not main.hud.visible: return
-	get_viewport().set_input_as_handled()
-	if session.contest: session.message.emit("Not in a contest")
-	elif ready_(): start()
-	elif not session.done: session.message.emit("Nothing on tape yet")
-
-
 # ---------------------------------------------------------------- uppspelning
 
 func start() -> void:
-	if not ready_(): return
+	if not has_tape() or get_tree().paused: return
 	if _wait > 0.0: _save()
 	if _trees.is_empty(): _trees = FilmPlan.read_trees(get_tree())
 	roll = clip.tape
@@ -148,7 +128,6 @@ func start() -> void:
 	plan.cut(clip.up, clip.down)
 	get_tree().paused = true
 	on = true
-	_note.visible = false; _note_left = 0.0
 	_keep = {"xf": vis.global_transform, "rot": vis._rot.duplicate(), "hips": vis._hips, "shown": vis.visible, "cam": get_viewport().get_camera_3d(), "rivals": main.rivals.visible, "numb": main.atmo.numb, "duck": main.hud.sound.duck}
 	main.hud.visible = false; main.rivals.visible = false
 	main.comic.crew([] as Array[Rival]); main.comic.rider = body

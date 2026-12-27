@@ -97,6 +97,7 @@ func _ready() -> void:
 		recorder.setup(rider, vis, session.tracker, rails)
 		film = Film.new(); add_child(film)
 		film.setup(self, recorder, fx)
+		menu.film = film
 		ghost = Ghost.new(); add_child(ghost)
 		ghost.setup(self, recorder)
 		menu.ghost = ghost

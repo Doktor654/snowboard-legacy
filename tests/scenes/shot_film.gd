@@ -1,5 +1,5 @@
 extends TestHarness
-## Filmaren och spöket. film:hopp, film:rail, film:gata, film:berg = åk, tryck på knappen, se filmen. film:spok = eget spöke.
+## Filmaren och spöket. film:hopp, film:rail, film:gata, film:berg = åk, starta filmen, se den. film:meny = raden i pausen. film:spok = eget spöke.
 ## Med _bild efter namnet sparas stillbilder, annars är det tänkt för --write-movie. Skriver ut bildnumren att klippa vid.
 
 var names: Array[String] = []
@@ -18,6 +18,9 @@ func run() -> void:
 	rider.bailed.connect(func(c: String) -> void: print("  föll: ", c, " vid ", rider.global_position))
 	rider.landed.connect(func(q: int, i: float) -> void: print("  landade %d %.1f vid %s luft %.2f snurr %.1f" % [q, i, rider.global_position, rider.air_time, rider.spin]))
 	match part:
+		"meny":
+			await _jump(388, -8, -411.0, 21.0, Vector2(1, 0), 1.75, Vector2(1, 0))
+			main.menu.open_pause(1); await secs(1.0); await shot("film_meny"); return
 		"hopp": await _jump(388, -8, -411.0, 21.0, Vector2(1, 0), 1.75, Vector2(1, 0))
 		"flip": await _jump(388, -8, -411.0, 21.0, Vector2(0, 1), 0.9, Vector2(-1, 0))
 		"rail": await _rail(562, 0, 13.0)
@@ -66,7 +69,6 @@ func _hold(time: float) -> void:
 
 func _watch() -> void:
 	if part == "gatrail": main.film.clip.points = names[0].get_slice(" ", names[0].get_slice_count(" ") - 1).to_int() # den riktiga poängen
-	if still: await shot("film_%s_lapp" % part)
 	var t0 := Time.get_ticks_usec()
 	main.film.start()
 	print("  film från bild %d, %.1f s, start tog %.1f ms, klipp: %s" % [Engine.get_frames_drawn(), main.film.plan.length(), (Time.get_ticks_usec() - t0) / 1000.0, main.film.plan.shots.map(func(s: FilmPlan.Shot) -> String: return "%s sida %d skymd %.2f fylld %.2f %s" % [s.kind, s.side, s.bad, s.full, s.spot - rider.global_position])])
