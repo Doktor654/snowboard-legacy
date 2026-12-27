@@ -70,6 +70,7 @@ func _ready() -> void:
 		var sound := Sound.new()
 		add_child(sound)
 		sound.setup(rider)
+		sound.boombox.bodies.append(func() -> RiderVisual: return vis)
 		hud = Hud.new()
 		add_child(hud)
 		hud.setup(session, sound)

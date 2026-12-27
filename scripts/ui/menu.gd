@@ -59,6 +59,8 @@ func setup(s: Session, snd: Sound, a: Atmosphere) -> void:
 	_page.hit.connect(func(i: int) -> void: sound.play("slap", 1.0 if i == 0 else 0.45, 0.8 if i == 0 else 1.5 - i * 0.08))
 	_root.add_child(_page)
 	front.setup(self)
+	snd.boombox.bodies.push_front(func() -> RiderVisual: return front.stage.rider if front.stage and front.stage.cam.current else null)
+	snd.boombox.added.connect(func(t: String) -> void: BoomRows.tell(self, t); nav.active = _open; nav.rearm())
 	s.finished.connect(_show_result)
 	s.challenges.completed.connect(func(c: Dictionary) -> void: _fresh.append(c))
 	s.respawned.connect(func() -> void: _fresh.clear(); _last = {})
@@ -69,8 +71,12 @@ func setup(s: Session, snd: Sound, a: Atmosphere) -> void:
 
 ## Styrkors och spak går genom MenuNav och når aldrig knapparna direkt. Tangentbord och mus går som vanligt.
 func _input(e: InputEvent) -> void:
+	if sound.boombox.choosing: nav.active = false # filväljaren ligger överst
 	var mine := nav.feed(e)
 	if not _open:
+		return
+	if sound.boombox.choosing and (e is InputEventJoypadButton or e is InputEventJoypadMotion):
+		get_viewport().set_input_as_handled()
 		return
 	if e is InputEventKey: KeyHint.keys = true
 	elif e is InputEventJoypadButton: KeyHint.keys = false
@@ -360,6 +366,7 @@ func _locker() -> void:
 		if board[0] != Looks.current("board"): (_model as MenuRider).flip = 1.0
 		board[0] = Looks.current("board")
 		look_changed.emit()
+		BoomRows.sync(self)
 	_locker_tab(0)
 
 
@@ -387,6 +394,7 @@ func _locker_tab(i: int) -> void:
 		ch.shown.connect(_show_item)
 		_list.add_child(ch)
 	_list.add_child(_btn("Done", _back))
+	BoomRows.sync(self)
 	(_list.get_child(1) as Control).grab_focus()
 	_fit()
 
@@ -439,7 +447,7 @@ func _settings() -> void:
 	_list.add_child(_opt("Fullscreen", func() -> String: return "On" if Game.data.fullscreen else "Off", func(_d: int) -> void: Game.data.fullscreen = not Game.data.fullscreen; Game.apply_window()))
 	_list.add_child(_opt("Radio", func() -> String: return "%d" % roundi(Game.data.radio * 10) if Game.data.radio > 0.05 else "Off", func(d: int) -> void: Game.data.radio = clampf(Game.data.radio + d * 0.1, 0, 1); sound.apply_volumes(); sound.radio.taste()))
 	_list.add_child(_opt("Radio language", func() -> String: return Radio.LANGS[Game.data.radio_lang], func(d: int) -> void: Game.data.radio_lang = Radio.step_lang(d); sound.radio.taste(true)))
-	_list.add_child(_btn("Next song", func() -> void: sound.music.next(); _songs(), 36))
+	_list.add_child(_btn("Next song", func() -> void: sound.next_song(); _songs(), 36))
 	_list.add_child(_btn("Songs and credits", _songs, 36))
 	_list.add_child(_btn("Done", _back, 36))
 	(_list.get_child(0) as Control).grab_focus()
@@ -471,6 +479,7 @@ func _songs() -> void:
 		g.add_child(Style.label(s.title, 34, Style.RED if on else Style.INK))
 		g.add_child(Style.label(s.artist, 21, Style.RED if on else Style.INK, Style.pen()))
 		g.add_child(Style.label(s.license, 21, Style.TEAL, Style.pen()))
+	if Boombox.is_on(): _page.note("Now on the boombox: %s" % sound.boombox.now.get("title", ""), 24, Style.RED)
 	if own: _page.note("+ %d of your own songs" % own, 24)
 	_page.note("Sources and licence links are in CREDITS.md next to the game.", 21)
 	_page.note("D-pad right (N) skips to the next song while you ride.", 21)

@@ -40,6 +40,15 @@ finns i Settings. Nästa låt på styrkorset hoppar över pratet.
 - Andra röster: `python tools/make_radio.py --rost piper` med modellerna i `.voices/`.
 - Rösterna är nu ett utkast med rösterna i Windows. Byt dem innan spelet sprids.
 
+## Boomboxen
+
+Sätt på en högtalare i garderoben (fliken Back) och slå på raden Boombox. Då tystnar spelets musik och radion, och låtarna
+kommer ur lådan. Styrkors höger byter låt.
+
+- **Egna låtar:** "Add your own music" öppnar en filväljare och kopierar filerna till mappen `boombox` bredvid exe-filen. Man kan också lägga dem där själv.
+- Egna låtar spelas först, sedan spelets.
+- Klangen ställs i `TONE` i `scripts/audio/boombox.gd`. Mät med scenen `boomljud` och `python tools/mat_ljud.py`.
+
 ## Om känslan är fel
 
 Tryck **F1** i spelet, dra i värdet och spara. Panelen sparar för dig. Standardvärdena finns i

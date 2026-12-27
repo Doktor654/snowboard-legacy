@@ -18,6 +18,7 @@ const MEMORY := 22 ## så många klipp innan samma får komma igen
 static var _data := {}
 var music: Jukebox
 var on := false
+var quiet := false ## boomboxen är på: säg ingenting
 var _plan: Array[Dictionary] = []
 var _clip := {}
 var _t := 0.0 ## tid in i klippet
@@ -79,7 +80,7 @@ func _song_over() -> void:
 ## Kör en radiopaus. over = prata ovanpå låten som redan spelar.
 func talk(clips: Array[Dictionary], over := false) -> void:
 	clips = clips.filter(func(c: Dictionary) -> bool: return ResourceLoader.exists(path(c)))
-	if clips.is_empty(): return
+	if clips.is_empty() or quiet: return
 	_plan = clips; on = true; _heard = 0.0
 	if not over: music.stream_paused = true
 	_next_clip()
@@ -120,6 +121,10 @@ func taste(again := false) -> void:
 	elif again or not on:
 		cut()
 		talk([_pick("jingel")] as Array[Dictionary], true)
+
+
+func duck_db() -> float:
+	return _duck
 
 
 func _process(dt: float) -> void:

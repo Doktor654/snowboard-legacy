@@ -40,8 +40,11 @@ static func known() -> Array[Dictionary]:
 
 ## Spelarens egna låtar i mappen music. "Artist - Titel.mp3" delas upp.
 func _own() -> Array[Dictionary]:
+	return from_dir(Sound.music_dir())
+
+
+static func from_dir(dir: String) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
-	var dir := Sound.music_dir()
 	if DirAccess.dir_exists_absolute(dir):
 		for f in DirAccess.get_files_at(dir):
 			if f.get_extension().to_lower() in ["mp3", "ogg", "wav"]:
@@ -71,6 +74,10 @@ func next() -> void:
 
 
 func _open(p: String) -> AudioStream:
+	return open(p)
+
+
+static func open(p: String) -> AudioStream:
 	if p.begins_with("res://assets"):
 		return load(p)
 	match p.get_extension().to_lower():

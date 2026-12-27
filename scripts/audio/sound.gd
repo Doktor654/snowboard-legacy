@@ -10,6 +10,7 @@ var _vol := {}
 var _shots := {}
 var music: Jukebox
 var radio: Radio
+var boombox: Boombox
 var duck := 0.0 ## 1 = pausad: dämpa världen
 
 
@@ -37,12 +38,16 @@ func _ready() -> void:
 	radio = Radio.new()
 	add_child(radio)
 	radio.setup(music)
+	boombox = Boombox.new()
+	add_child(boombox) # efter radion: sista ordet om musikens volym
+	boombox.setup(music, radio)
 	apply_volumes()
 	music.start()
 
 
 func silence() -> void:
 	set_process(false)
+	boombox.silence()
 	radio.silence()
 	music.silence()
 	for p in get_children():
@@ -62,6 +67,12 @@ func apply_volumes() -> void:
 	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Sfx"), linear_to_db(maxf(Game.data.sfx, 0.0001)))
 	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Music"), linear_to_db(maxf(Game.data.music * 0.7, 0.0001)))
 	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Radio"), linear_to_db(maxf(Game.data.radio * 0.7, 0.0001)))
+
+
+## Nästa låt på styrkorset: i boomboxen om den är på. Pratar radion hoppar man över pratet.
+func next_song() -> void:
+	if Boombox.is_on(): boombox.next()
+	elif not radio.skip(): music.next()
 
 
 static func music_dir() -> String:
