@@ -25,6 +25,8 @@ static func fit(v: RiderVisual, it: Dictionary, show_: Array) -> void:
 	if it.hat.mesh == "ushanka":
 		var i := show_.find("gog_up") # remmen går utanpå pälsen
 		if i >= 0: show_[i] = "gog_up_b" if "ushanka" in show_ else "gog_up_n"
+		if "ushanka_down" in show_: # lapparna och nackstycket täcker allt hår: annars sticker lösa toppar fram ur halsen
+			for n: String in show_.duplicate(): if n.begins_with("hair_"): show_.erase(n)
 
 
 static func _load(v: RiderVisual) -> void:
@@ -100,9 +102,3 @@ static func paint(v: RiderVisual, it: Dictionary) -> void:
 		v._mat("hatt", "tint", col); v._mat("hatt", "rib_tint", Color(it.hat.cord))
 		v._mat("hatt", "stitch", col.lightened(0.2) if col.get_luminance() < 0.35 else col.darkened(0.25))
 		v._mat("marke", "tex", Looks.art(it.hat.badge, "map"))
-		if v.parts.ushanka_down.visible: # lapparna täcker öronen: håret stoppas in, bara längder hänger ut
-			for n: String in ["hair", "hair_a", "tie"]: v._mat(n, "hood", true)
-			for n: String in v.parts:
-				if not n.begins_with("hair_"): continue
-				var m: MeshInstance3D = v.parts[n]; var k := m.find_blend_shape_by_name("huva")
-				if k >= 0: m.set_blend_shape_value(k, 1.0)

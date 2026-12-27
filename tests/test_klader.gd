@@ -26,6 +26,7 @@ func run() -> void:
 		var p: Dictionary = main.vis.parts
 		check(p.jacket_robe.visible and p.ushanka_down.visible and p.gog_up_n.visible and not p.ushanka.visible and not p.jacket_m.visible, "rock, nedfällda lappar och glasögon uppe syns")
 		check(p.tee_robe.visible == (u == 14) and p.hoodie_robe.visible == (u == 19), "rätt tröja i halsöppningen")
+		check(p.keys().filter(func(n: String) -> bool: return n.begins_with("hair_") and p[n].visible).is_empty(), "inget hår sticker fram när lapparna är nere")
 		main.vis.apply_look(base); var b := state(); var bad := []
 		for k: String in a: if str(a[k]) != str(b.get(k)): bad.append("%s: %s -> %s" % [k, a[k], b.get(k)])
 		check(bad.is_empty(), "allt återställt efter byte %s" % [bad.slice(0, 8)])
@@ -35,7 +36,7 @@ func run() -> void:
 		main.vis.apply_look(Looks.DEFAULT.merged({"jacket": robe[3], "under": 19, "hat": hat[0]}, true))
 		var c: RobeCloth = main.vis.robe
 		await at(60, -6, 17.0); await secs(0.4); await ride("carve", c, 1.6, func(t: float) -> void: left(1.0 if fmod(t, 1.0) < 0.5 else -1.0))
-		left(0); await at(60, -6, 17.0); button(JOY_BUTTON_RIGHT_SHOULDER, true); await ride("eurocarve", c, 1.0, func(_t: float) -> void: left(1.0)); button(JOY_BUTTON_RIGHT_SHOULDER, false); left(0)
+		left(0); await at(60, -6, 17.0); await secs(0.2); button(JOY_BUTTON_RIGHT_SHOULDER, true); await ride("eurocarve", c, 1.0, func(_t: float) -> void: left(1.0)); button(JOY_BUTTON_RIGHT_SHOULDER, false); left(0)
 		await at(388, -8, 19.0); await until(func() -> bool: return rider.state == RiderBody.State.AIR, 6.0); right(1, 0); await ride("grab", c, 0.9, func(_t: float) -> void: pass); right(0, 0)
 		await at(330, 3, 17.0); rider.do_bail("Test"); await ride("bail", c, 1.6, func(_t: float) -> void: pass, false)
 	# vad kostar det?
