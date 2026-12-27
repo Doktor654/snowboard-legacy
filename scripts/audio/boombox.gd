@@ -1,7 +1,7 @@
 class_name Boombox
 extends AudioStreamPlayer3D
 ## Högtalaren på ryggen. Är den på tystnar spelets musik och radion, och låtarna kommer ur lådan i stället:
-## först spelarens egna i mappen boombox, sedan de som följer med spelet.
+## först spelarens egna i mappen boombox, sedan de som bara finns i lådan (data/boombox.json), sist spelets vanliga.
 
 signal changed ## på eller av
 signal song(track: Dictionary)
@@ -26,6 +26,7 @@ static var chooser := func(done: Callable) -> Error:
 	if Game.testing or not DisplayServer.has_feature(DisplayServer.FEATURE_NATIVE_DIALOG_FILE): return ERR_UNAVAILABLE
 	return DisplayServer.file_dialog_show("Songs for the boombox", OS.get_system_dir(OS.SYSTEM_DIR_MUSIC), "", false, DisplayServer.FILE_DIALOG_MODE_OPEN_FILES, ["*.mp3,*.ogg,*.wav;Songs"], func(ok: bool, paths: PackedStringArray, _filter: int) -> void: done.call(paths if ok else PackedStringArray()))
 static var explorer := func(dir: String) -> Error: return ERR_UNAVAILABLE if Game.testing else OS.shell_show_in_file_manager(dir, true)
+static var _only: Array[Dictionary] = []
 static var _kept := {} ## låt och plats i den, så att den fortsätter efter ett banbyte
 static var _bass: AudioEffectSpectrumAnalyzerInstance
 
@@ -115,10 +116,24 @@ func _keep() -> void:
 
 # ------------------------------------------------------------------ låtarna
 
-## Läser mappen igen. Egna låtar först, sedan spelets.
+## Låtarna som bara hörs i lådan, aldrig i spelets vanliga musik
+static func only() -> Array[Dictionary]:
+	if _only.is_empty():
+		for d: Dictionary in JSON.parse_string(FileAccess.get_file_as_string("res://data/boombox.json")):
+			d.path = "res://assets/music/boombox/" + d.file
+			_only.append(d)
+	return _only
+
+
+## Raden under titeln: bandet, om låten har ett eget
+static func byline(t: Dictionary) -> String:
+	return "%s, on the boombox" % t.artist if t in _only else "On the boombox"
+
+
+## Läser mappen igen. Egna låtar först, sedan lådans, sist spelets.
 func refresh() -> void:
 	tracks = Jukebox.from_dir(dir()) if dir() else ([] as Array[Dictionary])
-	tracks.append_array(Jukebox.known())
+	tracks.append_array(only()); tracks.append_array(Jukebox.known())
 
 
 func own_count() -> int:

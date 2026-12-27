@@ -134,7 +134,7 @@ func message(t: String) -> void:
 
 ## Låtskylten nere till höger
 func show_song(s: Dictionary) -> void:
-	if Boombox.is_on(): _song.put(sound.boombox.now.get("title", "Boombox"), "On the boombox")
+	if Boombox.is_on(): _song.put(sound.boombox.now.get("title", "Boombox"), Boombox.byline(sound.boombox.now))
 	elif s.is_empty(): return
 	else: _song.put(s.title, s.artist)
 	_song.slap(-2.0)
