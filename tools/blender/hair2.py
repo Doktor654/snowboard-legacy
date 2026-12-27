@@ -90,7 +90,7 @@ def kort(hat, zr, r):
     return (lambda q, s: q[:, 2] < zr) if not hat else (lambda q, s: tilt(q)[:, 2] < -.016 - .003 * r)
 
 
-def tofs(B, rng, az, z0, zr, hat, bredd=.0125, L=(.085, .105), phi=(3.9, 5.0), h0=.0145, under=.002, down=.45, ut=1.15, bak=.40, fall=0., K1=8, K2=15, sida=1., hs=.70, hl=.80, st=.45):
+def tofs(B, rng, az, z0, zr, hat, bredd=.0125, L=(.085, .105), phi=(3.9, 5.0), h0=.0145, under=.002, down=.45, ut=1.15, bak=.40, fall=0., K1=8, K2=15, sida=1., hs=.85, hl=.68, st=.45):
     """Stora krull i nacken. az = grader från rakt fram, z0 = rot, zr = släpphöjd. De i mitten viker sig åt sidorna, de vid öronen bakåt."""
     n = len(az); a = np.radians(az); r = rng.random((n, 6)); p = B.out(np.stack([np.cos(a), np.sin(a), (np.broadcast_to(z0, n) - .112) / .085], 1)); sg = np.where(np.sin(a) >= 0, 1., -1.)
     P, U, _ = comb(B, p, lambda q, s: np.stack([-.15 + 0 * s, -q[:, 1] * 1.5, -1 + 0 * s], 1), lambda q, s: tak(q, .004 + (h0 - .004) * sm(0, .025, s), hat), slapp(zr + .008 * (r[:, 0] - .5), hat, under + .005 * r[:, 0]), np.full(n, .20), K1)
@@ -139,7 +139,7 @@ def build(B, st, hat=False):
         sg = np.where(P[:, -1, 1] >= 0, 1., -1.); W = .0140 * (.78 + .45 * r[:, 5]); T = .0050 + .0014 * r[:, 6]; tone = .15 * (r[:, 1] - .5) * 2
         P2, U2, g = krull(P, U, 1.2 * (r[:, 4] - .5), (.018 + (.018 + .018 * r[:, 7]) * lag) * (.4 if hat else 1), .25 + (1.5 + 1.2 * r[:, 3]) * lag, 7, shrink=.3, down=.45 * lag)
         return [skal(B, lambda p, n: edge(p) * .0065, .60), *inne([lockar(P2, U2, W, T, tone, KP, g, sides=6), slingor(P, U, W, T, tone, ([0, .1, .8, 1], [.5, 1, 1, .8]), 5, 1)]),
-                tofs(B, rng, np.array([-82, -99, -116, -133, -150, -167, 172, 156, 139, 121, 105, 89]), .128, .094, hat, L=(.095, .135), phi=(3.2, 4.8), h0=.0165, sida=.45, bredd=.0145), tofs(B, rng, np.array([-107, -125, 180, -142, -160, 164, 147, 130, 113, 97]), .108, .074, hat, L=(.070, .095), phi=(3.0, 4.6), under=.009, st=.15, hs=.35, hl=.95, bredd=.0120, h0=.012, sida=.55)]
+                tofs(B, rng, np.array([-82, -99, -116, -133, -150, -167, 172, 156, 139, 121, 105, 89]), .128, .094, hat, L=(.092, .122), phi=(3.4, 4.8), h0=.0165, sida=.45, bredd=.0145), tofs(B, rng, np.array([-107, -125, 180, -142, -160, 164, 147, 130, 113, 97]), .108, .074, hat, L=(.070, .095), phi=(3.0, 4.6), under=.009, st=.15, hs=.35, hl=.95, bredd=.0120, h0=.012, sida=.55)]
     if st == 'hockey':  # korta sidor, tjocka korkskruvar på hjässan och en stor lockig svans i nacken
         zt = lambda p: .150 + .012 * sm(.0, -.08, p[:, 0]) - .050 * sm(-.045, -.075, p[:, 0]); a = rim(B, 46, 9); p = np.vstack([a, scatter(B, 2200, 5, lambda p: (p[:, 2] > zt(p)) & (line(p) > .004), .0165)]); n = len(p); r = rng.random((n, 8)); fr = sm(-.01, .07, p[:, 0]); dc = p - [-.040, .004, .19]; dc[:, 2] = 0; dc = un(dc + (r[:, 1:4] - .5) * [.05, .05, 0]); bk = sm(-.03, -.07, p[:, 0])
         flow = lambda q, s: np.stack([dc[:, 0] + .4 * fr, dc[:, 1], -.4 * (1 - sm(.120, .182, q[:, 2]))], 1)
