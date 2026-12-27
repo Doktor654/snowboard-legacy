@@ -395,7 +395,7 @@ func _show_item(ch: Chooser) -> void:
 	_name.put(ch.item_name(), Looks.TITLES[ch.cat])
 	_name.pivot_offset = Vector2.ZERO # vänsterkanten ligger still när namnet byter längd
 	_name.position = Vector2(clampf(_root.size.x * 0.5 + 180.0 - _name.get_combined_minimum_size().x, 655.0, 740.0), _root.size.y - 200.0) # håller sig till vänster om åkaren
-	front.stage.frame = CLOSE.get(ch.cat, "full")
+	front.stage.frame = CLOSE.get(ch.cat, "full"); front.stage.behind(ch.cat == "back")
 
 
 func _process(dt: float) -> void:

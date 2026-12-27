@@ -64,4 +64,5 @@ Tryck **F1** i spelet, dra i värdet och spara. Panelen sparar för dig. Standar
 - `sh tools/shot.sh tour|ui|detail|poses|snow` tar skärmbilder till `shots/`
 - `python tools/make_world.py` (snö, sprut, material), `python tools/make_textures.py`, `python tools/make_audio.py sfx|slask|ratta|hagel`
 - `tools/blender/rider.py`, `props.py` bygger modellerna
+- `tools/make_back.py`, sedan `tools/blender/back.py` ritar och bygger sakerna på ryggen
 - `sh tools/export.sh` bygger exe-filen (kräver exportmallar i `.export_templates/`)

@@ -31,6 +31,8 @@ var _t := 0.0
 var _yaw := 0.0
 var _face := 0.0
 var _spin := 0.0
+var _behind := false ## garderobens ryggflik: åkaren visar ryggen
+var _swing := 0.0 ## så mycket är kvar att vrida
 var _splat := 0.0
 var _splat_v := 0.0
 var _at: Vector3 ## kamerans plats nu, räknat från åkarens fötter
@@ -120,10 +122,17 @@ func turn(x: float, dt: float) -> void:
 	_spin += x * 2.6 * dt
 
 
+func behind(on: bool) -> void:
+	if on == _behind: return
+	_behind = on
+	_swing += 2.45 if on else -2.45
+
+
 func _process(dt: float) -> void:
 	dt = minf(dt, 0.05)
 	_t += dt
-	if not FRAMES.has(frame): _spin = lerp_angle(_spin, WIN.hill.turn - spot.turn if frame == "left" else 0.0, 1.0 - exp(-6.0 * dt))
+	var part := _swing * (1.0 - exp(-6.0 * dt)); _swing -= part; _spin += part
+	if not FRAMES.has(frame): _behind = false; _swing = 0.0; _spin = lerp_angle(_spin, WIN.hill.turn - spot.turn if frame == "left" else 0.0, 1.0 - exp(-6.0 * dt))
 	rider.rotation.y = _face + _spin
 	_splat_v += ((1.0 - _splat) * 260.0 - _splat_v * 17.0) * dt
 	_splat += _splat_v * dt
