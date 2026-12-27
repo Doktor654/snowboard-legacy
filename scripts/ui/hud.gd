@@ -63,6 +63,10 @@ func setup(s: Session, snd: Sound) -> void:
 	_place(_song, Vector2(1, 1), Vector2(-60, -140), true); _song.visible = false
 	sound.music.started.connect(show_song)
 	if sound.music.now: show_song(sound.music.now)
+	sound.radio.on_air.connect(func(who: String) -> void: _song.put(Radio.station(), who); _song.slap(-2.0); _song_left = INF)
+	sound.radio.off_air.connect(func() -> void: show_song(sound.music.now))
+	sound.boombox.changed.connect(func() -> void: show_song(sound.music.now))
+	sound.boombox.song.connect(show_song)
 	_build_logo()
 	_flash = ColorRect.new()
 	_flash.color = Color(0.96, 0.94, 0.9, 0)
@@ -130,7 +134,9 @@ func message(t: String) -> void:
 
 ## Låtskylten nere till höger
 func show_song(s: Dictionary) -> void:
-	_song.put(s.title, s.artist)
+	if Boombox.is_on(): _song.put(sound.boombox.now.get("title", "Boombox"), "On the boombox")
+	elif s.is_empty(): return
+	else: _song.put(s.title, s.artist)
 	_song.slap(-2.0)
 	_song_left = 4.5
 
@@ -172,7 +178,7 @@ func _process(dt: float) -> void:
 		if _song_left <= 0.0:
 			_song.peel()
 	if visible and Input.is_action_just_pressed("next_song"):
-		sound.music.next()
+		sound.next_song()
 	_logo.modulate.a = move_toward(_logo.modulate.a, 1.0 if rider.waiting and session.from_top and session.contest == null else 0.0, dt * 3.0)
 	_score.visible = _logo.modulate.a < 0.5
 	if _queue.size() and not _big.visible and rider.state == RiderBody.State.GROUND:

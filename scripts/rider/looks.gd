@@ -4,12 +4,12 @@ extends RefCounted
 
 const TITLES := {"face": "Face", "skin": "Skin", "hair": "Hair", "haircol": "Hair color", "beard": "Beard",
 	"under": "Shirt", "jacket": "Jacket", "pants": "Pants", "pantsfit": "Pants fit", "boxers": "Boxers with sagging pants", "gloves": "Gloves",
-	"hat": "Hat", "hatfit": "Hat fit", "goggles": "Goggles", "frame": "Frame", "lens": "Lens", "buff": "Buff & balaclava", "buffcol": "Buff style", "board": "Board", "back": "On the back"}
+	"hat": "Hat", "hatfit": "Hat fit", "goggles": "Goggles", "frame": "Frame", "lens": "Lens", "buff": "Buff & balaclava", "buffcol": "Buff style", "board": "Board", "boots": "Boots", "back": "On the back"}
 ## Flikar i garderoben
-const TABS := [["Rider", ["face", "skin", "hair", "haircol", "beard"]], ["Clothes", ["under", "jacket", "pants", "pantsfit", "boxers", "gloves"]],
+const TABS := [["Rider", ["face", "skin", "hair", "haircol", "beard"]], ["Clothes", ["under", "jacket", "pants", "pantsfit", "boxers", "gloves", "boots"]],
 	["Head", ["hat", "hatfit", "goggles", "frame", "lens", "buff", "buffcol"]], ["Board", ["board"]], ["Back", ["back"]]]
 const DEFAULT := {"face": 0, "skin": 1, "hair": 1, "haircol": 1, "beard": 0, "under": 7, "jacket": 0, "pants": 0, "pantsfit": 0, "boxers": 0, "gloves": 1,
-	"hat": 1, "hatfit": 0, "goggles": 1, "frame": 0, "lens": 0, "buff": 0, "buffcol": 0, "board": 0, "back": 0}
+	"hat": 1, "hatfit": 0, "goggles": 1, "frame": 0, "lens": 0, "buff": 0, "buffcol": 0, "board": 0, "boots": 0, "back": 0}
 ## Tryck ritas av tools/make_prints.py: <id>_map täcker hela plagget, <id>_a och <id>_b är skarpa tryck i egna rutor
 const PRINTS := "res://assets/textures/wear/"
 ## Var plaggens ytor ligger i meter: x, y, bredd, höjd
@@ -128,7 +128,9 @@ const ITEMS := { # col = linjära värden
 		{"name": "Big grin", "color": "1c1c1f", "id": "m_grin"}, {"name": "Tape job", "color": "8d9094", "rim": "2a2a2d", "id": "m_tape"}],
 	"board": [{"name": "Rat Bones"}, {"name": "Checkout"}, {"name": "First Tracks"}, {"name": "Rust Never Sleeps"}, {"name": "Send Help"}, {"name": "Backwards"},
 		{"name": "Folköl"}, {"name": "Last Smoke"}, {"name": "Helvete"}, {"name": "Ransom"}, {"name": "Tape Job"}, {"name": "Duvslag"}, {"name": "Ej i trafik"}, {"name": "Skitsamma"},
-		{"name": "Bone Line"}, {"name": "Half and Half"}, {"name": "Birch"}, {"name": "Pine Line"}, {"name": "Lights Out"}, {"name": "Big Slask"}, {"name": "Big Hagel"}, {"name": "Big Grin"}],
+		{"name": "Bone Line"}, {"name": "Half and Half"}, {"name": "Birch"}, {"name": "Pine Line"}, {"name": "Lights Out"}, {"name": "Big Slask"}, {"name": "Big Hagel"}, {"name": "Big Grin"},
+		{"name": "Serveringsbricka", "ride": "tray"}, {"name": "Ytterdörr", "ride": "door"}, {"name": "Strykbräda", "ride": "iron"}, {"name": "Vilt på lyset", "ride": "sign"}],
+	"boots": Shoes.ITEMS,
 	"back": [{"name": "Nothing", "mesh": ""}, # sakerna finns i back_item.gd
 		{"name": "Black Hagel skolväska", "mesh": "pack", "tex": "pack_hagel", "strap": "1d1d20", "stripe": "3a3a40"}, {"name": "Red Råtta skolväska", "mesh": "pack", "tex": "pack_ratta", "strap": "8c2215", "stripe": "232326"},
 		{"name": "Half and Half skolväska", "mesh": "pack", "tex": "pack_halv", "strap": "26324c", "stripe": "8fb4cc"}, {"name": "Brown Gnag snow pack", "mesh": "slim", "tex": "pack_gnag", "strap": "33221a", "stripe": "d3a22c"},
@@ -168,6 +170,7 @@ static func files(look: Dictionary) -> Array[String]:
 		for part: String in ["map", "a", "b", "strap_map"]:
 			if id != "": out.append(PRINTS + id + "_" + part + ".png")
 	for side: String in ["top", "base"]: out.append("res://assets/textures/board_%d_%s.png" % [index("board", look), side])
+	out.append_array(Rides.files(look))
 	return out.filter(func(f: String) -> bool: return ResourceLoader.exists(f))
 
 

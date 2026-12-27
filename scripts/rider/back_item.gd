@@ -7,15 +7,15 @@ extends BoneAttachment3D
 const MODEL := "res://assets/models/back.glb"
 const TEX := "res://assets/textures/back/%s.png"
 ## at: höjd för sakens origo i vila. pin: höjden den gungar kring. lo, hi: höjden där den vilar mot ryggen. box: mitt och halva mått
-## i sakens rum. top, low: var remmen går in i saken (höjd, sida). wide, thick: remmen. loose: hänger fritt som en kasse. chest: bröstremmens höjd.
+## i sakens rum. top, low: var remmen går in i saken (höjd, sida). wide, thick: remmen. loose: hänger fritt som en kasse. chest: bröstremmens höjd. hem: hur mycket fållen ger efter, mindre för platta saker. edge: hur djupt en armbåge får ligga an mot ytterkanten.
 const KINDS := {
 	"pack": {"at": 1.120, "pin": 1.33, "lo": 1.20, "hi": 1.34, "box": [Vector3(-0.092, 0.0, 0.0), Vector3(0.100, 0.215, 0.155)], "top": Vector2(1.295, 0.080), "low": Vector2(0.955, 0.120), "wide": 0.056, "thick": 0.012, "rough": 0.76},
 	"slim": {"at": 1.115, "pin": 1.33, "lo": 1.20, "hi": 1.34, "box": [Vector3(-0.056, 0.0, 0.0), Vector3(0.062, 0.230, 0.132)], "top": Vector2(1.300, 0.075), "low": Vector2(0.945, 0.105), "wide": 0.050, "thick": 0.010, "rough": 0.60, "chest": 1.265},
 	"speaker": {"at": 1.045, "pin": 1.40, "lo": 1.36, "hi": 1.60, "box": [Vector3(-0.115, 0.0, 0.0), Vector3(0.125, 0.30, 0.19)], "top": Vector2(1.265, 0.095), "low": Vector2(1.05, 0.10), "wide": 0.050, "thick": 0.007, "rough": 0.55},
 	"bag": {"at": 0.905, "pin": 1.35, "lo": 0.93, "hi": 1.37, "box": [Vector3(-0.055, 0.20, 0.0), Vector3(0.060, 0.17, 0.18)], "top": Vector2(1.35, 0.128), "low": Vector2(1.325, 0.135), "wide": 0.030, "thick": 0.010, "rough": 0.42, "loose": true, "flap": 0.0085, "thin": 0.55, "lift": 0.10},
-	"flak": {"at": 1.075, "pin": 1.40, "lo": 1.36, "hi": 1.60, "roll": -7.0, "box": [Vector3(-0.055, 0.0, 0.0), Vector3(0.050, 0.45, 0.19)], "top": Vector2(1.265, 0.085), "low": Vector2(1.10, 0.09), "wide": 0.040, "thick": 0.006, "rough": 0.62, "flap": 0.006, "lift": 0.22},
-	"crate": {"at": 1.185, "pin": 1.40, "lo": 1.05, "hi": 1.34, "box": [Vector3(-0.075, 0.0, 0.0), Vector3(0.075, 0.13, 0.20)], "top": Vector2(1.30, 0.10), "low": Vector2(1.09, 0.10), "wide": 0.042, "thick": 0.006, "rough": 0.45, "lift": 0.12},
-	"chair": {"at": 1.045, "pin": 1.40, "lo": 1.36, "hi": 1.60, "roll": 9.0, "box": [Vector3(-0.055, 0.0, 0.0), Vector3(0.045, 0.47, 0.20)], "top": Vector2(1.265, 0.08), "low": Vector2(1.10, 0.09), "wide": 0.040, "thick": 0.006, "rough": 0.64, "flap": 0.005},
+	"flak": {"hem": 0.5, "edge": 0.035, "at": 1.075, "pin": 1.40, "lo": 1.36, "hi": 1.60, "roll": -7.0, "box": [Vector3(-0.060, 0.0, 0.0), Vector3(0.055, 0.45, 0.19)], "top": Vector2(1.265, 0.085), "low": Vector2(1.10, 0.09), "wide": 0.040, "thick": 0.006, "rough": 0.62, "flap": 0.006, "lift": 0.22},
+	"crate": {"edge": 0.035, "at": 1.185, "pin": 1.40, "lo": 1.05, "hi": 1.34, "box": [Vector3(-0.075, 0.0, 0.0), Vector3(0.075, 0.13, 0.20)], "top": Vector2(1.30, 0.10), "low": Vector2(1.09, 0.10), "wide": 0.042, "thick": 0.006, "rough": 0.45, "lift": 0.12},
+	"chair": {"hem": 0.5, "at": 1.045, "pin": 1.40, "lo": 1.36, "hi": 1.60, "roll": 9.0, "box": [Vector3(-0.055, 0.0, 0.0), Vector3(0.045, 0.47, 0.20)], "top": Vector2(1.265, 0.08), "low": Vector2(1.10, 0.09), "wide": 0.040, "thick": 0.006, "rough": 0.64, "flap": 0.005},
 }
 ## Kroppen som klot: ben, punkt (längs benet i par, annars i vila), radie, sort (0 = arm, 1 = huvud, 2 = nedifrån), par
 const BODY := [["uarm", Vector3(0, 0.15, 0), 0.055, 0, true], ["farm", Vector3.ZERO, 0.055, 0, true], ["farm", Vector3(0, 0.13, 0), 0.05, 0, true], ["hand", Vector3.ZERO, 0.045, 0, true], ["hand", Vector3(0, 0.09, 0), 0.045, 0, true],
@@ -23,6 +23,7 @@ const BODY := [["uarm", Vector3(0, 0.15, 0), 0.055, 0, true], ["farm", Vector3.Z
 	["shin", Vector3.ZERO, 0.075, 2, true], ["foot", Vector3.ZERO, 0.07, 2, true]]
 const N := 44 ## punkter längs en rem
 const G := 9.8
+const OVER := 0.010 ## så mycket närmare kameran än plagget saken ritas, för veck och fladder
 
 static var _mesh := {} ## sak -> nät
 static var _tri := {} ## plagg -> [TriangleMesh, punkter, ben, vikter, ben per punkt]
@@ -110,6 +111,8 @@ func _put(what: String, it: Dictionary) -> void:
 	for p: Array in [["tint", "col", "ffffff"], ["front", "front", "1b1b1e"], ["accent", "accent", "ff8a1c"]]: _mat.set_shader_parameter(p[0], Color(it.get(p[1], p[2])))
 	_strap_mat.set_shader_parameter("tint", Color(it.get("strap", "26262a"))); _strap_mat.set_shader_parameter("accent", Color(it.get("stripe", it.get("strap", "26262a"))))
 	_strap_mat.set_shader_parameter("lager_under", 0.017 if _jacket() else RiderVisual.LAYER.get("under", 0.0) + 0.002)
+	# tyget ritas närmare kameran än det är (LAYER): saken måste med lika långt, annars syns tröjan rakt igenom den. Det som når över huvan ska vinna även mot den
+	_mat.set_shader_parameter("lager", OVER + (0.024 if _jacket() and _part() == 2 else RiderVisual.LAYER.get("jacket", 0.0)))
 	_strap_mat.set_shader_parameter("rough", 0.42 if _k.has("loose") else 0.85)
 	var wear_: Array[MeshInstance3D] = _outer()
 	var key := kind
@@ -342,7 +345,7 @@ func _feel(on: Array[MeshInstance3D]) -> Array:
 			var skin := (h[2] as MeshInstance3D).skin; var b := []
 			for i in 2: b.append(vis.skel.find_bone(skin.get_bind_name(h[3][i])) if skin.get_bind_name(h[3][i]) != &"" else skin.get_bind_bone(h[3][i]))
 			var w: float = h[4][0] / maxf(h[4][0] + h[4][1], 0.001)
-			var soft := 0.030 * smoothstep(1.04, 0.93, y) + (0.012 if y > 1.33 else 0.0) # fållen och huvan är mjuka och trycks in lite
+			var soft: float = 0.030 * smoothstep(1.04, 0.93, y) * _k.get("hem", 1.0) + (0.012 if y > 1.33 else 0.0) # fållen och huvan är mjuka och trycks in lite
 			out.append([row, (h[0] as Vector3) + Vector3(soft, 0, 0), b[0], w, b[1], 1.0 - w])
 	return out
 
@@ -433,7 +436,7 @@ func _process(dt: float) -> void:
 	_pose()
 	if loose: _mat.set_shader_parameter("swing", _side)
 	if _k.has("flap"): _mat.set_shader_parameter("wind", vis.force_wind if vis.rider == null else clampf(v.length() / 15.0, 0.08, 1.7))
-	if kind == "speaker": _beat(dt, _loud(bus))
+	if kind == "speaker": _beat(dt, Boombox.loud(_loud(bus)))
 
 
 ## Undan för det som sticker in i saken: armar och huvud flyttar den, rumpa, knän och hälar fäller ut den nertill
@@ -449,6 +452,9 @@ func _room() -> Vector3:
 		match b[3]:
 			0:
 				if side < 0.035: continue # en arm som bara snuddar vid sidan flyttar ingenting
+				if side < 0.11: # armbågen intill ytterkanten: låt den ligga an, annars gapar saken från ryggen
+					out -= _k.get("edge", 0.0)
+					if out <= 0.0: continue
 				var way := signf(q.z)
 				if side < out and side < 0.07 and pushed != -way: o.z = clampf(o.z - way * side, -side, side); pushed = way; held = maxf(held, out)
 				elif p.y < -0.12: o.y = maxf(o.y, atan2(out, -p.y)) # en arm bakom ryggen lyfter den nertill

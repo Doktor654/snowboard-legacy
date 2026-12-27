@@ -3,7 +3,7 @@ extends Node3D
 ## Ritar åkaren: blandar Blender-poser, lägger på fjädring och släng, låser sedan fötter
 ## och grepphand med IK. Läser bara av RiderBody.
 
-const MODELS: Array[String] = ["res://assets/models/rider.glb", "res://assets/models/heads.glb", "res://assets/models/hair.glb"]
+const MODELS: Array[String] = ["res://assets/models/rider.glb", "res://assets/models/heads.glb", "res://assets/models/hair.glb", Shoes.MODEL]
 const TEX := "res://assets/textures/rider/"
 const THIGH := 0.43
 const SHIN := 0.40
@@ -68,6 +68,7 @@ var _rag_rot: Array[Quaternion] = []
 var _rag_hips := Vector3.ZERO
 var _rag_xf := Transform3D.IDENTITY
 var _t := 0.0
+var ride: Rides ## Något annat än en bräda under fötterna, null = vanlig bräda
 var _spliff: Spliff
 var _bit: MouthBit
 var _lift: Array = [] ## [mesh, form, namn] för tyget under armarna och fållen över låren
@@ -178,6 +179,7 @@ func _setup_materials() -> void:
 							mt.set_shader_parameter("mask_" + k, load(TEX + "face_%s.png" % k))
 					"lens":
 						mt.shader = load("res://shaders/lens.gdshader")
+					"shoe": Shoes.setup(mt)
 					"eye":
 						mt.shader = load("res://shaders/eye.gdshader")
 					"hair", "hair_a", "beard", "beard_a", "brow", "brow_a", "tie", "lash":
@@ -208,7 +210,8 @@ func apply_look(look: Dictionary) -> void:
 	var it := {}
 	for c: String in Looks.ITEMS:
 		it[c] = Looks.item(c, look)
-	var show_ := ["Board", "Bindings", "boots", "arms", "bust", "face", "eyes"]
+	var show_ := ["Board", "Bindings", "arms", "bust", "face", "eyes"]
+	show_.append_array(it.boots.mesh)
 	var face_i := Looks.index("face", look)
 	var fem: bool = it.face.get("fem", false)
 	var hat := Looks.hat_mesh(look)
@@ -264,6 +267,7 @@ func apply_look(look: Dictionary) -> void:
 	_mat("bust", "neck", 0.30)
 	_mat("face", "veil", veil)
 	_mat("eye", "iris", it.face.iris)
+	Shoes.dress(mats.shoe, it.boots, it.skin.col)
 	for n: String in ["hair", "hair_a", "beard", "beard_a", "brow", "brow_a"]:
 		var root_col: Vector3 = it.haircol.get("root", hc) if n.begins_with("brow") or n.begins_with("beard") else hc
 		_mat(n, "color", root_col * (0.55 if n.begins_with("brow") else 1.0))
@@ -310,6 +314,7 @@ func apply_look(look: Dictionary) -> void:
 		var p := "res://assets/textures/board_%d_%s.png" % [Looks.index("board", look), side]
 		if ResourceLoader.exists(p):
 			_mat("board_" + side, "tex", load(p)); _mat("board_" + side, "use_tex", true)
+	Rides.dress(self, look)
 	BackItem.wear(self, it.back)
 
 
@@ -428,7 +433,7 @@ func _bend_board() -> void:
 	var on := absf(f) > 0.0005
 	if not on and _curve.is_empty():
 		return
-	_curve = BoardFlex.table(_model_end(), f, deg_to_rad(Game.tuning.butter_bend)) if on else PackedVector3Array()
+	_curve = BoardFlex.table(_model_end(), f, deg_to_rad(Game.tuning.butter_bend) * (ride.bend if ride else 1.0)) if on else PackedVector3Array()
 	for n in BOARD_MATS:
 		_mat(n, "bent", on)
 		if on: _mat(n, "curve", _curve)
@@ -477,6 +482,7 @@ func _process(dt: float) -> void:
 		else:
 			sum += _w[n]
 	_blend(sum, dt)
+	if ride: ride.follow()
 	_bend_board()
 	if rider and force_pose == "":
 		_place(dt)
@@ -699,6 +705,9 @@ func _grab_target(dt: float) -> void:
 		_grab_pt = Vector3(m.point[0], m.point[1], m.point[2] if lead_l else -m.point[2])
 		_grab_two = m.has("point2")
 		if _grab_two: _grab_pt2 = Vector3(m.point2[0], m.point2[1], m.point2[2] if lead_l else -m.point2[2])
+		if ride:
+			_grab_pt = ride.hand(_grab_pt)
+			if _grab_two: _grab_pt2 = ride.hand(_grab_pt2)
 		if not _curve.is_empty(): _grab_pt = BoardFlex.xf(_curve, _grab_pt.z) * _grab_pt
 	_grab_go = lerpf(_grab_go, 1.0 if on else 0.0, 1.0 - exp(-rider.t.grab_speed * 1.9 * dt))
 	_grab_w = lerpf(_grab_w, _grab_go, 1.0 - exp(-rider.t.grab_speed * 1.9 * dt))

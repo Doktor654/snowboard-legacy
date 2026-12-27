@@ -45,7 +45,7 @@ func run() -> void:
 			for i in ps.size(): put(LOOKS[(n - 1) % 14].merged({"back": n}), ps[i], PI / 2 + 0.7, Vector3((i % 7 - 3) * 0.92, 0.10 - (i / 7) * 1.75, 0))
 		"sida": # rakt från sidan: sitter den an mot ryggen? tröja, luva, jacka, luva + jacka
 			await stage(Vector2i(1800, 1000)); cam.size = 3.6; var i := 0
-			for pose: String in (["idle", "ride"] if part.ends_with("a") else ["grab_method", "eurocarve"]):
+			for pose: String in (["idle", "ride"] if part.ends_with("a") else ["crouch", "tuck"] if part.ends_with("c") else ["grab_method", "eurocarve"]):
 				for l: Dictionary in [{"under": 13, "jacket": 6}, {"under": 25, "jacket": 6}, {"under": 25, "jacket": 9}, {"under": 13, "jacket": 9}]:
 					put(l.merged({"back": n, "hat": 0, "goggles": 0, "hair": 0, "pants": 9}), pose, PI, Vector3((i % 4 - 1.5) * 1.5, 0.12 - i / 4 * 1.8, 0)); i += 1
 		"arm": # armen bakom ryggen, alla sorter
@@ -103,11 +103,12 @@ func spel() -> void:
 	main.panel.visible = false; main.hud.visible = false; main.rivals.visible = false
 	cam = Camera3D.new(); main.add_child(cam); cam.fov = 34.0; process_priority = 100
 	var back := 1.0 if main.vis.is_goofy() else -1.0
-	await at(60, 0, 19.0); await secs(0.7); await both("rak", Vector3(3.6 * back, 0.9, 3.0))
-	await at(60, 6.0, 18.0); left(-1); await secs(0.6); await both("sväng", Vector3(3.6 * back, 0.9, 3.0)); left(0)
-	for x: float in [1.0, -1.0]: # en av dem är layback: ligger på rygg i snön
-		await at(60, -6.0 * x, 17.0); button(JOY_BUTTON_RIGHT_SHOULDER, true); left(x); await secs(0.75)
-		await both("lag%d" % int(x), Vector3(3.2 * back, 1.2, 3.4)); button(JOY_BUTTON_RIGHT_SHOULDER, false); left(0)
+	if not part.begins_with("spelg"): # spelg = bara greppen och framåt
+		await at(60, 0, 19.0); await secs(0.7); await both("rak", Vector3(3.6 * back, 0.9, 3.0))
+		await at(60, 6.0, 18.0); left(-1); await secs(0.6); await both("sväng", Vector3(3.6 * back, 0.9, 3.0)); left(0)
+		for x: float in [1.0, -1.0]: # en av dem är layback: ligger på rygg i snön
+			await at(60, -6.0 * x, 17.0); button(JOY_BUTTON_RIGHT_SHOULDER, true); left(x); await secs(0.75)
+			await both("lag%d" % int(x), Vector3(3.2 * back, 1.2, 3.4)); button(JOY_BUTTON_RIGHT_SHOULDER, false); left(0)
 	for w: Array in [["indy", Vector2(1, 0)], ["method", Vector2(0, 1)]]:
 		await at(388, -8, 19.0); await until(func() -> bool: return rider.state == RiderBody.State.AIR and rider.global_position.z < -414.0, 6)
 		right(w[1].x, w[1].y); await secs(0.5); await both(w[0], Vector3(3.4 * back, 0.3, 2.2)); neutral()

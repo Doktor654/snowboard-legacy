@@ -308,7 +308,7 @@ func fits(m: Menu) -> void:
 		check(l.position.y > m.front._title.position.y + m.front._title.size.y and l.position.y + l.get_combined_minimum_size().y < bar and l.position.x + wide < m._page.position.x and m._page.position.y + m._page.size.y < bar and m._page.position.x + m._page.size.x < m._root.size.x,
 			"%s: rader till %.0f av %.0f, bredaste till %.0f, tavlan från %.0f till %.0f" % [size_, l.position.y + l.size.y, bar, l.position.x + wide, m._page.position.x, m._page.position.y + m._page.size.y])
 		m.front.visit("settings"); await wait(0.4)
-		check(l.position.y + l.get_combined_minimum_size().y < bar and l.position.x + l.size.x < m._page.position.x and m._page.position.y + m._page.size.y < bar, "inställningarna får plats (%.0f av %.0f)" % [l.position.y + l.size.y, bar])
+		check(l.position.y + l.get_combined_minimum_size().y * l.scale.y < bar and l.position.x + l.size.x * l.scale.x < m._page.position.x and m._page.position.y + m._page.size.y < bar, "inställningarna får plats (%.0f av %.0f)" % [l.position.y + l.size.y * l.scale.y, bar])
 		m._back(); await wait(0.05); m.close()
 	get_window().size = before_; await wait(0.1)
 	m.open_pause(); await wait(0.6)

@@ -24,11 +24,32 @@ animationer med Python i Blender, texturer, ljud och musik med Python.
 
 Tangentbord: WASD, IJKL (höger spak), Q/E, U (RB), Space, F, T, R, Esc.
 
+**Spöket:** ditt bästa åk från toppen åker med som ett blått spöke. Rutan uppe till vänster visar hur långt före eller efter du ligger. Av och på i Settings → Ghost run.
+
 ## Banor
 
 - **The Hill:** backen med park och rails.
 - **Slaskköping by Night:** street i stan på natten.
 - **Berget:** 1 400 m opistat med djupsnö. Kuddar till vänster, ravin i mitten, lugnt till höger, sedan klippan, skogen och hoppet över stugan. I slutet av ravinen finns en hemlig snötunnel på höger sida.
+
+## Radio Skavsår 97,4
+
+Ronny Halka, reklam och en lyssnare i liften mellan låtarna, ungefär varannan gång en låt tar slut. Volym, av och språk
+finns i Settings. Nästa låt på styrkorset hoppar över pratet.
+
+- Texten finns i `tools/radio/manus.py`. Bygg om med `python tools/make_radio.py`, eller bara ett klipp: `--bara r_korv --sprak sv`.
+- Egna inspelningar går före datorrösten: `tools/radio/inspelat/sv/r_korv_1.wav` är första repliken i klippet r_korv.
+- Andra röster: `python tools/make_radio.py --rost piper` med modellerna i `.voices/`.
+- Rösterna är nu ett utkast med rösterna i Windows. Byt dem innan spelet sprids.
+
+## Boomboxen
+
+Sätt på en högtalare i garderoben (fliken Back) och slå på raden Boombox. Då tystnar spelets musik och radion, och låtarna
+kommer ur lådan. Styrkors höger byter låt.
+
+- **Egna låtar:** "Add your own music" öppnar en filväljare och kopierar filerna till mappen `boombox` bredvid exe-filen. Man kan också lägga dem där själv.
+- Egna låtar spelas först, sedan spelets.
+- Klangen ställs i `TONE` i `scripts/audio/boombox.gd`. Mät med scenen `boomljud` och `python tools/mat_ljud.py`.
 
 ## Om känslan är fel
 
@@ -65,4 +86,5 @@ Tryck **F1** i spelet, dra i värdet och spara. Panelen sparar för dig. Standar
 - `python tools/make_world.py` (snö, sprut, material), `python tools/make_textures.py`, `python tools/make_audio.py sfx|slask|ratta|hagel`
 - `tools/blender/rider.py`, `props.py` bygger modellerna
 - `tools/make_back.py`, sedan `tools/blender/back.py` ritar och bygger sakerna på ryggen
+- `tools/blender/rides.py` bygger brickan, dörren, strykbrädan och skylten (`rides.glb`), `tools/prints_rides.py` ritar dem, `tools/graffiti_rides.py` ritar deras spår och `tools/make_ride_audio.py` deras grindljud (avslagna, se `scripts/rider/rides.gd`)
 - `sh tools/export.sh` bygger exe-filen (kräver exportmallar i `.export_templates/`)

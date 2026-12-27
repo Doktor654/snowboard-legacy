@@ -126,3 +126,6 @@ def mouth(line, teeth, gold):
     return clip(path(m), o) + path(m, 'none', line, 11) + path('M66,96C74,116 74,132 64,150M1494,96C1486,116 1486,132 1496,150', 'none', line, 9)
 B[21] = (bg(BONE) + fat('GNAG', 780, 268, 300, RED, 1290),
          bg(RED) + mouth(INK, '#f3ead0', '#e0b13a'))
+# ---------------- 22-25: saker som inte är brädor
+from prints_rides import R_
+B.update(R_)

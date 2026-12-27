@@ -11,6 +11,8 @@ var atmo: Atmosphere
 var graffiti: Graffiti
 var comic: Comic
 var fps: FpsLabel
+var ghost: Ghost
+var film: Film ## det senaste stora tricket, visas härifrån
 var rivals: Rivals
 var contest: Contest
 var hud: Hud
@@ -35,7 +37,7 @@ var _last := {} ## senaste resultatet, visas igen när man backar ur en undersid
 
 const ROW := 0.86 ## pausens rader mot huvudmenyns
 const CLOSE := {"boxers": "waist", "face": "head", "skin": "head", "hair": "head", "haircol": "head", "beard": "head", "hat": "head", "hatcol": "head",
-	"goggles": "head", "lens": "head", "buff": "head", "buffcol": "head", "board": "board"} ## närbilder, annars hela åkaren
+	"goggles": "head", "lens": "head", "buff": "head", "buffcol": "head", "board": "board", "boots": "feet"} ## närbilder, annars hela åkaren
 
 
 func setup(s: Session, snd: Sound, a: Atmosphere) -> void:
@@ -59,6 +61,8 @@ func setup(s: Session, snd: Sound, a: Atmosphere) -> void:
 	_page.hit.connect(func(i: int) -> void: sound.play("slap", 1.0 if i == 0 else 0.45, 0.8 if i == 0 else 1.5 - i * 0.08))
 	_root.add_child(_page)
 	front.setup(self)
+	snd.boombox.bodies.push_front(func() -> RiderVisual: return front.stage.rider if front.stage and front.stage.cam.current else null)
+	snd.boombox.added.connect(func(t: String) -> void: BoomRows.tell(self, t); nav.active = _open; nav.rearm())
 	s.finished.connect(_show_result)
 	s.challenges.completed.connect(func(c: Dictionary) -> void: _fresh.append(c))
 	s.respawned.connect(func() -> void: _fresh.clear(); _last = {})
@@ -69,8 +73,12 @@ func setup(s: Session, snd: Sound, a: Atmosphere) -> void:
 
 ## Styrkors och spak går genom MenuNav och når aldrig knapparna direkt. Tangentbord och mus går som vanligt.
 func _input(e: InputEvent) -> void:
+	if sound.boombox.choosing: nav.active = false # filväljaren ligger överst
 	var mine := nav.feed(e)
 	if not _open:
+		return
+	if sound.boombox.choosing and (e is InputEventJoypadButton or e is InputEventJoypadMotion):
+		get_viewport().set_input_as_handled()
 		return
 	if e is InputEventKey: KeyHint.keys = true
 	elif e is InputEventJoypadButton: KeyHint.keys = false
@@ -171,6 +179,7 @@ func show_front(id: String) -> void:
 
 ## Tomt bord inför nästa sida
 func _clean() -> void:
+	_list.scale = Vector2.ONE
 	_clear(_list)
 	_list.modulate.a = 1.0
 	_page.visible = false
@@ -225,6 +234,7 @@ func big_button(t: String) -> Button:
 
 
 func _clear(n: Node) -> void:
+	if n == _list: _list.add_theme_constant_override("separation", 6)
 	for c in n.get_children():
 		n.remove_child(c)
 		c.queue_free()
@@ -276,13 +286,16 @@ func open_pause(focus := 0) -> void:
 		if session.done: items.clear()
 		items.append_array([["top", "Back to the top", func() -> void: close(); session.restart_top()], ["marker", "Go to marker", func() -> void: close(); session.go_marker()],
 			["locker", "Locker", func() -> void: front.visit("locker")]])
+		if film and film.has_tape(): items.insert(1, ["film", "Roll the tape", func() -> void: close(); film.start()])
 	items.append(["settings", "Settings", func() -> void: front.visit("settings")])
 	if not race:
 		for id: String in Course.LIST:
 			if id != session.course.id: items.append(["switch", TO[id], front.travel.bind(id)])
 	items.append_array([["main", "Main menu", to_front], ["quit", "Quit", _quit]])
+	var tall := PaintRow.TALL + PaintRow.LOW * (items.size() - 1); var gaps := 6.0 * (items.size() - 1)
+	var k := minf(ROW, (_root.size.y - 62.0 - 262.0 - 24.0 - gaps) / tall) # fler rader än vanligt blir lite mindre
 	for i in items.size():
-		_list.add_child(front.painted(items[i][0], items[i][1], func() -> void: row = i; sound.play("slap", 0.8); items[i][2].call(), ROW))
+		_list.add_child(front.painted(items[i][0], items[i][1], func() -> void: row = i; sound.play("slap", 0.8); items[i][2].call(), k))
 	var hints := [["A", "Enter", "Pick", Tagg.LIME, Callable()]]
 	if not session.done: hints.append(["B", "Esc", "Keep riding", Color("ff5a4a"), close])
 	if session.done and _last:
@@ -292,7 +305,7 @@ func open_pause(focus := 0) -> void:
 		front.dress("PAUSED", hints, 150, Tagg.CYAN)
 		if race: _standings()
 		elif not session.done: _overview() # nyss i mål: tavlan kommer strax
-	var h := (PaintRow.TALL + PaintRow.LOW * (items.size() - 1)) * ROW
+	var h := tall * k + gaps
 	_list.reset_size()
 	_list.position = Vector2(128, 262.0 + (_root.size.y - 62.0 - 262.0 - h) * 0.5) # mitt emellan rubriken och knappraden
 	_lay()
@@ -333,7 +346,7 @@ func _overview() -> void:
 	g.add_theme_constant_override("h_separation", 14); g.add_theme_constant_override("v_separation", 3)
 	_page.body.add_child(g)
 	for a: Array in [["Left stick", "Turn, spin, flip, balance"], ["{A}", "Hold and let go to ollie"], ["Stick up / down", "Tuck / brake"], ["{B}", "Revert to switch"],
-			["Right stick in air", "Grab, let go to land"], ["{RT} / {LT} on snow", "Butter: nose / tail, stick spins"], ["{LT} / {RT}", "Tweak a grab, turn on a rail"], ["{Back}", "Set session marker"], ["{Y}", "Back to marker"],
+			["Right stick in air", "Grab, let go to land"], ["{RT} / {LT} on snow", "Butter: nose / tail, stick spins"], ["{LT} / {RT}", "Tweak a grab, turn on a rail"], ["{Back} / {Y}", "Set / back to marker"],
 			["Right stick on snow", "Look around"], ["{RB} + right stick", "Harder grabs"], ["{RB} in a turn", "Lay it down in the snow"], ["{RB} + brake", "Slash"], ["{RB} over a pipe edge", "Handplant"], ["Stick up / down on rail", "Nose or tail"], ["{Start} / F1", "Pause / tuning panel"]]:
 		var p := PanelContainer.new(); p.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		var st := Style.box(Style.INK, Style.INK, 0, 9, 10); st.content_margin_top = 1; st.content_margin_bottom = 2
@@ -359,6 +372,7 @@ func _locker() -> void:
 		if board[0] != Looks.current("board"): (_model as MenuRider).flip = 1.0
 		board[0] = Looks.current("board")
 		look_changed.emit()
+		BoomRows.sync(self)
 	_locker_tab(0)
 
 
@@ -386,6 +400,7 @@ func _locker_tab(i: int) -> void:
 		ch.shown.connect(_show_item)
 		_list.add_child(ch)
 	_list.add_child(_btn("Done", _back))
+	BoomRows.sync(self)
 	(_list.get_child(1) as Control).grab_focus()
 	_fit()
 
@@ -436,7 +451,10 @@ func _settings() -> void:
 	_list.add_child(_opt("Graffiti trails", func() -> String: return "On" if Game.data.graffiti else "Off", func(_d: int) -> void: Game.data.graffiti = not Game.data.graffiti; graffiti.enable(Game.data.graffiti)))
 	_list.add_child(_opt("Other riders", func() -> String: return "On" if Game.data.riders else "Off", func(_d: int) -> void: Game.data.riders = not Game.data.riders; rivals.enable(Game.data.riders)))
 	_list.add_child(_opt("Fullscreen", func() -> String: return "On" if Game.data.fullscreen else "Off", func(_d: int) -> void: Game.data.fullscreen = not Game.data.fullscreen; Game.apply_window()))
-	_list.add_child(_btn("Next song", func() -> void: sound.music.next(); _songs(), 36))
+	_list.add_child(_opt("Ghost run", func() -> String: return "On" if Game.data.ghost else "Off", func(_d: int) -> void: Game.data.ghost = not Game.data.ghost; ghost.enable(Game.data.ghost)))
+	_list.add_child(_opt("Radio", func() -> String: return "%d" % roundi(Game.data.radio * 10) if Game.data.radio > 0.05 else "Off", func(d: int) -> void: Game.data.radio = clampf(Game.data.radio + d * 0.1, 0, 1); sound.apply_volumes(); sound.radio.taste()))
+	_list.add_child(_opt("Radio language", func() -> String: return Radio.LANGS[Game.data.radio_lang], func(d: int) -> void: Game.data.radio_lang = Radio.step_lang(d); sound.radio.taste(true)))
+	_list.add_child(_btn("Next song", func() -> void: sound.next_song(); _songs(), 36))
 	_list.add_child(_btn("Songs and credits", _songs, 36))
 	_list.add_child(_btn("Done", _back, 36))
 	(_list.get_child(0) as Control).grab_focus()
@@ -445,8 +463,12 @@ func _settings() -> void:
 
 ## Långa listor flyttas upp så att sista raden syns
 func _fit() -> void:
+	var over := _list.get_combined_minimum_size().y - (_root.size.y - 72.0 - 176.0) # får de ändå inte plats står de tätare
+	if over > 0.0: _list.add_theme_constant_override("separation", maxi(6 - ceili(over / maxi(_list.get_child_count() - 1, 1)), 0))
 	_list.reset_size()
-	_list.position = Vector2(120, clampf(_root.size.y - 72.0 - _list.get_combined_minimum_size().y, 176.0, 270.0))
+	var h := _list.get_combined_minimum_size().y; var room := _root.size.y - 72.0 - 176.0
+	_list.scale = Vector2.ONE * minf(1.0, room / h) # fler rader än som får plats krymper lite
+	_list.position = Vector2(120, clampf(_root.size.y - 72.0 - h, 176.0, 270.0))
 
 
 ## Låtlistan med upphov och licens. Den som spelas nu är röd.
@@ -466,6 +488,7 @@ func _songs() -> void:
 		g.add_child(Style.label(s.title, 34, Style.RED if on else Style.INK))
 		g.add_child(Style.label(s.artist, 21, Style.RED if on else Style.INK, Style.pen()))
 		g.add_child(Style.label(s.license, 21, Style.TEAL, Style.pen()))
+	if Boombox.is_on(): _page.note("Now on the boombox: %s" % sound.boombox.now.get("title", ""), 24, Style.RED)
 	if own: _page.note("+ %d of your own songs" % own, 24)
 	_page.note("Sources and licence links are in CREDITS.md next to the game.", 21)
 	_page.note("D-pad right (N) skips to the next song while you ride.", 21)

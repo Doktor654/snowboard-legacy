@@ -9,13 +9,15 @@ var _loops := {}
 var _vol := {}
 var _shots := {}
 var music: Jukebox
+var radio: Radio
+var boombox: Boombox
 var duck := 0.0 ## 1 = pausad: dämpa världen
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	add_to_group("sound")
-	for n: String in ["Sfx", "Music"]:
+	for n: String in ["Sfx", "Music", "Radio"]:
 		if AudioServer.get_bus_index(n) < 0:
 			AudioServer.add_bus()
 			AudioServer.set_bus_name(AudioServer.bus_count - 1, n)
@@ -33,12 +35,20 @@ func _ready() -> void:
 		_shots[n].max_polyphony = 3
 	music = Jukebox.new()
 	add_child(music)
+	radio = Radio.new()
+	add_child(radio)
+	radio.setup(music)
+	boombox = Boombox.new()
+	add_child(boombox) # efter radion: sista ordet om musikens volym
+	boombox.setup(music, radio)
 	apply_volumes()
 	music.start()
 
 
 func silence() -> void:
 	set_process(false)
+	boombox.silence()
+	radio.silence()
 	music.silence()
 	for p in get_children():
 		if p is AudioStreamPlayer:
@@ -56,6 +66,13 @@ func _player(s: AudioStream, bus: String) -> AudioStreamPlayer:
 func apply_volumes() -> void:
 	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Sfx"), linear_to_db(maxf(Game.data.sfx, 0.0001)))
 	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Music"), linear_to_db(maxf(Game.data.music * 0.7, 0.0001)))
+	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Radio"), linear_to_db(maxf(Game.data.radio * 0.7, 0.0001)))
+
+
+## Nästa låt på styrkorset: i boomboxen om den är på. Pratar radion hoppar man över pratet.
+func next_song() -> void:
+	if Boombox.is_on(): boombox.next()
+	elif not radio.skip(): music.next()
 
 
 static func music_dir() -> String:
@@ -106,6 +123,7 @@ func _process(dt: float) -> void:
 	elif rider.state == RiderBody.State.AIR:
 		g.wind = clampf(0.25 + v * 0.45, 0.0, 0.9)
 	elif rider.state == RiderBody.State.GRIND and rider.grind.rail:
+		Rides.sound(_loops)
 		var rail := rider.grind.rail.kind == GrindRail.Kind.RAIL
 		g["grind_rail" if rail else "grind_box"] = 0.55 if rail else 0.7
 		if Engine.get_process_frames() % 6 == 0:

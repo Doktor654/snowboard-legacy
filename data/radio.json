@@ -1,0 +1,427 @@
+{
+ "station": "Radio Skavsår",
+ "freq": "97,4",
+ "voices": "windows",
+ "clips": [
+  {
+   "id": "j_sitter",
+   "kind": "jingel",
+   "who": "kor",
+   "course": "",
+   "song": "",
+   "after": "",
+   "len": {
+    "sv": 6.37,
+    "en": 6.33
+   }
+  },
+  {
+   "id": "j_sladden",
+   "kind": "jingel",
+   "who": "kor",
+   "course": "",
+   "song": "",
+   "after": "",
+   "len": {
+    "sv": 5.99,
+    "en": 6.22
+   }
+  },
+  {
+   "id": "j_mindre",
+   "kind": "jingel",
+   "who": "rob",
+   "course": "",
+   "song": "",
+   "after": "",
+   "len": {
+    "sv": 9.26,
+    "en": 8.52
+   }
+  },
+  {
+   "id": "d_morgon",
+   "kind": "prat",
+   "who": "dj",
+   "course": "",
+   "song": "",
+   "after": "",
+   "len": {
+    "sv": 14.52,
+    "en": 14.04
+   }
+  },
+  {
+   "id": "d_mandag",
+   "kind": "prat",
+   "who": "dj",
+   "course": "",
+   "song": "",
+   "after": "",
+   "len": {
+    "sv": 7.69,
+    "en": 6.95
+   }
+  },
+  {
+   "id": "d_chips",
+   "kind": "prat",
+   "who": "dj",
+   "course": "",
+   "song": "",
+   "after": "",
+   "len": {
+    "sv": 9.27,
+    "en": 9.51
+   }
+  },
+  {
+   "id": "d_hotell",
+   "kind": "prat",
+   "who": "dj",
+   "course": "",
+   "song": "",
+   "after": "",
+   "len": {
+    "sv": 7.09,
+    "en": 7.68
+   }
+  },
+  {
+   "id": "d_ligg",
+   "kind": "prat",
+   "who": "dj",
+   "course": "",
+   "song": "",
+   "after": "",
+   "len": {
+    "sv": 7.9,
+    "en": 7.91
+   }
+  },
+  {
+   "id": "d_unders",
+   "kind": "prat",
+   "who": "dj",
+   "course": "",
+   "song": "",
+   "after": "",
+   "len": {
+    "sv": 7.76,
+    "en": 6.63
+   }
+  },
+  {
+   "id": "d_vader",
+   "kind": "prat",
+   "who": "dj",
+   "course": "",
+   "song": "",
+   "after": "",
+   "len": {
+    "sv": 7.92,
+    "en": 7.1
+   }
+  },
+  {
+   "id": "l_slask",
+   "kind": "prat",
+   "who": "dj",
+   "course": "",
+   "song": "slask.ogg",
+   "after": "",
+   "len": {
+    "sv": 7.88,
+    "en": 9.81
+   }
+  },
+  {
+   "id": "l_hagel",
+   "kind": "prat",
+   "who": "dj",
+   "course": "",
+   "song": "hagel_lofi.ogg",
+   "after": "",
+   "len": {
+    "sv": 6.07,
+    "en": 5.59
+   }
+  },
+  {
+   "id": "l_ratta",
+   "kind": "prat",
+   "who": "dj",
+   "course": "",
+   "song": "ratta.ogg",
+   "after": "",
+   "len": {
+    "sv": 7.88,
+    "en": 7.11
+   }
+  },
+  {
+   "id": "l_egen",
+   "kind": "prat",
+   "who": "dj",
+   "course": "",
+   "song": "own",
+   "after": "",
+   "len": {
+    "sv": 7.49,
+    "en": 6.78
+   }
+  },
+  {
+   "id": "b_pelle",
+   "kind": "prat",
+   "who": "dj",
+   "course": "hill",
+   "song": "",
+   "after": "",
+   "len": {
+    "sv": 9.57,
+    "en": 9.28
+   }
+  },
+  {
+   "id": "b_klockan",
+   "kind": "prat",
+   "who": "dj",
+   "course": "street",
+   "song": "",
+   "after": "",
+   "len": {
+    "sv": 8.37,
+    "en": 7.31
+   }
+  },
+  {
+   "id": "b_margit",
+   "kind": "prat",
+   "who": "dj",
+   "course": "street",
+   "song": "",
+   "after": "",
+   "len": {
+    "sv": 8.96,
+    "en": 7.4
+   }
+  },
+  {
+   "id": "b_tisdag",
+   "kind": "prat",
+   "who": "dj",
+   "course": "berget",
+   "song": "",
+   "after": "",
+   "len": {
+    "sv": 9.56,
+    "en": 9.09
+   }
+  },
+  {
+   "id": "b_stugan",
+   "kind": "prat",
+   "who": "dj",
+   "course": "berget",
+   "song": "",
+   "after": "",
+   "len": {
+    "sv": 6.82,
+    "en": 6.2
+   }
+  },
+  {
+   "id": "b_tunnel",
+   "kind": "prat",
+   "who": "dj",
+   "course": "berget",
+   "song": "",
+   "after": "",
+   "len": {
+    "sv": 7.53,
+    "en": 6.17
+   }
+  },
+  {
+   "id": "r_folkol",
+   "kind": "reklam",
+   "who": "rek",
+   "course": "",
+   "song": "",
+   "after": "",
+   "len": {
+    "sv": 13.07,
+    "en": 11.71
+   }
+  },
+  {
+   "id": "r_kladd",
+   "kind": "reklam",
+   "who": "rek",
+   "course": "",
+   "song": "",
+   "after": "",
+   "len": {
+    "sv": 7.98,
+    "en": 7.92
+   }
+  },
+  {
+   "id": "r_slask",
+   "kind": "reklam",
+   "who": "rek",
+   "course": "",
+   "song": "",
+   "after": "",
+   "len": {
+    "sv": 8.13,
+    "en": 7.63
+   }
+  },
+  {
+   "id": "r_hagel",
+   "kind": "reklam",
+   "who": "rek",
+   "course": "",
+   "song": "",
+   "after": "",
+   "len": {
+    "sv": 10.16,
+    "en": 9.34
+   }
+  },
+  {
+   "id": "r_gnag",
+   "kind": "reklam",
+   "who": "rek",
+   "course": "",
+   "song": "",
+   "after": "",
+   "len": {
+    "sv": 13.14,
+    "en": 11.73
+   }
+  },
+  {
+   "id": "r_duvslag",
+   "kind": "reklam",
+   "who": "rek",
+   "course": "",
+   "song": "",
+   "after": "",
+   "len": {
+    "sv": 10.37,
+    "en": 9.85
+   }
+  },
+  {
+   "id": "r_ratta",
+   "kind": "reklam",
+   "who": "rek",
+   "course": "",
+   "song": "",
+   "after": "",
+   "len": {
+    "sv": 9.94,
+    "en": 9.8
+   }
+  },
+  {
+   "id": "r_korv",
+   "kind": "reklam",
+   "who": "korv",
+   "course": "",
+   "song": "",
+   "after": "",
+   "len": {
+    "sv": 13.0,
+    "en": 13.87
+   }
+  },
+  {
+   "id": "r_korv2",
+   "kind": "reklam",
+   "who": "korv",
+   "course": "",
+   "song": "",
+   "after": "",
+   "len": {
+    "sv": 8.72,
+    "en": 8.37
+   }
+  },
+  {
+   "id": "r_hotell",
+   "kind": "reklam",
+   "who": "hot",
+   "course": "",
+   "song": "",
+   "after": "",
+   "len": {
+    "sv": 17.09,
+    "en": 15.73
+   }
+  },
+  {
+   "id": "i_pist",
+   "kind": "info",
+   "who": "rob",
+   "course": "",
+   "song": "",
+   "after": "",
+   "len": {
+    "sv": 14.78,
+    "en": 14.63
+   }
+  },
+  {
+   "id": "i_hittegods",
+   "kind": "info",
+   "who": "dj",
+   "course": "",
+   "song": "",
+   "after": "",
+   "len": {
+    "sv": 11.62,
+    "en": 11.06
+   }
+  },
+  {
+   "id": "i_gosta1",
+   "kind": "info",
+   "who": "dj",
+   "course": "",
+   "song": "",
+   "after": "",
+   "len": {
+    "sv": 14.71,
+    "en": 13.96
+   }
+  },
+  {
+   "id": "i_gosta2",
+   "kind": "info",
+   "who": "dj",
+   "course": "",
+   "song": "",
+   "after": "i_gosta1",
+   "len": {
+    "sv": 10.35,
+    "en": 9.37
+   }
+  },
+  {
+   "id": "i_gosta3",
+   "kind": "info",
+   "who": "gosta",
+   "course": "",
+   "song": "",
+   "after": "i_gosta2",
+   "len": {
+    "sv": 8.48,
+    "en": 8.45
+   }
+  }
+ ]
+}

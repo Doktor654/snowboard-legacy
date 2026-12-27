@@ -150,13 +150,13 @@ def bag():
 def flak():
     R = random.Random(4); o = []; HW, HH = .205, .47; BR = BOX['flak']['bread']
     def edge(a): return 1 + .035 * math.sin(a * 5 + 1) + .025 * math.sin(a * 9 + 2.2) + .015 * math.sin(a * 17)
-    def bx(y, z): s = abs(y) / HW; return -.018 - .030 * min(1.2, s) ** 2.6 - .020 * min(1.2, abs(z) / HH) ** 4 - .003 * math.sin(z * 31 + y * 9)  # brödets yta: kanterna böjer sig ut
+    def bx(y, z): s = abs(y) / HW; return -.026 - .030 * min(1.2, s) ** 2.6 - .020 * min(1.2, abs(z) / HH) ** 4 - .003 * math.sin(z * 31 + y * 9)  # brödets yta: kanterna böjer sig ut
     ring = 12; seg = 56
     def pt(k, i): a = TAU * i / seg; p = 3.4; ca, sa = math.cos(a), math.sin(a); q = (abs(ca) ** p + abs(sa) ** p) ** (-1 / p) * edge(a) * k; return ca * q * HW, sa * q * HH
-    bm = bmesh.new(); T = [[bm.verts.new((bx(0, 0), 0, 0))]]; U = [[bm.verts.new((bx(0, 0) + .013, 0, 0))]]
+    bm = bmesh.new(); T = [[bm.verts.new((bx(0, 0), 0, 0))]]; U = [[bm.verts.new((bx(0, 0) + .021, 0, 0))]]
     for k in range(1, ring + 1):
         f = (k / ring) ** .8; T.append([]); U.append([])
-        for i in range(seg): y, z = pt(f, i); T[k].append(bm.verts.new((bx(y, z), y, z))); U[k].append(bm.verts.new((bx(y, z) + .013, y * .995, z * .995)))
+        for i in range(seg): y, z = pt(f, i); T[k].append(bm.verts.new((bx(y, z), y, z))); U[k].append(bm.verts.new((bx(y, z) + .021, y * .995, z * .995)))
     for L, fl in ((T, 0), (U, 1)):
         for k in range(ring):
             for i in range(seg):
@@ -258,6 +258,7 @@ def crate():
         o.append(piece(bm, lambda p, f, y=y: (BB[0] + 20 + 400 * (p.z + .14), BB[1] + BB[3] * (.5 - (p.y - y) / .03)), smooth=False)); bm = bmesh.new(); box(bm, (-dp - .007, y, .05), (.010, .040, .034), None, .003); o.append(piece(bm, 5))
     bm = bmesh.new()
     for z in (-.05, .05): box(bm, (.030, 0, z), (.075, .22, .085), None, .025)
+    box(bm, (-.003, 0, -.008), (.006, w - .012, .236), None, .001)  # hel rygg: tröjan syns inte mellan burkarna
     o.append(piece(bm, 6)); return finish(o, 'crate', .05, 1.1)
 
 
