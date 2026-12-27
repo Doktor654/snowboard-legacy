@@ -51,6 +51,13 @@ static func tell(m: Menu, text := "") -> void:
 	var f := m.get_viewport().gui_get_focus_owner()
 	if text == "" and (f == null or not f.has_meta("boom")): return
 	var box: Boombox = m.sound.boombox; var own := box.own_count()
-	if text: m.name_tag("Boombox", text)
-	elif Boombox.is_on() and box.now: m.name_tag(str(box.now.title).left(26), "On the boombox")
-	else: m.name_tag("Boombox", "%d of your own songs, %d of ours" % [own, box.tracks.size() - own] if own else "%d songs from us. Add your own!" % box.tracks.size())
+	if text: _tag(m, "Boombox", text)
+	elif Boombox.is_on() and box.now: _tag(m, str(box.now.title).left(26), "On the boombox")
+	else: _tag(m, "Boombox", "%d of your own songs, %d of ours" % [own, box.tracks.size() - own] if own else "%d songs from us. Add your own!" % box.tracks.size())
+
+
+## Samma plats som namnen på kläderna, se Menu._show_item
+static func _tag(m: Menu, t: String, s: String) -> void:
+	m._name.put(t, s)
+	m._name.pivot_offset = Vector2.ZERO
+	m._name.position = Vector2(clampf(m._root.size.x * 0.5 + 180.0 - m._name.get_combined_minimum_size().x, 655.0, 740.0), m._root.size.y - 200.0)
