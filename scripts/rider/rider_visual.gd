@@ -3,7 +3,7 @@ extends Node3D
 ## Ritar åkaren: blandar Blender-poser, lägger på fjädring och släng, låser sedan fötter
 ## och grepphand med IK. Läser bara av RiderBody.
 
-const MODELS: Array[String] = ["res://assets/models/rider.glb", "res://assets/models/heads.glb", "res://assets/models/hair.glb"]
+const MODELS: Array[String] = ["res://assets/models/rider.glb", "res://assets/models/heads.glb", "res://assets/models/hair.glb", Shoes.MODEL]
 const TEX := "res://assets/textures/rider/"
 const THIGH := 0.43
 const SHIN := 0.40
@@ -179,6 +179,7 @@ func _setup_materials() -> void:
 							mt.set_shader_parameter("mask_" + k, load(TEX + "face_%s.png" % k))
 					"lens":
 						mt.shader = load("res://shaders/lens.gdshader")
+					"shoe": Shoes.setup(mt)
 					"eye":
 						mt.shader = load("res://shaders/eye.gdshader")
 					"hair", "hair_a", "beard", "beard_a", "brow", "brow_a", "tie", "lash":
@@ -209,7 +210,8 @@ func apply_look(look: Dictionary) -> void:
 	var it := {}
 	for c: String in Looks.ITEMS:
 		it[c] = Looks.item(c, look)
-	var show_ := ["Board", "Bindings", "boots", "arms", "bust", "face", "eyes"]
+	var show_ := ["Board", "Bindings", "arms", "bust", "face", "eyes"]
+	show_.append_array(it.boots.mesh)
 	var face_i := Looks.index("face", look)
 	var fem: bool = it.face.get("fem", false)
 	var hat := Looks.hat_mesh(look)
@@ -265,6 +267,7 @@ func apply_look(look: Dictionary) -> void:
 	_mat("bust", "neck", 0.30)
 	_mat("face", "veil", veil)
 	_mat("eye", "iris", it.face.iris)
+	Shoes.dress(mats.shoe, it.boots, it.skin.col)
 	for n: String in ["hair", "hair_a", "beard", "beard_a", "brow", "brow_a"]:
 		var root_col: Vector3 = it.haircol.get("root", hc) if n.begins_with("brow") or n.begins_with("beard") else hc
 		_mat(n, "color", root_col * (0.55 if n.begins_with("brow") else 1.0))

@@ -36,7 +36,7 @@ var _last := {} ## senaste resultatet, visas igen när man backar ur en undersid
 
 const ROW := 0.86 ## pausens rader mot huvudmenyns
 const CLOSE := {"boxers": "waist", "face": "head", "skin": "head", "hair": "head", "haircol": "head", "beard": "head", "hat": "head", "hatcol": "head",
-	"goggles": "head", "lens": "head", "buff": "head", "buffcol": "head", "board": "board"} ## närbilder, annars hela åkaren
+	"goggles": "head", "lens": "head", "buff": "head", "buffcol": "head", "board": "board", "boots": "feet"} ## närbilder, annars hela åkaren
 
 
 func setup(s: Session, snd: Sound, a: Atmosphere) -> void:
