@@ -94,7 +94,7 @@ var _rag_off := Vector3.ZERO ## Ragdollens avstånd till åkaren när den släpp
 
 
 static func free_shared() -> void:
-	_lib = {}; _meta = {}
+	_lib = {}; _meta = {}; BackItem.free_shared()
 
 
 func _ready() -> void:
@@ -318,6 +318,7 @@ func apply_look(look: Dictionary) -> void:
 			_mat("board_" + side, "tex", load(p)); _mat("board_" + side, "use_tex", true)
 	Rides.dress(self, look)
 	WearExtra.paint(self, it)
+	BackItem.wear(self, it.back)
 
 
 ## Färg, helmönster och tryck för ett plagg

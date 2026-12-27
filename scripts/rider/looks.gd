@@ -4,12 +4,12 @@ extends RefCounted
 
 const TITLES := {"face": "Face", "skin": "Skin", "hair": "Hair", "haircol": "Hair color", "beard": "Beard",
 	"under": "Shirt", "jacket": "Jacket", "pants": "Pants", "pantsfit": "Pants fit", "boxers": "Boxers with sagging pants", "gloves": "Gloves",
-	"hat": "Hat", "hatfit": "Hat fit", "goggles": "Goggles", "frame": "Frame", "lens": "Lens", "buff": "Buff & balaclava", "buffcol": "Buff style", "board": "Board", "boots": "Boots"}
+	"hat": "Hat", "hatfit": "Hat fit", "goggles": "Goggles", "frame": "Frame", "lens": "Lens", "buff": "Buff & balaclava", "buffcol": "Buff style", "board": "Board", "boots": "Boots", "back": "On the back"}
 ## Flikar i garderoben
 const TABS := [["Rider", ["face", "skin", "hair", "haircol", "beard"]], ["Clothes", ["under", "jacket", "pants", "pantsfit", "boxers", "gloves", "boots"]],
-	["Head", ["hat", "hatfit", "goggles", "frame", "lens", "buff", "buffcol"]], ["Board", ["board"]]]
+	["Head", ["hat", "hatfit", "goggles", "frame", "lens", "buff", "buffcol"]], ["Board", ["board"]], ["Back", ["back"]]]
 const DEFAULT := {"face": 0, "skin": 1, "hair": 1, "haircol": 1, "beard": 0, "under": 7, "jacket": 0, "pants": 0, "pantsfit": 0, "boxers": 0, "gloves": 1,
-	"hat": 1, "hatfit": 0, "goggles": 1, "frame": 0, "lens": 0, "buff": 0, "buffcol": 0, "board": 0, "boots": 0}
+	"hat": 1, "hatfit": 0, "goggles": 1, "frame": 0, "lens": 0, "buff": 0, "buffcol": 0, "board": 0, "boots": 0, "back": 0}
 ## Tryck ritas av tools/make_prints.py: <id>_map täcker hela plagget, <id>_a och <id>_b är skarpa tryck i egna rutor
 const PRINTS := "res://assets/textures/wear/"
 ## Var plaggens ytor ligger i meter: x, y, bredd, höjd
@@ -138,6 +138,16 @@ const ITEMS := { # col = linjära värden
 		{"name": "Bone Line"}, {"name": "Half and Half"}, {"name": "Birch"}, {"name": "Pine Line"}, {"name": "Lights Out"}, {"name": "Big Slask"}, {"name": "Big Hagel"}, {"name": "Big Grin"},
 		{"name": "Serveringsbricka", "ride": "tray"}, {"name": "Ytterdörr", "ride": "door"}, {"name": "Strykbräda", "ride": "iron"}, {"name": "Vilt på lyset", "ride": "sign"}],
 	"boots": Shoes.ITEMS,
+	"back": [{"name": "Nothing", "mesh": ""}, # sakerna finns i back_item.gd
+		{"name": "Black Hagel skolväska", "mesh": "pack", "tex": "pack_hagel", "strap": "1d1d20", "stripe": "3a3a40"}, {"name": "Red Råtta skolväska", "mesh": "pack", "tex": "pack_ratta", "strap": "8c2215", "stripe": "232326"},
+		{"name": "Half and Half skolväska", "mesh": "pack", "tex": "pack_halv", "strap": "26324c", "stripe": "8fb4cc"}, {"name": "Brown Gnag snow pack", "mesh": "slim", "tex": "pack_gnag", "strap": "33221a", "stripe": "d3a22c"},
+		{"name": "Pine Duvslag snow pack", "mesh": "slim", "tex": "pack_duva", "strap": "1a2e25", "stripe": "c9982f"}, {"name": "Bone Hagel snow pack", "mesh": "slim", "tex": "pack_ben", "strap": "26262a", "stripe": "e8662a"},
+		{"name": "Bröl speaker, black", "mesh": "speaker", "col": "26262a", "front": "161618", "accent": "ff7a1c", "strap": "1c1c1f", "stripe": "ff7a1c"},
+		{"name": "Bröl speaker, bone", "mesh": "speaker", "col": "e3dbc8", "front": "2a2a2d", "accent": "e2402a", "strap": "2a2a2d", "stripe": "e3dbc8"},
+		{"name": "Bröl speaker, pine", "mesh": "speaker", "col": "2b4a3b", "front": "e3dbc8", "accent": "e0a92c", "strap": "1f3529", "stripe": "e0a92c"},
+		{"name": "Bröl speaker, sky", "mesh": "speaker", "col": "8fb4cc", "front": "1f2b45", "accent": "f4efe2", "strap": "1f2b45", "stripe": "8fb4cc"},
+		{"name": "Kladd Livs bag", "mesh": "bag", "strap": "f1eee4"}, {"name": "Whole flakmacka", "mesh": "flak", "strap": "26262a", "stripe": "3a3a40"},
+		{"name": "Flak of Folköl", "mesh": "crate", "strap": "26262a", "stripe": "d3a22c"}, {"name": "Duvslag sun lounger", "mesh": "chair", "strap": "2f7f7a", "stripe": "e8e0cc"}],
 }
 
 
