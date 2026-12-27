@@ -76,7 +76,11 @@ const ITEMS := { # col = linjära värden
 		{"name": "Bone jacket", "color": "dcd5c4", "len": "m", "clean": true},
 		{"name": "Navy block jacket", "color": "26324c", "id": "j_block", "len": "m", "clean": true, "b": Vector4(1.085, 1.318, 0.465, 0.120)},
 		{"name": "Half and Half jacket", "color": "8fb4cc", "id": "j_halv", "len": "m", "clean": true, "b": Vector4(1.085, 1.318, 0.465, 0.120)},
-		{"name": "Lights Out jacket", "color": "1c1c1f", "id": "j_natt", "len": "m", "clean": true, "b": Vector4(1.085, 1.318, 0.465, 0.120)}],
+		{"name": "Lights Out jacket", "color": "1c1c1f", "id": "j_natt", "len": "m", "clean": true, "b": Vector4(1.085, 1.318, 0.465, 0.120)},
+		{"name": "Hotell Slask bathrobe", "mesh": "robe", "color": "e9e6de", "trim": "26324c", "id": "r_hotell", "clean": true, "a": Vector4(0.582, 1.225, 0.113, 0.090), "b": Vector4(1.085, 1.270, 0.420, 0.210)},
+		{"name": "Direktör bathrobe", "mesh": "robe", "color": "5e1a28", "trim": "c9982f", "id": "r_vin", "clean": true, "a": Vector4(0.588, 1.225, 0.135, 0.030)},
+		{"name": "Pale blue Duvslag bathrobe", "mesh": "robe", "color": "9dbdd2", "trim": "e9e6de", "id": "r_duva", "clean": true, "a": Vector4(0.582, 1.225, 0.113, 0.060)},
+		{"name": "Folköl bathrobe", "mesh": "robe", "color": "2b4a3b", "trim": "ddd4c0", "id": "r_folk", "clean": true, "b": Vector4(1.085, 1.270, 0.450, 0.170)}],
 	"pants": [{"name": "Pin charcoal", "color": "3a3835", "id": "p_pins"}, {"name": "Painter sand", "color": "b59d72", "id": "p_painter"}, {"name": "Patched denim", "color": "5c6f86", "id": "p_denim"},
 		{"name": "Red tartan", "color": "8a2a22", "id": "p_tartan"}, {"name": "Rat camo", "color": "565a38", "id": "p_camo"}, {"name": "Checker side", "color": "1f1f21", "id": "p_checker"},
 		{"name": "Plain black", "color": "222225", "cargo": false, "clean": true},
@@ -111,7 +115,10 @@ const ITEMS := { # col = linjära värden
 		{"name": "Mustard rat beanie", "mesh": "beanie", "color": "c9982f", "id": "b_senap", "clean": true},
 		{"name": "Grey stripe beanie", "mesh": "beanie", "color": "85878b", "id": "b_gra", "clean": true},
 		{"name": "Bone pigeon cap", "mesh": "cap", "color": "dcd5c4", "id": "c_ben", "clean": true},
-		{"name": "Lights Out cap", "mesh": "cap", "color": "1f1f22", "id": "c_natt", "clean": true}],
+		{"name": "Lights Out cap", "mesh": "cap", "color": "1f1f22", "id": "c_natt", "clean": true},
+		{"name": "Björnfitta", "mesh": "ushanka", "color": "5d6350", "cord": "3f4436", "fur": ["2c1c12", "6b4529", "a97b4e"], "badge": "u_slask"},
+		{"name": "Black björnfitta", "mesh": "ushanka", "color": "232326", "cord": "3a3a3e", "fur": ["0c0c0f", "26262b", "55565e"], "badge": "u_hagel"},
+		{"name": "Leopard björnfitta", "mesh": "ushanka", "color": "d8568c", "cord": "ddd4c0", "fur": ["6e451c", "cf9440", "f0cd86", "2a1a12"], "badge": "u_grin"}],
 	"hatfit": [{"name": "Regular"}, {"name": "Slouchy / backwards"}],
 	"goggles": [{"name": "Off", "mesh": ""}, {"name": "On", "mesh": "on"}, {"name": "Pushed up", "mesh": "up"}],
 	"frame": [{"name": "Hagel black", "color": "17171a", "strap": "1b1b1d", "id": "f_hagel"}, {"name": "Slask white", "color": "e2dccd", "strap": "b8381f", "id": "f_slask"}, {"name": "Checker", "color": "1a1a1c", "strap": "e2dccd", "id": "f_checker"},
@@ -164,4 +171,10 @@ static func files(look: Dictionary) -> Array[String]:
 ## Delen i modellen för vald huvudbonad: passformen väljer slapp mössa eller bakvänd keps
 static func hat_mesh(look: Dictionary) -> String:
 	var m: String = item("hat", look).mesh
-	return {"beanie": "slouch", "cap": "cap_back"}.get(m, "") if index("hatfit", look) == 1 else m
+	return {"beanie": "slouch", "cap": "cap_back", "ushanka": "ushanka_down"}.get(m, "") if index("hatfit", look) == 1 else m
+
+
+## Namnet i garderoben. Björnfittans passform är öronlapparna
+static func shown_name(cat: String, i: int) -> String:
+	if cat == "hatfit" and item("hat", Game.data.look).mesh == "ushanka": return ["Flaps up", "Flaps down"][i]
+	return ITEMS[cat][i].name
