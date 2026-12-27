@@ -111,12 +111,24 @@ def mitt(off):
     c = surf(np.zeros(1), np.full(1, ML), off)[0]; N, Ta, _ = (x[0] for x in nrm(np.zeros(1), np.full(1, ML), off)); return c, N, Ta, np.cross(N, Ta)
 
 
+def lucka(X, Y_, top):
+    """Meter från märkets mitt -> plats på luckan. Så blir märket runt trots att ytan buktar."""
+    c, N, Ta, Tl = mitt(top); P = c + Ta * X[:, None] + Tl * Y_[:, None]; a, l = X / .12, ML + Y_
+    for _ in range(12):
+        d = P - surf(a, l, top); da = (surf(a + .01, l, top) - surf(a - .01, l, top)) / .02; dl = (surf(a, l + .002, top) - surf(a, l - .002, top)) / .004; a = a + (d * da).sum(1) / (da * da).sum(1); l = l + (d * dl).sum(1) / (dl * dl).sum(1)
+    return a, l
+
+
+def runt_market(bas, th):
+    """Tofsar runt märkets nederkant och sidor vars spetsar går upp över kanten, så att märket sitter nere i pälsen."""
+    R = np.random.default_rng(41); f = np.radians([184, 212, 238, 276, 301, 329, 357]) + R.uniform(-.07, .07, 7); d = MR + R.uniform(.0072, .0088, 7); a, l = lucka(np.cos(f) * d, np.sin(f) * d, bas(np.array(ML)) + th); u = np.where(np.sin(f) < -.3, .15, .75)
+    return pals(tofsar(a, l, bas(l) + vol(front_e(a, l), th) + .0008, -np.sin(f) + u, -np.cos(f) + R.uniform(-.25, .25, 7), .0135, .0098, lean=np.full(7, .82), seed=42))
+
+
 def badge(bas, th):
     """Emaljmärke nedtryckt i pannluckan. Varje punkt läggs på luckans egen yta, så att det följer buktningen, och kanten går in under pälsen."""
     n = 36; f = np.arange(n + 1) / n * 2 * np.pi; O = [(0, .0030), (.45, .0029), (.84, .0022), (.88, .0030), (.95, .0030), (1.0, .0016), (1.0, -.0080)]
-    X = np.concatenate([np.cos(f) * r * MR for r, h in O]); Y_ = np.concatenate([np.sin(f) * r * MR for r, h in O]); H = np.repeat([h for r, h in O], n + 1); top = bas(np.array(ML)) + th; c, N, Ta, Tl = mitt(top); P = c + Ta * X[:, None] + Tl * Y_[:, None]; a, l = X / .12, ML + Y_
-    for _ in range(12):  # var på luckan ligger punkten? Då blir märket runt trots att ytan buktar
-        d = P - surf(a, l, top); da = (surf(a + .01, l, top) - surf(a - .01, l, top)) / .02; dl = (surf(a, l + .002, top) - surf(a, l - .002, top)) / .004; a = a + (d * da).sum(1) / (da * da).sum(1); l = l + (d * dl).sum(1) / (dl * dl).sum(1)
+    X = np.concatenate([np.cos(f) * r * MR for r, h in O]); Y_ = np.concatenate([np.sin(f) * r * MR for r, h in O]); H = np.repeat([h for r, h in O], n + 1); top = bas(np.array(ML)) + th; N = mitt(top)[1]; a, l = lucka(X, Y_, top)
     flat = bas(l) + vol(front_e(a, l), th); V = surf(a, l, .65 * flat + .35 * top + H + .0012); q = grid(len(O), n); uv = np.stack([.5 + .485 * X / MR, .5 + .485 * Y_ / MR], 1)
     if (normals(V, q)[2 * (n + 1)] @ N) < 0: q = q[:, ::-1]
     return part(V, q, 'marke', luv=uv[q]), V[:n + 1].mean(0)
@@ -171,7 +183,7 @@ def ned():
 
 def make(rig, bodyp):
     setup(); band = lambda l: crown_off(l) * .55 + .004; res = {}
-    front = lambda: [grund(front_e, .017, band, -.012, .090), pals(fur_on(front_e, .017, band, -.012, .090, seed=3)), badge(band, .017)[0]]
+    front = lambda: [grund(front_e, .017, band, -.012, .090), pals(fur_on(front_e, .017, band, -.012, .090, seed=3)), badge(band, .017)[0], runt_market(band, .017)]
     kant = lambda: pals(tofsar(*(lambda n: (np.arange(n) / n * 2 * np.pi, np.full(n, -.004) + .004 * (np.arange(n) % 2), np.full(n, .012), np.full(n, -1.), np.random.default_rng(5).uniform(-.3, .3, n)))(84), .022, .0125, lean=.5, seed=31))  # nederkanten hela varvet
     d, _ = ned(); res['ushanka'] = [kulle()] + front() + [grund(up_e, .015, band, -.014, .155), pals(fur_on(up_e, .015, band, -.012, .152, seed=5)), kant()] + snoren(True); res['ushanka_down'] = [kulle()] + front() + d + snoren(False)
     for nm, L in res.items():
