@@ -128,7 +128,8 @@ const ITEMS := { # col = linjära värden
 		{"name": "Big grin", "color": "1c1c1f", "id": "m_grin"}, {"name": "Tape job", "color": "8d9094", "rim": "2a2a2d", "id": "m_tape"}],
 	"board": [{"name": "Rat Bones"}, {"name": "Checkout"}, {"name": "First Tracks"}, {"name": "Rust Never Sleeps"}, {"name": "Send Help"}, {"name": "Backwards"},
 		{"name": "Folköl"}, {"name": "Last Smoke"}, {"name": "Helvete"}, {"name": "Ransom"}, {"name": "Tape Job"}, {"name": "Duvslag"}, {"name": "Ej i trafik"}, {"name": "Skitsamma"},
-		{"name": "Bone Line"}, {"name": "Half and Half"}, {"name": "Birch"}, {"name": "Pine Line"}, {"name": "Lights Out"}, {"name": "Big Slask"}, {"name": "Big Hagel"}, {"name": "Big Grin"}],
+		{"name": "Bone Line"}, {"name": "Half and Half"}, {"name": "Birch"}, {"name": "Pine Line"}, {"name": "Lights Out"}, {"name": "Big Slask"}, {"name": "Big Hagel"}, {"name": "Big Grin"},
+		{"name": "Serveringsbricka", "ride": "tray"}, {"name": "Ytterdörr", "ride": "door"}, {"name": "Strykbräda", "ride": "iron"}, {"name": "Vilt på lyset", "ride": "sign"}],
 }
 
 
@@ -158,6 +159,7 @@ static func files(look: Dictionary) -> Array[String]:
 		for part: String in ["map", "a", "b", "strap_map"]:
 			if id != "": out.append(PRINTS + id + "_" + part + ".png")
 	for side: String in ["top", "base"]: out.append("res://assets/textures/board_%d_%s.png" % [index("board", look), side])
+	out.append_array(Rides.files(look))
 	return out.filter(func(f: String) -> bool: return ResourceLoader.exists(f))
 
 
