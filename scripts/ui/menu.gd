@@ -226,6 +226,7 @@ func big_button(t: String) -> Button:
 
 
 func _clear(n: Node) -> void:
+	if n == _list: _list.add_theme_constant_override("separation", 6)
 	for c in n.get_children():
 		n.remove_child(c)
 		c.queue_free()
@@ -334,8 +335,8 @@ func _overview() -> void:
 	g.add_theme_constant_override("h_separation", 14); g.add_theme_constant_override("v_separation", 3)
 	_page.body.add_child(g)
 	for a: Array in [["Left stick", "Turn, spin, flip, balance"], ["{A}", "Hold and let go to ollie"], ["Stick up / down", "Tuck / brake"], ["{B}", "Revert to switch"],
-			["Right stick in air", "Grab, let go to land"], ["{RT} / {LT} on snow", "Butter: nose / tail, stick spins"], ["{LT} / {RT}", "Tweak a grab, turn on a rail"], ["{Back}", "Set session marker"], ["{Y}", "Back to marker"],
-			["Right stick on snow", "Look around"], ["{RB} + right stick", "Harder grabs"], ["{RB} in a turn", "Lay it down in the snow"], ["{RB} + brake", "Slash"], ["{RB} over a pipe edge", "Handplant"], ["Stick up / down on rail", "Nose or tail"], ["{Start} / F1", "Pause / tuning panel"], ["D-pad left", "Roll the tape of your last big trick"]]:
+			["Right stick in air", "Grab, let go to land"], ["{RT} / {LT} on snow", "Butter: nose / tail, stick spins"], ["{LT} / {RT}", "Tweak a grab, turn on a rail"], ["{Back} / {Y}", "Set / back to marker"],
+			["Right stick on snow", "Look around"], ["{RB} + right stick", "Harder grabs"], ["{RB} in a turn", "Lay it down in the snow"], ["{RB} + brake", "Slash"], ["{RB} over a pipe edge", "Handplant"], ["Stick up / down on rail", "Nose or tail"], ["{Start} / F1", "Pause / tuning panel"], ["D-pad left", "Watch your last big trick"]]:
 		var p := PanelContainer.new(); p.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		var st := Style.box(Style.INK, Style.INK, 0, 9, 10); st.content_margin_top = 1; st.content_margin_bottom = 2
 		p.add_theme_stylebox_override("panel", st); p.add_child(Pad.label(a[0], 21, Style.PAPER))
@@ -447,6 +448,8 @@ func _settings() -> void:
 
 ## Långa listor flyttas upp så att sista raden syns
 func _fit() -> void:
+	var over := _list.get_combined_minimum_size().y - (_root.size.y - 72.0 - 176.0) # får de ändå inte plats står de tätare
+	if over > 0.0: _list.add_theme_constant_override("separation", 6 - ceili(over / maxi(_list.get_child_count() - 1, 1)))
 	_list.reset_size()
 	_list.position = Vector2(120, clampf(_root.size.y - 72.0 - _list.get_combined_minimum_size().y, 176.0, 270.0))
 

@@ -146,7 +146,7 @@ func _process(_dt: float) -> void:
 	tape.read(at, _f)
 	_tick += 1
 	_draw_me(at)
-	if rider.waiting:
+	if rider.waiting or at < 1.5: # banans namn står där först
 		_tag.visible = false
 		return
 	gap = time_at(-rider.global_position.z) - at

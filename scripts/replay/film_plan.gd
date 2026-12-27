@@ -22,6 +22,7 @@ class Shot:
 	var gone := PackedByteArray() ## 1 = inget läge bredvid är fritt just då. Där klipps filmen
 	var back := false ## sista utvägen: rakt bakom hela vägen
 	var nice := 0.0 ## Hur mycket av bröstet och av ljuset som syns, -1..1
+	var full := 1.0 ## Så mycket som finns i bilden bakom åkaren, se _backdrop
 	var cost := 0.0
 	var bad := 0.0 ## Hur stor del av tiden något är i vägen
 
@@ -229,47 +230,99 @@ func floor_(p: Vector3) -> float:
 	return course.field.height(p.x, p.z) + (0.28 if course.field.deep > 0.0 else 0.0)
 
 
-## Långt objektiv: någon står en bit nedanför landningen och följer hela hoppet
+## Långt objektiv. På räcken står filmaren lågt nedanför landningen. Hopp filmas från sidan, där skogen, hoppet eller
+## backen fyller bilden bakom åkaren: mot bara himmel syns varken höjden eller farten.
 func _tele(a: float, b: float) -> Shot:
 	var land := at(down); var f := way(down); var r := f.cross(Vector3.UP)
-	var best: Shot
-	for d: float in [17.0, 13.0, 22.0, 9.0, 5.0, -4.0]:
-		for side: float in [4.0, -4.0, 7.5, -7.5, 2.2, -2.2]:
-			for h: float in [0.9, 1.8, 3.2]:
-				var p := land + f * d + r * side
-				p.y = floor_(p) + h
-				if not room(p, 0.5): continue
-				var s := Shot.new(); s.kind = "tele"; s.a = a; s.b = b; s.spot = p
-				var lost := 0; var n := 0; var t := a; var seen := -1.0
-				while t <= b:
-					var free := sees(p, body(t))
-					if seen < 0.0:
-						if free: seen = t
-						else:
-							t += 0.06
-							continue
-					n += 1
-					if body(t).distance_to(p) < 3.2: # för nära: klipp där
-						s.b = t - 0.1
-						break
-					if not free: lost += 1
-					if lost > 5: break
-					t += 0.12
-				if lost > 5: continue
-				s.bad = float(lost) / maxi(n, 1)
-				if seen < 0.0 or seen > lerpf(up, down, 0.3) or s.b < down + 0.3: continue
-				s.a = maxf(a, seen - 0.08) # klippet börjar när hen dyker upp bakom läppen eller taket
-				if s.bad == 0.0: return s
-				if best == null or s.bad < best.bad: best = s
+	var best: Shot; var spots: Array[Array] = []; var top := body(peak)
+	if rail:
+		for d: float in [17.0, 13.0, 22.0, 9.0, 5.0, -4.0]:
+			for side: float in [4.0, -4.0, 7.5, -7.5, 2.2, -2.2]:
+				for h: float in [0.9, 1.8, 3.2]: spots.append([0.0, land + f * d + r * side, h])
+	else:
+		var from := at(up)
+		for u: float in [1.25, 1.0, 0.8, 1.5, 0.55]:
+			for side: float in [9.0, -9.0, 13.0, -13.0, 17.0, -17.0, 6.0, -6.0]:
+				for h: float in [1.4, 3.0, 5.0]:
+					var p := from.lerp(land, u) + r * side; p.y = floor_(p) + h
+					var to := top - p; var flat := Vector2(to.x, to.z).length()
+					var look := rad_to_deg(atan2(to.y, flat)) # så brant uppåt pekar kameran på toppen
+					spots.append([maxf(look - 3.0, 0.0) * 0.04 + maxf(-look - 12.0, 0.0) * 0.04 + absf(flat - 15.0) * 0.02 + h * 0.02 + absf(u - 1.25) * 0.3, p, h])
+		spots.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0])
+	var wood := [] if rail else _wood(land)
+	var tried := 0
+	for o: Array in spots:
+		var p: Vector3 = o[1]; p.y = floor_(p) + o[2]
+		if not room(p, 0.5): continue
+		var s := _watch(p, a, b)
+		if s == null: continue
+		if rail:
+			if s.bad == 0.0: return s
+			if best == null or s.bad < best.bad: best = s
+			continue
+		s.full = _backdrop(s, wood); s.cost = o[0] + (1.0 - s.full) * 1.5 + s.bad * 6.0
+		if best == null or s.cost < best.cost: best = s
+		tried += 1
+		if s.full > 0.9 and s.bad == 0.0 or tried >= 24: break
 	return best if best and best.bad < 0.12 else null
+
+
+## Står man i p, syns åkaren hela vägen? null om det inte går att filma därifrån
+func _watch(p: Vector3, a: float, b: float) -> Shot:
+	var s := Shot.new(); s.kind = "tele"; s.a = a; s.b = b; s.spot = p
+	var lost := 0; var n := 0; var t := a; var seen := -1.0
+	while t <= b:
+		var free := sees(p, body(t))
+		if seen < 0.0:
+			if free: seen = t
+			else:
+				if t > lerpf(up, down, 0.3): return null
+				t += 0.06
+				continue
+		n += 1
+		if body(t).distance_to(p) < 3.2: # för nära: klipp där
+			s.b = t - 0.1
+			break
+		if not free: lost += 1
+		if lost > 5: return null
+		t += 0.12
+	if seen < 0.0 or seen > lerpf(up, down, 0.3) or s.b < down + 0.3: return null
+	s.bad = float(lost) / maxi(n, 1)
+	s.a = maxf(a, seen - 0.08) # klippet börjar när hen dyker upp bakom läppen eller taket
+	return s
+
+
+func _wood(c: Vector3) -> Array:
+	var out := []; var mid := Vector2(c.x, c.z)
+	for k: Vector2i in _trees:
+		if (Vector2(k) + Vector2(0.5, 0.5)).distance_to(mid / TREE_CELL) < 170.0 / TREE_CELL: out.append_array(_trees[k])
+	return out
+
+
+## Hur mycket som finns i bilden runt åkaren medan hen är i luften: 0 = bara himmel, 1 = alltid skog, snö eller hus
+func _backdrop(s: Shot, wood: Array) -> float:
+	var sky := PackedFloat32Array(); sky.resize(180); sky.fill(-1.5) # trädtopparnas höjdvinkel åt varje håll, två grader brett
+	for t: Array in wood:
+		var o: Vector3 = t[0]; var d := Vector2(o.x - s.spot.x, o.z - s.spot.z); var l := d.length()
+		if l < 2.0: continue
+		var el := atan2(o.y + t[2] * 0.85 - s.spot.y, l); var i := int(floor(rad_to_deg(d.angle()) * 0.5)) + 90; var w := int(rad_to_deg(t[1] * 0.5 / l) * 0.5)
+		for j in range(i - w, i + w + 1): sky[posmod(j, 180)] = maxf(sky[posmod(j, 180)], el)
+	var sum := 0.0; var low := 1.0; const M := 7
+	for i in M:
+		var v := view(s, lerpf(maxf(up, s.a), down, (i + 0.5) / M)); var x: Transform3D = v.xf; var k := tan(deg_to_rad(v.fov * 0.5)); var got := 0
+		for q: Vector2 in [Vector2(0, -0.85), Vector2(-0.9, -0.7), Vector2(0.9, -0.7), Vector2(-1.0, 0.0), Vector2(1.0, 0.0), Vector2(0, 0.8)]:
+			var ray := x.basis * Vector3(q.x * k, q.y * k, -1.0).normalized()
+			if asin(ray.y) < sky[posmod(int(floor(rad_to_deg(atan2(ray.z, ray.x)) * 0.5)) + 90, 180)] or space.intersect_ray(PhysicsRayQueryParameters3D.create(s.spot, s.spot + ray * 260.0, SOLID)).size(): got += 1
+		var c := minf(got / 3.0, 1.0); sum += c / M; low = minf(low, c)
+	return sum * 0.6 + low * 0.4
 
 
 ## Kamerans läge och vinkel. Returnerar {xf, fov, fish}
 func view(s: Shot, t: float) -> Dictionary:
 	if s.kind == "tele":
-		var c := _look(_quick, t) + Vector3.UP * 0.75; var d := s.spot.distance_to(c)
+		var c := _look(_quick, t) + Vector3.UP * (0.75 if rail else 0.45); var d := s.spot.distance_to(c)
 		var sway := Vector3(sin(t * 1.9) * 0.010, sin(t * 2.7 + 1.0) * 0.008, 0) * d * 0.35
-		return {"xf": Transform3D(Basis.looking_at(c + sway - s.spot, Vector3.UP), s.spot), "fov": clampf(rad_to_deg(2.0 * atan(1.65 / d)), 6.0, 46.0), "fish": false}
+		return {"xf": Transform3D(Basis.looking_at(c + sway - s.spot, Vector3.UP), s.spot), "fov": clampf(rad_to_deg(2.0 * atan((1.65 if rail else 1.8) / d)), 6.0, 46.0), "fish": false}
 	var p := _behind(t) if s.back else _fish_at(s, t, _of(s.pull, (t - s.from) * 20.0))
 	var aim := _look(_raw, t).lerp(body(t), 0.62)
 	var hold := Vector3(sin(t * 5.1) * 0.012 + sin(t * 11.3) * 0.005, sin(t * 6.7 + 2.0) * 0.012, sin(t * 3.3) * 0.02) # handen skakar lite

@@ -21,8 +21,11 @@ animationer med Python i Blender, texturer, ljud och musik med Python.
 | B | revert till switch | | |
 | Back / Y | sätt marker / tillbaka till marker | | |
 | Start | paus, utmaningar, garderob, inställningar | | |
+| Vänster på styrkorset | se senaste stora tricket på film, B hoppar över | | |
 
-Tangentbord: WASD, IJKL (höger spak), Q/E, U (RB), Space, F, T, R, Esc.
+Tangentbord: WASD, IJKL (höger spak), Q/E, U (RB), Space, F, T, R, V (film), Esc.
+
+**Spöket:** ditt bästa åk från toppen åker med som ett blått spöke. Rutan uppe till vänster visar hur långt före eller efter du ligger. Av och på i Settings → Ghost run.
 
 ## Banor
 

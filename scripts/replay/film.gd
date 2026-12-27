@@ -7,7 +7,7 @@ signal started
 signal ended
 
 const BIG_AIR := 900 ## Så många poäng är värda film
-const BIG_RAIL := 380
+const BIG_RAIL := 260
 const BEFORE := 1.6 ## Sekunder före avstampet
 const AFTER := 1.1 ## och efter landningen
 const NOTE := 6.0 ## Så länge sitter lappen

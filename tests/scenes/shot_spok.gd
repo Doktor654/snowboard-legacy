@@ -29,11 +29,11 @@ func _go(side: float, to: float, seen: bool) -> void:
 	for p: Vector2 in (TOWN if part == "gata" else HILL):
 		if part == "berg": bot.way.append(Vector2(p.x, main.field.center(p.x) + side * smoothstep(0.0, 40.0, p.x)))
 		else: bot.way.append(p + Vector2(0, side * smoothstep(0.0, 40.0, p.x)))
-	bot.tuck = true
+	bot.tuck = seen # spöket åker upprätt, så att man hinner ikapp det
 	var n := 0; var k := 0
 	while -rider.global_position.z < to and n < 120 * 40:
 		n += 1
-		if seen and n < 60: neutral(); await ticks(1)
-		else: await bot.drive()
+		if seen and n == 200: rider.velocity *= 0.45 # en seg start, så att det finns något att ta igen
+		await bot.drive()
 		if seen and still and n % 240 == 150: await shot("spok_%s_%02d" % [part, k]); k += 1
 	neutral()

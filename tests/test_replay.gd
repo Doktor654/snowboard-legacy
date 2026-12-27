@@ -174,7 +174,10 @@ func _cams(places: Array) -> void:
 					if not plan.sees(e, plan.body(t)): hid += 1
 					if last != Vector3.INF: jump = maxf(jump, (e - last).length() - 0.0)
 					last = e; t += 1.0 / 60.0
-			print("  s=%d goofy %s: %s, planerat på %.0f ms, snö %.2f m, kropp %.2f m, skymd %d/%d, steg %.2f m" % [p[0], sw, plan.shots.map(func(s: FilmPlan.Shot) -> String: return s.kind), ms, low, near, hid, n, jump])
+			var full := 1.0
+			for q in plan.shots: full = minf(full, q.full)
+			if p[3] > -9000.0: check(full > 0.5, "s=%d: inte bara himmel bakom hoppet (%.2f)" % [p[0], full])
+			print("  s=%d goofy %s: %s, planerat på %.0f ms, snö %.2f m, kropp %.2f m, skymd %d/%d, steg %.2f m" % [p[0], sw, plan.shots.map(func(s: FilmPlan.Shot) -> String: return "%s %.2f" % [s.kind, s.full]), ms, low, near, hid, n, jump])
 			check(low > 0.1 and hit == 0, "s=%d: kameran är aldrig inne i något (%d)" % [p[0], hit])
 			check(near > 0.55, "s=%d: kameran är aldrig i åkaren (%.2f m)" % [p[0], near])
 			check(hid < n * 0.15, "s=%d: åkaren syns" % p[0]); check(jump < 1.2, "s=%d: kameran hoppar inte" % p[0])
@@ -217,6 +220,10 @@ func _ghost() -> void:
 	g._finished(_res(2000, false)); g._wait(); check(g.score == 3000, "ett sämre åk rör inte spöket")
 	await _go(3.0, 9.0); g._finished(_res(4000, true)); g._wait()
 	check(g.score == 4000 and RideTape.open(file, g.run.bones, g._names).extra.score == 4000, "ett bättre åk blir nytt spöke")
+	await _go(1.0, 9.0); rider.global_position.x += 3.0; await ticks(2)
+	var t0 := Time.get_ticks_usec()
+	for i in 500: g._process(0.0)
+	var us := (Time.get_ticks_usec() - t0) / 500.0; check(us < 800.0 and g.vis.visible, "spöket kostar %.0f mikrosekunder per bild i kod" % us)
 	# av och på i menyn
 	await _go(1.0, 6.0); Game.data.ghost = false; g.enable(false); await secs(0.3)
 	check(not g.vis.visible and not g._tag.visible, "avstängt i menyn = borta")
@@ -239,6 +246,12 @@ func _ghost() -> void:
 	check(RideTape.open(DIR + "saknas.bin", 1, "").is_empty(), "fil som saknas")
 	var f2 := FileAccess.open(file, FileAccess.WRITE); f2.store_buffer(good); f2.close()
 	check(RideTape.open(file, g.run.bones, "andra ben").is_empty() and not RideTape.open(file, g.run.bones, g._names).is_empty(), "annat skelett nekas, rätt går bra")
+	# på riktigt: från toppen genom mållinjen
+	DirAccess.remove_absolute(file); g.tape = null; g.score = 0; await _go(4.0, 6.0)
+	rider.place(Vector3(0, 0, -(main.course.finish_s - 12.0)), 0.0); rider.waiting = false; rider.velocity = Vector3.FORWARD * 12.0
+	await until(func() -> bool: return s.done, 6.0); g._wait()
+	check(s.done and FileAccess.file_exists(file) and g.tape != null, "första åket i mål blir spöke"); await secs(0.2)
+	check(not g._tag.visible and not g.vis.visible if g.vis else not g._tag.visible, "i mål är spöket borta")
 	# minnet har ett tak
 	g.run.count = RideTape.MOST; check(g._clock() < 0.0, "inspelningen stannar vid taket"); g.run.clear()
 	Game.data.look = Looks.DEFAULT.duplicate()
