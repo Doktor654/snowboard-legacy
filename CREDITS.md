@@ -6,7 +6,7 @@
 
 ### On the boombox
 
-"Chair Nineteen" and "Chair Nineteen (Sax Version)" by Blöta Vantar, a band that does not exist. Instrumental music made for Snowboard Legacy.
+"Chair Nineteen", "Chair Nineteen (Sax Version)" and "Folköl in the Sunshine" by Blöta Vantar, a band that does not exist. Instrumental music made for Snowboard Legacy.
 
 AI-made with ACE-Step 1.5 (MIT License, https://github.com/ace-step/ACE-Step-1.5) from our own written descriptions. No existing song or artist was used as a model.
 
