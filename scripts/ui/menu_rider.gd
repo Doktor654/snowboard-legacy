@@ -6,6 +6,8 @@ extends RiderVisual
 const HOLD := "L" ## handen på brädan
 const TIP := 0.785 ## halva brädan
 const FOOT_DOWN := 0.035 ## bindningens tjocklek: stövlarna står direkt på snön här
+const HEEL := 0.08 ## från vristen bakåt och framåt till sulans ändar
+const TOE := 0.20
 
 var ground := func(_p: Vector3) -> float: return 0.0 ## markens höjd under en punkt i världen
 var turn := 0.0 ## garderoben vrider åkaren
@@ -104,10 +106,14 @@ func _stand() -> void:
 		var sg := -1.0 if s == "L" else 1.0
 		var out := 0.48 if s == "L" else 0.14
 		var p := Vector3(0.17 if s == "L" else -0.03, 0.0, sg * (0.215 if s == "L" else 0.105))
-		p.y = ground.call(global_transform * p) - global_position.y
 		var rest: Transform3D = _foot_rest[s]
 		var toe := sg * -out - atan2(rest.basis.y.z, rest.basis.y.x) * -1.0
-		_foot[s] = Transform3D(Basis(Vector3.UP, toe) * rest.basis, Vector3(p.x, p.y + rest.origin.y - FOOT_DOWN, p.z))
+		# sulan ligger längs snön från häl till tå, annars sjunker tårna ned där det lutar
+		var fwd := (Basis(Vector3.UP, toe) * rest.basis.y).slide(Vector3.UP).normalized()
+		var heel: float = ground.call(global_transform * (p - fwd * HEEL)); var tip: float = ground.call(global_transform * (p + fwd * TOE))
+		p.y = lerpf(heel, tip, HEEL / (HEEL + TOE)) - global_position.y
+		var lie := Basis(fwd.cross(Vector3.UP), atan2(tip - heel, HEEL + TOE))
+		_foot[s] = Transform3D(lie * Basis(Vector3.UP, toe) * rest.basis, p + lie * Vector3.UP * (rest.origin.y - FOOT_DOWN))
 
 
 ## Brädan står på bakänden. Handen följer med när den vickar.

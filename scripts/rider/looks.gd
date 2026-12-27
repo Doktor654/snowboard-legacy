@@ -4,12 +4,12 @@ extends RefCounted
 
 const TITLES := {"face": "Face", "skin": "Skin", "hair": "Hair", "haircol": "Hair color", "beard": "Beard",
 	"under": "Shirt", "jacket": "Jacket", "pants": "Pants", "pantsfit": "Pants fit", "boxers": "Boxers with sagging pants", "gloves": "Gloves",
-	"hat": "Hat", "hatfit": "Hat fit", "goggles": "Goggles", "frame": "Frame", "lens": "Lens", "buff": "Buff & balaclava", "buffcol": "Buff style", "board": "Board"}
+	"hat": "Hat", "hatfit": "Hat fit", "goggles": "Goggles", "frame": "Frame", "lens": "Lens", "buff": "Buff & balaclava", "buffcol": "Buff style", "board": "Board", "boots": "Boots"}
 ## Flikar i garderoben
-const TABS := [["Rider", ["face", "skin", "hair", "haircol", "beard"]], ["Clothes", ["under", "jacket", "pants", "pantsfit", "boxers", "gloves"]],
+const TABS := [["Rider", ["face", "skin", "hair", "haircol", "beard"]], ["Clothes", ["under", "jacket", "pants", "pantsfit", "boxers", "gloves", "boots"]],
 	["Head", ["hat", "hatfit", "goggles", "frame", "lens", "buff", "buffcol"]], ["Board", ["board"]]]
 const DEFAULT := {"face": 0, "skin": 1, "hair": 1, "haircol": 1, "beard": 0, "under": 7, "jacket": 0, "pants": 0, "pantsfit": 0, "boxers": 0, "gloves": 1,
-	"hat": 1, "hatfit": 0, "goggles": 1, "frame": 0, "lens": 0, "buff": 0, "buffcol": 0, "board": 0}
+	"hat": 1, "hatfit": 0, "goggles": 1, "frame": 0, "lens": 0, "buff": 0, "buffcol": 0, "board": 0, "boots": 0}
 ## Tryck ritas av tools/make_prints.py: <id>_map täcker hela plagget, <id>_a och <id>_b är skarpa tryck i egna rutor
 const PRINTS := "res://assets/textures/wear/"
 ## Var plaggens ytor ligger i meter: x, y, bredd, höjd
@@ -129,6 +129,7 @@ const ITEMS := { # col = linjära värden
 	"board": [{"name": "Rat Bones"}, {"name": "Checkout"}, {"name": "First Tracks"}, {"name": "Rust Never Sleeps"}, {"name": "Send Help"}, {"name": "Backwards"},
 		{"name": "Folköl"}, {"name": "Last Smoke"}, {"name": "Helvete"}, {"name": "Ransom"}, {"name": "Tape Job"}, {"name": "Duvslag"}, {"name": "Ej i trafik"}, {"name": "Skitsamma"},
 		{"name": "Bone Line"}, {"name": "Half and Half"}, {"name": "Birch"}, {"name": "Pine Line"}, {"name": "Lights Out"}, {"name": "Big Slask"}, {"name": "Big Hagel"}, {"name": "Big Grin"}],
+	"boots": Shoes.ITEMS,
 }
 
 

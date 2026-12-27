@@ -17,7 +17,7 @@ const WIN := {
 	"berget": {"s": 1300.0, "x": 0.0, "h": 1.10, "yaw": 0.0, "pitch": 5.6, "fov": 44.0, "at": Vector2(-0.70, 2.15), "turn": 0.10, "key": 1.7},
 }
 ## Närbilder i garderoben: höjd på åkaren, avstånd
-const FRAMES := {"full": Vector2(0.98, 2.55), "head": Vector2(1.50, 1.05), "waist": Vector2(0.92, 1.45), "board": Vector2(0.92, 2.35)}
+const FRAMES := {"full": Vector2(0.98, 2.55), "head": Vector2(1.50, 1.05), "waist": Vector2(0.92, 1.45), "board": Vector2(0.92, 2.35), "feet": Vector2(0.42, 1.0)}
 
 var cam: Camera3D
 var rider: MenuRider
@@ -141,7 +141,7 @@ func _goal(k: float) -> void:
 	if FRAMES.has(frame):
 		var f: Vector2 = FRAMES[frame]
 		to = -fwd * f.y - right * f.y * 0.27 + Vector3.UP * f.x
-		pitch = 0.0
+		pitch = deg_to_rad(-15.0) if frame == "feet" else 0.0
 	var g := rider.global_position + to
 	to.y = maxf(to.y, field.height(g.x, g.z) + 0.30 - rider.global_position.y)
 	_at = _at.lerp(to, k); _pitch = lerpf(_pitch, pitch, k)
