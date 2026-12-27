@@ -54,16 +54,21 @@ func run() -> void:
 	check(not Boombox.is_on() and players() == 1, "utan högtalare på ryggen går den inte igång")
 	# på: spelets låtar finns där från början
 	wear(true); b.turn(true); var song := j.now
-	check(b.tracks.size() == Jukebox.known().size() and b.now.path.begins_with("res://"), "tom mapp: spelets egna låtar är redan i lådan (%d)" % b.tracks.size())
+	check(b.tracks.size() == Boombox.only().size() + Jukebox.known().size() and b.now.path.begins_with("res://"), "tom mapp: spelets egna låtar är redan i lådan (%d)" % b.tracks.size())
 	await ready_(b); await secs(1.0)
 	check(b.playing and j.stream_paused and players() == 1 and b.bus == "Boombox", "på: bara lådan låter")
 	check(AudioServer.get_bus_send(AudioServer.get_bus_index("Boombox")) == "Music", "lådan följer musikens volym")
-	check(hud._song.visible and hud._song.title.text == b.now.title and hud._song.sub.text == "On the boombox", "skylten visar låten (%s)" % hud._song.title.text)
+	check(hud._song.visible and hud._song.title.text == b.now.title and hud._song.sub.text == Boombox.byline(b.now), "skylten visar låten (%s)" % hud._song.title.text)
 	var v: RiderVisual = main.vis; var chest := v.skel.global_transform * v.skel.get_bone_global_pose(v.skel.find_bone("chest")).origin
 	check(b.global_position.distance_to(chest) < 0.45, "ljudet sitter på ryggen (%.2f m från bröstbenet)" % b.global_position.distance_to(chest))
 	await at(200, 0, 14.0); await secs(1.0)
 	chest = v.skel.global_transform * v.skel.get_bone_global_pose(v.skel.find_bone("chest")).origin
 	check(b.global_position.distance_to(chest) < 0.8, "och följer med i åket")
+	# låtarna som bara finns i lådan
+	var here := Boombox.only().map(func(t: Dictionary) -> String: return t.path)
+	check(j.songs.all(func(t: Dictionary) -> bool: return not t.path in here) and b.tracks.slice(0, here.size()).map(func(t: Dictionary) -> String: return t.path) == here, "lådans egna låtar kommer först i lådan och aldrig i spelets musik (%d)" % here.size())
+	for t in Boombox.only():
+		var s := Jukebox.open(t.path); check(s != null and s.get_length() > 90.0 and t.title and t.artist and FileAccess.get_file_as_string("res://CREDITS.md").contains(t.title), "%s går att spela, har band och står i CREDITS" % t.title)
 	# radion och spelets jukebox tiger
 	snd.radio._heard = 999.0; snd.radio._played = 99.0; j.finished.emit(); snd.radio.taste(); await get_tree().process_frame
 	check(not snd.radio.on and j.stream_paused and players() == 1, "radion och spelets nästa låt håller tyst")
@@ -92,7 +97,7 @@ func run() -> void:
 	b.refresh(); var heard := {}
 	for i in b.tracks.size() * 2:
 		b.next(); await ready_(b); heard[b.now.title] = true
-	check(heard.size() == 7 and not heard.has("Trasig") and players() == 1, "trasiga filer hoppas över utan krasch (%s)" % [heard.keys()])
+	check(heard.size() == 4 + Boombox.only().size() + Jukebox.known().size() and not heard.has("Trasig") and players() == 1, "trasiga filer hoppas över utan krasch (%s)" % [heard.keys()])
 	# banbyte: en ny Sound tar över där den gamla slutade
 	b._play(b._find("res://assets/music/slask.ogg")); await ready_(b); b.seek(31.0); await get_tree().create_timer(0.3).timeout
 	was = b.now.path; var pos := b.get_playback_position(); b._keep()

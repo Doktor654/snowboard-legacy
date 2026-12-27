@@ -48,7 +48,8 @@ Sätt på en högtalare i garderoben (fliken Back) och slå på raden Boombox. D
 kommer ur lådan. Styrkors höger byter låt.
 
 - **Egna låtar:** "Add your own music" öppnar en filväljare och kopierar filerna till mappen `boombox` bredvid exe-filen. Man kan också lägga dem där själv.
-- Egna låtar spelas först, sedan spelets.
+- Egna låtar spelas först, sedan lådans egna (`data/boombox.json`, filerna i `assets/music/boombox`), sist spelets vanliga. Lådans egna hörs aldrig i spelets vanliga musik.
+- Lådans reggae är instrumental och görs med ACE-Step 1.5: stil och uppbyggnad i `tools/reggae/latar.py`, körningen i `gor.py`, mätning och mastring i `valj.py`.
 - Klangen ställs i `TONE` i `scripts/audio/boombox.gd`. Mät med scenen `boomljud` och `python tools/mat_ljud.py`.
 
 ## De andra åkarna

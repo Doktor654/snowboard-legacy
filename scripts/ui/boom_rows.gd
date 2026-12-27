@@ -52,7 +52,7 @@ static func tell(m: Menu, text := "") -> void:
 	if text == "" and (f == null or not f.has_meta("boom")): return
 	var box: Boombox = m.sound.boombox; var own := box.own_count()
 	if text: _tag(m, "Boombox", text)
-	elif Boombox.is_on() and box.now: _tag(m, str(box.now.title).left(26), "On the boombox")
+	elif Boombox.is_on() and box.now: _tag(m, str(box.now.title).left(26), Boombox.byline(box.now))
 	else: _tag(m, "Boombox", "%d of your own songs, %d of ours" % [own, box.tracks.size() - own] if own else "%d songs from us. Add your own!" % box.tracks.size())
 
 
