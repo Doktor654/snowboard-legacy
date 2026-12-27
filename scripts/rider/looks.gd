@@ -4,12 +4,12 @@ extends RefCounted
 
 const TITLES := {"face": "Face", "skin": "Skin", "hair": "Hair", "haircol": "Hair color", "beard": "Beard",
 	"under": "Shirt", "jacket": "Jacket", "pants": "Pants", "pantsfit": "Pants fit", "boxers": "Boxers with sagging pants", "gloves": "Gloves",
-	"hat": "Hat", "hatfit": "Hat fit", "goggles": "Goggles", "frame": "Frame", "lens": "Lens", "buff": "Buff & balaclava", "buffcol": "Buff style", "board": "Board", "boots": "Boots"}
+	"hat": "Hat", "hatfit": "Hat fit", "goggles": "Goggles", "frame": "Frame", "lens": "Lens", "buff": "Buff & balaclava", "buffcol": "Buff style", "board": "Board", "boots": "Boots", "back": "On the back"}
 ## Flikar i garderoben
 const TABS := [["Rider", ["face", "skin", "hair", "haircol", "beard"]], ["Clothes", ["under", "jacket", "pants", "pantsfit", "boxers", "gloves", "boots"]],
-	["Head", ["hat", "hatfit", "goggles", "frame", "lens", "buff", "buffcol"]], ["Board", ["board"]]]
+	["Head", ["hat", "hatfit", "goggles", "frame", "lens", "buff", "buffcol"]], ["Board", ["board"]], ["Back", ["back"]]]
 const DEFAULT := {"face": 0, "skin": 1, "hair": 1, "haircol": 1, "beard": 0, "under": 7, "jacket": 0, "pants": 0, "pantsfit": 0, "boxers": 0, "gloves": 1,
-	"hat": 1, "hatfit": 0, "goggles": 1, "frame": 0, "lens": 0, "buff": 0, "buffcol": 0, "board": 0, "boots": 0}
+	"hat": 1, "hatfit": 0, "goggles": 1, "frame": 0, "lens": 0, "buff": 0, "buffcol": 0, "board": 0, "boots": 0, "back": 0}
 ## Tryck ritas av tools/make_prints.py: <id>_map täcker hela plagget, <id>_a och <id>_b är skarpa tryck i egna rutor
 const PRINTS := "res://assets/textures/wear/"
 ## Var plaggens ytor ligger i meter: x, y, bredd, höjd
@@ -27,7 +27,8 @@ const ITEMS := { # col = linjära värden
 		{"name": "Tan", "col": Vector3(0.38, 0.19, 0.105)}, {"name": "Brown", "col": Vector3(0.215, 0.105, 0.060)}, {"name": "Deep", "col": Vector3(0.115, 0.055, 0.034)}],
 	"hair": [{"name": "Buzz cut", "mesh": "buzz"}, {"name": "Crop", "mesh": "crop"}, {"name": "Spikes", "mesh": "spikes"}, {"name": "Slicked back", "mesh": "slick"}, {"name": "Mohawk", "mesh": "mohawk"},
 		{"name": "Mullet", "mesh": "mullet"}, {"name": "Shag", "mesh": "shag"}, {"name": "Curls", "mesh": "curls"}, {"name": "Afro", "mesh": "afro"}, {"name": "Bob", "mesh": "bob"}, {"name": "Long", "mesh": "long"},
-		{"name": "Bun", "mesh": "bun"}, {"name": "Braids", "mesh": "braids"}, {"name": "Dreads", "mesh": "dreads"}, {"name": "Shaved", "mesh": ""}],
+		{"name": "Bun", "mesh": "bun"}, {"name": "Braids", "mesh": "braids"}, {"name": "Dreads", "mesh": "dreads"}, {"name": "Shaved", "mesh": ""},
+		{"name": "Backslick flip", "mesh": "backslick", "extra": true}, {"name": "Middle part", "mesh": "mittbena", "extra": true}, {"name": "Surf shag", "mesh": "surf", "extra": true}, {"name": "Hockeyfrilla", "mesh": "hockey", "extra": true}],
 	"haircol": [{"name": "Black", "col": Vector3(0.022, 0.015, 0.012)}, {"name": "Brown", "col": Vector3(0.12, 0.062, 0.030)}, {"name": "Dirty blond", "col": Vector3(0.30, 0.18, 0.085)},
 		{"name": "Blond", "col": Vector3(0.58, 0.40, 0.19)}, {"name": "Ginger", "col": Vector3(0.42, 0.15, 0.045)}, {"name": "Bleached", "col": Vector3(0.80, 0.68, 0.46), "root": Vector3(0.12, 0.07, 0.04)},
 		{"name": "Frosted tips", "col": Vector3(0.10, 0.052, 0.026), "tip": Vector3(0.80, 0.62, 0.32)}, {"name": "Cherry", "col": Vector3(0.36, 0.022, 0.045), "root": Vector3(0.10, 0.03, 0.03)},
@@ -76,7 +77,11 @@ const ITEMS := { # col = linjära värden
 		{"name": "Bone jacket", "color": "dcd5c4", "len": "m", "clean": true},
 		{"name": "Navy block jacket", "color": "26324c", "id": "j_block", "len": "m", "clean": true, "b": Vector4(1.085, 1.318, 0.465, 0.120)},
 		{"name": "Half and Half jacket", "color": "8fb4cc", "id": "j_halv", "len": "m", "clean": true, "b": Vector4(1.085, 1.318, 0.465, 0.120)},
-		{"name": "Lights Out jacket", "color": "1c1c1f", "id": "j_natt", "len": "m", "clean": true, "b": Vector4(1.085, 1.318, 0.465, 0.120)}],
+		{"name": "Lights Out jacket", "color": "1c1c1f", "id": "j_natt", "len": "m", "clean": true, "b": Vector4(1.085, 1.318, 0.465, 0.120)},
+		{"name": "Hotell Slask bathrobe", "mesh": "robe", "color": "e9e6de", "trim": "26324c", "id": "r_hotell", "clean": true, "a": Vector4(0.582, 1.225, 0.113, 0.090), "b": Vector4(1.085, 1.270, 0.420, 0.210)},
+		{"name": "Direktör bathrobe", "mesh": "robe", "color": "5e1a28", "trim": "c9982f", "id": "r_vin", "clean": true, "a": Vector4(0.588, 1.225, 0.135, 0.030)},
+		{"name": "Pale blue Duvslag bathrobe", "mesh": "robe", "color": "9dbdd2", "trim": "e9e6de", "id": "r_duva", "clean": true, "a": Vector4(0.582, 1.225, 0.113, 0.060)},
+		{"name": "Folköl bathrobe", "mesh": "robe", "color": "2b4a3b", "trim": "ddd4c0", "id": "r_folk", "clean": true, "b": Vector4(1.085, 1.270, 0.450, 0.170)}],
 	"pants": [{"name": "Pin charcoal", "color": "3a3835", "id": "p_pins"}, {"name": "Painter sand", "color": "b59d72", "id": "p_painter"}, {"name": "Patched denim", "color": "5c6f86", "id": "p_denim"},
 		{"name": "Red tartan", "color": "8a2a22", "id": "p_tartan"}, {"name": "Rat camo", "color": "565a38", "id": "p_camo"}, {"name": "Checker side", "color": "1f1f21", "id": "p_checker"},
 		{"name": "Plain black", "color": "222225", "cargo": false, "clean": true},
@@ -111,7 +116,10 @@ const ITEMS := { # col = linjära värden
 		{"name": "Mustard rat beanie", "mesh": "beanie", "color": "c9982f", "id": "b_senap", "clean": true},
 		{"name": "Grey stripe beanie", "mesh": "beanie", "color": "85878b", "id": "b_gra", "clean": true},
 		{"name": "Bone pigeon cap", "mesh": "cap", "color": "dcd5c4", "id": "c_ben", "clean": true},
-		{"name": "Lights Out cap", "mesh": "cap", "color": "1f1f22", "id": "c_natt", "clean": true}],
+		{"name": "Lights Out cap", "mesh": "cap", "color": "1f1f22", "id": "c_natt", "clean": true},
+		{"name": "Björnfitta", "mesh": "ushanka", "color": "5d6350", "cord": "3f4436", "fur": ["2c1c12", "6b4529", "a97b4e"], "badge": "u_slask"},
+		{"name": "Black björnfitta", "mesh": "ushanka", "color": "232326", "cord": "3a3a3e", "fur": ["0c0c0f", "26262b", "55565e"], "badge": "u_hagel"},
+		{"name": "Leopard björnfitta", "mesh": "ushanka", "color": "d8568c", "cord": "ddd4c0", "fur": ["6e451c", "cf9440", "f0cd86", "2a1a12"], "badge": "u_grin"}],
 	"hatfit": [{"name": "Regular"}, {"name": "Slouchy / backwards"}],
 	"goggles": [{"name": "Off", "mesh": ""}, {"name": "On", "mesh": "on"}, {"name": "Pushed up", "mesh": "up"}],
 	"frame": [{"name": "Hagel black", "color": "17171a", "strap": "1b1b1d", "id": "f_hagel"}, {"name": "Slask white", "color": "e2dccd", "strap": "b8381f", "id": "f_slask"}, {"name": "Checker", "color": "1a1a1c", "strap": "e2dccd", "id": "f_checker"},
@@ -131,6 +139,16 @@ const ITEMS := { # col = linjära värden
 		{"name": "Bone Line"}, {"name": "Half and Half"}, {"name": "Birch"}, {"name": "Pine Line"}, {"name": "Lights Out"}, {"name": "Big Slask"}, {"name": "Big Hagel"}, {"name": "Big Grin"},
 		{"name": "Serveringsbricka", "ride": "tray"}, {"name": "Ytterdörr", "ride": "door"}, {"name": "Strykbräda", "ride": "iron"}, {"name": "Vilt på lyset", "ride": "sign"}],
 	"boots": Shoes.ITEMS,
+	"back": [{"name": "Nothing", "mesh": ""}, # sakerna finns i back_item.gd
+		{"name": "Black Hagel skolväska", "mesh": "pack", "tex": "pack_hagel", "strap": "1d1d20", "stripe": "3a3a40"}, {"name": "Red Råtta skolväska", "mesh": "pack", "tex": "pack_ratta", "strap": "8c2215", "stripe": "232326"},
+		{"name": "Half and Half skolväska", "mesh": "pack", "tex": "pack_halv", "strap": "26324c", "stripe": "8fb4cc"}, {"name": "Brown Gnag snow pack", "mesh": "slim", "tex": "pack_gnag", "strap": "33221a", "stripe": "d3a22c"},
+		{"name": "Pine Duvslag snow pack", "mesh": "slim", "tex": "pack_duva", "strap": "1a2e25", "stripe": "c9982f"}, {"name": "Bone Hagel snow pack", "mesh": "slim", "tex": "pack_ben", "strap": "26262a", "stripe": "e8662a"},
+		{"name": "Bröl speaker, black", "mesh": "speaker", "col": "26262a", "front": "161618", "accent": "ff7a1c", "strap": "1c1c1f", "stripe": "ff7a1c"},
+		{"name": "Bröl speaker, bone", "mesh": "speaker", "col": "e3dbc8", "front": "2a2a2d", "accent": "e2402a", "strap": "2a2a2d", "stripe": "e3dbc8"},
+		{"name": "Bröl speaker, pine", "mesh": "speaker", "col": "2b4a3b", "front": "e3dbc8", "accent": "e0a92c", "strap": "1f3529", "stripe": "e0a92c"},
+		{"name": "Bröl speaker, sky", "mesh": "speaker", "col": "8fb4cc", "front": "1f2b45", "accent": "f4efe2", "strap": "1f2b45", "stripe": "8fb4cc"},
+		{"name": "Kladd Livs bag", "mesh": "bag", "strap": "f1eee4"}, {"name": "Whole flakmacka", "mesh": "flak", "strap": "26262a", "stripe": "3a3a40"},
+		{"name": "Flak of Folköl", "mesh": "crate", "strap": "26262a", "stripe": "d3a22c"}, {"name": "Duvslag sun lounger", "mesh": "chair", "strap": "2f7f7a", "stripe": "e8e0cc"}],
 }
 
 
@@ -167,4 +185,10 @@ static func files(look: Dictionary) -> Array[String]:
 ## Delen i modellen för vald huvudbonad: passformen väljer slapp mössa eller bakvänd keps
 static func hat_mesh(look: Dictionary) -> String:
 	var m: String = item("hat", look).mesh
-	return {"beanie": "slouch", "cap": "cap_back"}.get(m, "") if index("hatfit", look) == 1 else m
+	return {"beanie": "slouch", "cap": "cap_back", "ushanka": "ushanka_down"}.get(m, "") if index("hatfit", look) == 1 else m
+
+
+## Namnet i garderoben. Björnfittans passform är öronlapparna
+static func shown_name(cat: String, i: int) -> String:
+	if cat == "hatfit" and item("hat", Game.data.look).mesh == "ushanka": return ["Flaps up", "Flaps down"][i]
+	return ITEMS[cat][i].name

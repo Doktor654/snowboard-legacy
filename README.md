@@ -34,13 +34,13 @@ Tangentbord: WASD, IJKL (höger spak), Q/E, U (RB), Space, F, T, R, Esc.
 
 ## Radio Skavsår 97,4
 
-Ronny Halka, reklam och en lyssnare i liften mellan låtarna, ungefär varannan gång en låt tar slut. Volym, av och språk
+Ronny Halka, reklam och en lyssnare i liften mellan låtarna, ungefär varannan gång en låt tar slut. Alla pratar svenska. Volym och av
 finns i Settings. Nästa låt på styrkorset hoppar över pratet.
 
-- Texten finns i `tools/radio/manus.py`. Bygg om med `python tools/make_radio.py`, eller bara ett klipp: `--bara r_korv --sprak sv`.
-- Egna inspelningar går före datorrösten: `tools/radio/inspelat/sv/r_korv_1.wav` är första repliken i klippet r_korv.
-- Andra röster: `python tools/make_radio.py --rost piper` med modellerna i `.voices/`.
-- Rösterna är nu ett utkast med rösterna i Windows. Byt dem innan spelet sprids.
+- Texten finns i `tools/radio/manus.py`. Bygg om med `python tools/make_radio.py`, eller bara ett klipp: `--bara r_korv`.
+- Rösterna är gjorda med VoxCPM2 (Apache 2.0). Modellen, förlagorna och alla repliker ligger utanför git i `snowboard-roster` i hemmappen (eller där `SKAVSAR_ROSTER` pekar). Vem som låter hur står i `tools/radio/roster.py`. Bara nya repliker görs om, och det går att avbryta och fortsätta.
+- Egna inspelningar går före datorrösten: `tools/radio/inspelat/r_korv_1.wav` är första repliken i klippet r_korv.
+- Reserv: `--rost piper` med modellerna i `.voices/`, eller `--rost windows`. Klipp med rösterna i Windows får inte spridas.
 
 ## Boomboxen
 
@@ -86,6 +86,7 @@ Tryck **F1** i spelet, dra i värdet och spara. Panelen sparar för dig. Standar
 | För tecknat / för tjock tusch | av i Settings → Cartoon / `STYLE.ink_width` i `scripts/world/comic.gd` ner |
 | Graffitin kommer för sent / försvinner för fort | `graffiti_streak` ner / `graffiti_life` upp (F1 → Graffiti) |
 | Kameran för nära / för stel | `cam_distance` upp / `cam_follow` ner |
+| Kameran dunsar för mycket / för lite | Settings → Juice, eller `cam_juice_land` och `cam_juice_nod` |
 
 ## Verktyg
 
@@ -93,5 +94,6 @@ Tryck **F1** i spelet, dra i värdet och spara. Panelen sparar för dig. Standar
 - `sh tools/shot.sh tour|ui|detail|poses|snow` tar skärmbilder till `shots/`
 - `python tools/make_world.py` (snö, sprut, material), `python tools/make_textures.py`, `python tools/make_audio.py sfx|slask|ratta|hagel`
 - `tools/blender/rider.py`, `props.py` bygger modellerna
+- `tools/make_back.py`, sedan `tools/blender/back.py` ritar och bygger sakerna på ryggen
 - `tools/blender/rides.py` bygger brickan, dörren, strykbrädan och skylten (`rides.glb`), `tools/prints_rides.py` ritar dem, `tools/graffiti_rides.py` ritar deras spår och `tools/make_ride_audio.py` deras grindljud (avslagna, se `scripts/rider/rides.gd`)
 - `sh tools/export.sh` bygger exe-filen (kräver exportmallar i `.export_templates/`)

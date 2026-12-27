@@ -21,6 +21,8 @@ func _ready() -> void:
 			var n := m.mesh.surface_get_material(i).resource_name
 			if not _chains.has(n): _chains[n] = _chain(n)
 			m.set_surface_override_material(i, _chains[n][0])
+	var pack := BackItem.on(self) # saken på ryggen är inte med i parts
+	if pack: pack.ghost(func(n: String) -> Array[ShaderMaterial]: _chains[n] = _chain(n); return _chains[n])
 	for s: Node in [_spliff, _bit]:
 		if s: s.queue_free()
 	_spliff = null; _bit = null

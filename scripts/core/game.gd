@@ -11,7 +11,7 @@ var testing := false ## Tester läser och skriver aldrig spelarens filer
 var data := {
 	"challenges": {}, "course": "hill", "best_score": 0, "best_combo": 0,
 	"goofy": false, "music": 0.6, "sfx": 0.9, "rumble": true, "fullscreen": true, "grain": 1.0, "picture": "punchy", "graffiti": true, "toon": true, "riders": true, "contest": {}, "contest_level": 1, "quality": 2, "show_fps": false,
-	"radio": 0.7, "radio_lang": "sv", "radio_recent": [], "boom_on": false, "ghost": true, "grudges": {}, "trash_talk": true,
+	"radio": 0.7, "radio_recent": [], "boom_on": false, "ghost": true, "grudges": {}, "trash_talk": true, "juice": 1,
 	"look": Looks.DEFAULT.duplicate(),
 }
 
@@ -94,8 +94,10 @@ func _load() -> void:
 			look.under = clampi(int(look.get("under", 0)) + (2 if int(look.get("under", 0)) > 4 else 0), 0, 12)
 			look.erase("hatcol")
 		parsed.look = Looks.DEFAULT.merged(look, true)
+		parsed.erase("radio_lang") # radion är alltid på svenska
 		data.merge(parsed, true)
 		data.quality = clampi(int(data.quality), 0, 2)
+		data.juice = clampi(int(data.juice), 0, 2)
 		if not Atmosphere.LOOKS.has(data.picture): # "current" var standard innan Punchy valdes
 			data.picture = Atmosphere.DEFAULT
 		for k: String in data.look:

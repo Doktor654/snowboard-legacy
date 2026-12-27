@@ -70,7 +70,7 @@ func run() -> void:
 	for t in Boombox.only():
 		var s := Jukebox.open(t.path); check(s != null and s.get_length() > 90.0 and t.title and t.artist and FileAccess.get_file_as_string("res://CREDITS.md").contains(t.title), "%s går att spela, har band och står i CREDITS" % t.title)
 	# radion och spelets jukebox tiger
-	snd.radio._heard = 999.0; snd.radio._played = 99.0; j.finished.emit(); snd.radio.taste(true); await get_tree().process_frame
+	snd.radio._heard = 999.0; snd.radio._played = 99.0; j.finished.emit(); snd.radio.taste(); await get_tree().process_frame
 	check(not snd.radio.on and j.stream_paused and players() == 1, "radion och spelets nästa låt håller tyst")
 	check(hud._song.title.text == b.now.title, "och skylten fortsätter visa lådans låt")
 	# styrkorset

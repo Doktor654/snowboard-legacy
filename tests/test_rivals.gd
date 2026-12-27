@@ -45,7 +45,7 @@ func _run(seed_: int) -> void:
 		r.grind_started.connect(func(g: GrindRail) -> void: grinds[g.id] = grinds.get(g.id, 0) + 1)
 		r.bailed.connect(func(c: String) -> void: causes.append("%s %s s%.0f x%.1f" % [r.info.name, c, r.s(), r.global_position.x]))
 		r.recovered.connect(func() -> void: stood[r.info.name] += 1)
-	var still := 0.0; var here := {}
+	var still := 0.0; var here := {}; var best := {}
 	var n := 0; var t0 := Time.get_ticks_usec()
 	while n < 120 * 110 and not rv.list.all(func(r: Rival) -> bool: return r.done):
 		n += 1
@@ -53,6 +53,7 @@ func _run(seed_: int) -> void:
 		if n % 6: continue
 		for r in rv.list:
 			still = maxf(still, _stood(r, here, 0.05))
+			if r.score() > int(best.get(r.info.name, 0)): best[r.info.name] = r.score()
 			var p := r.global_position; var h := f.height(p.x, p.z)
 			deep = maxf(deep, h - p.y); out = maxf(out, absf(p.x - f.center(-p.z)) - f.half(-p.z))
 			if r.state == RiderBody.State.BAIL: high = maxf(high, p.y - h)
@@ -63,7 +64,8 @@ func _run(seed_: int) -> void:
 	print("  %.1f s åktid, %.0f µs per tick\n  räcken %s\n  trick %s\n  fall %s" % [n / 120.0, (Time.get_ticks_usec() - t0) / float(n), grinds, names, causes])
 	check(rv.list.all(func(r: Rival) -> bool: return r.done), "alla kommer i mål")
 	check(rv.list.all(func(r: Rival) -> bool: return r.time > 22.0 and r.time < (100.0 if main.course.id == "berget" else 80.0)), "på rimlig tid")
-	check(rv.list.all(func(r: Rival) -> bool: return got[r.info.name] >= 2 and r.score() > 0), "alla gör trick och får poäng")
+	check(rv.list.all(func(r: Rival) -> bool: return got[r.info.name] >= 2 and int(best.get(r.info.name, 0)) > 0 and (r.score() > 0 or r.bails > 0)), "alla gör trick och får poäng, noll i mål bara om en krasch tog hela combon")
+	for r in rv.list: if r.score() == 0: print("  %s hade som mest %d och tappade allt i en krasch" % [r.info.name, best.get(r.info.name, 0)])
 	check(names.size() >= 14 and (grinds.size() >= 3 or main.course.rails.is_empty()), "olika trick (%d) och räcken (%d)" % [names.size(), grinds.size()])
 	if main.course.id == "berget":
 		var within := causes.filter(func(q: String) -> bool: return "solid" in q and q.get_slice(" s", q.get_slice_count(" s") - 1).to_float() > 794.0 and q.get_slice(" s", q.get_slice_count(" s") - 1).to_float() < 862.0)

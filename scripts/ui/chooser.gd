@@ -48,13 +48,15 @@ func step(d: int) -> void:
 	_i = posmod(_i + d, Looks.ITEMS[cat].size())
 	Game.data.look[cat] = _i
 	_done.call()
+	if cat == "hat": # passformen heter olika på olika mössor
+		for c in get_parent().get_children(): if c is Chooser and c.cat == "hatfit": c._show()
 	_menu.sound.play("tick", 0.8)
 	_show()
 	shown.emit(self)
 
 
 func item_name() -> String:
-	return Looks.ITEMS[cat][_i].name
+	return Looks.shown_name(cat, _i)
 
 
 func _show() -> void:

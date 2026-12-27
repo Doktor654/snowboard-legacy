@@ -7,15 +7,12 @@ func run() -> void:
 	var clips: Array = Radio.data().clips
 	# klippen
 	var bad: Array[String] = []; var total := 0.0
-	for l: String in Radio.LANGS:
-		Game.data.radio_lang = l
-		for c: Dictionary in clips:
-			var s: AudioStream = load(Radio.path(c)) if ResourceLoader.exists(Radio.path(c)) else null
-			var len_ := s.get_length() if s else 0.0
-			total += len_
-			if len_ < 4.0 or len_ > 20.0 or absf(len_ - float(c.len[l])) > 0.1 or not Radio.WHO.has(c.who): bad.append(l + "/" + c.id)
-	check(clips.size() >= 25 and bad.is_empty(), "%d klipp på två språk, 4-20 s, sammanlagt %.0f s %s" % [clips.size(), total, bad])
-	Game.data.radio_lang = "sv"
+	for c: Dictionary in clips:
+		var s: AudioStream = load(Radio.path(c)) if ResourceLoader.exists(Radio.path(c)) else null
+		var len_ := s.get_length() if s else 0.0
+		total += len_
+		if len_ < 4.0 or len_ > 20.0 or absf(len_ - float(c.len)) > 0.1 or not Radio.WHO.has(c.who): bad.append(c.id)
+	check(clips.size() >= 25 and bad.is_empty() and total > 300.0, "%d klipp på svenska, 4-20 s, sammanlagt %.0f s %s" % [clips.size(), total, bad])
 	# ordningen på låtarna är densamma med och utan radio
 	var order := func(radio: float) -> Array:
 		Game.data.radio = radio; r.cut(); seed(11); j._queue.clear(); j.now = {}; j.next(); var o := [j.now.path]
@@ -46,7 +43,7 @@ func run() -> void:
 	j.next(); r.talk(talk)
 	await secs(1.0)
 	check(j.stream_paused, "låten väntar medan Ronny börjar")
-	await secs(float(talk[0].len.sv) - Radio.LEAD - 0.6)
+	await secs(float(talk[0].len) - Radio.LEAD - 0.6)
 	check(not j.stream_paused and r.on and absf(j.volume_db - (float(j.now.gain) + Radio.DUCK)) < 0.1, "låten smyger igång dämpad under slutet (%.1f dB)" % j.volume_db)
 	# styrkorset hoppar över pratet, inte låten
 	song = j.now
@@ -79,8 +76,7 @@ func run() -> void:
 	var m: Menu = main.menu
 	m.open_pause(); m._settings(); r.cut()
 	var row := func(t: String) -> Button: return m._list.get_children().filter(func(x: Button) -> bool: return x.text.begins_with(t + "   "))[0]
-	(row.call("Radio language").get_meta("step") as Callable).call(1)
-	check(Game.data.radio_lang == "en" and r.on and not j.stream_paused and "/en/" in r.stream.resource_path, "språkraden byter och spelar ett smakprov över musiken")
+	check(m._list.get_children().filter(func(x: Button) -> bool: return "language" in x.text).is_empty() and not Game.data.has("radio_lang"), "inget språkval: radion är svensk")
 	for i in 12: (row.call("Radio").get_meta("step") as Callable).call(-1)
 	check(Game.data.radio < 0.05 and not r.on and "Off" in (row.call("Radio") as Button).text, "volymen ner till Off stänger av")
 	(row.call("Radio").get_meta("step") as Callable).call(1)

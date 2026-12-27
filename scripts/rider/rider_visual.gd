@@ -71,6 +71,7 @@ var _t := 0.0
 var ride: Rides ## Något annat än en bräda under fötterna, null = vanlig bräda
 var _spliff: Spliff
 var _bit: MouthBit
+var robe: RobeCloth ## Badrockens skört, bara när den burits
 var _lift: Array = [] ## [mesh, form, namn] för tyget under armarna och fållen över låren
 
 
@@ -93,7 +94,7 @@ var _rag_off := Vector3.ZERO ## Ragdollens avstånd till åkaren när den släpp
 
 
 static func free_shared() -> void:
-	_lib = {}; _meta = {}
+	_lib = {}; _meta = {}; BackItem.free_shared()
 
 
 func _ready() -> void:
@@ -222,7 +223,7 @@ func apply_look(look: Dictionary) -> void:
 	# med häng sitter överdelen en storlek kortare, så att kalsongerna syns
 	var size := func(c: String) -> String: return {"l": "m", "m": "s", "s": "s"}[c] if sag else c
 	show_.append(it.under.mesh + "_" + size.call(it.under.get("len", "l")))
-	if jacket: show_.append("jacket_" + size.call(it.jacket.get("len", "l")))
+	if jacket: show_.append("jacket_" + (it.jacket.mesh if it.jacket.has("mesh") else size.call(it.jacket.get("len", "l"))))
 	show_.append("sag" if sag else "pants")
 	if sag: show_.append("boxers")
 	if hat != "": show_.append(hat)
@@ -236,11 +237,13 @@ func apply_look(look: Dictionary) -> void:
 		"on": show_.append("gog")
 		"up": show_.append("gog_up")
 	var form := {"hat": 1.0 if hat != "" else 0.0, "over": 1.0 if jacket else 0.0, "strap": 1.0 if hat == "" and it.goggles.mesh == "on" else 0.0,
-		"strap_up": 1.0 if hat == "" and it.goggles.mesh == "up" else 0.0, "huva": 1.0 if hood else 0.0}
+		"strap_up": 1.0 if hat == "" and it.goggles.mesh == "up" else 0.0, "huva": 1.0 if hood else 0.0, "hat_bak": 1.0 if hat == "cap_back" else 0.0}
 	if it.buff.mesh == "snus": # överläppen putar ut över prillan
 		form["mun_snus"] = 1.0
 		for n: String in parts:
 			if n == "face" or n.begins_with("beard_"): MouthBit.shape(parts[n])
+	HairExtra.fit(self, it) # frisyrerna med krull i nacken
+	WearExtra.fit(self, it, show_) # badrock och björnfitta
 	for n: String in parts:
 		var m: MeshInstance3D = parts[n]
 		m.visible = n in show_
@@ -315,6 +318,8 @@ func apply_look(look: Dictionary) -> void:
 		if ResourceLoader.exists(p):
 			_mat("board_" + side, "tex", load(p)); _mat("board_" + side, "use_tex", true)
 	Rides.dress(self, look)
+	WearExtra.paint(self, it)
+	BackItem.wear(self, it.back)
 
 
 ## Färg, helmönster och tryck för ett plagg
@@ -502,6 +507,7 @@ func _process(dt: float) -> void:
 	mats["pants"].set_shader_parameter("wind", wind)
 	mats["under"].set_shader_parameter("wind", wind)
 	mats["buff"].set_shader_parameter("wind", wind)
+	if robe: _mat("robe", "wind", wind); _mat("skort", "wind", wind); _mat("skarp", "wind", wind); _mat("krage", "wind", wind)
 
 
 ## Vägd summa av alla poser. Poserna ligger på samma halvklot (_align), så summan är alltid
@@ -779,6 +785,7 @@ func _commit() -> void:
 		amount["sitt_" + s] = smoothstep(0.30, 1.80, bend); amount["djup"] = maxf(amount["djup"], smoothstep(1.40, 1.95, bend))
 	for m: Array in _lift:
 		if (m[0] as MeshInstance3D).visible: m[0].set_blend_shape_value(m[1], amount[m[2]])
+	if robe and parts.has("jacket_robe") and parts.jacket_robe.visible: robe.step(get_process_delta_time())
 
 
 # ------------------------------------------------------------------ ragdoll

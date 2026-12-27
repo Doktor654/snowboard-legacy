@@ -5,7 +5,7 @@ render_mode unshaded, depth_draw_never, cull_disabled, shadows_disabled, fog_dis
 uniform vec3 tint : source_color = vec3(0.02, 0.62, 1.0);
 uniform vec3 dark : source_color = vec3(0.02, 0.09, 0.66);
 uniform vec3 key = vec3(0.7357, 0.3584, -0.5748);
-void vertex() { bend(VERTEX, NORMAL); }
+void vertex() { bend(VERTEX, NORMAL); VERTEX = pull(VERTEX, COLOR.g); }
 void fragment() {
 	if (gone || (under && COLOR.g > 0.3)) { discard; }
 	vec3 n = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);

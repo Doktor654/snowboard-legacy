@@ -139,7 +139,7 @@ func locker(m: Menu) -> void:
 	check(m._sub == "locker" and m._tab == 0, "A öppnar garderoben")
 	var seen: Array[int] = []
 	for i in 5: await tap(JOY_BUTTON_RIGHT_SHOULDER); seen.append(m._tab)
-	check(seen == [1, 2, 3, 0, 1], "RB byter en kategori per tryck %s" % [seen])
+	check(seen == [1, 2, 3, 4, 0], "RB byter en kategori per tryck %s" % [seen])
 	await tap(JOY_BUTTON_LEFT_SHOULDER); await tap(JOY_BUTTON_LEFT_SHOULDER)
 	check(m._tab == 3 and focus().begins_with("Board"), "LB går åt andra hållet")
 	button(JOY_BUTTON_LEFT_SHOULDER, true); await wait(1.0); button(JOY_BUTTON_LEFT_SHOULDER, false); await wait(0.05)
@@ -432,8 +432,8 @@ func front(m: Menu) -> void:
 	check(Game.data.look.jacket == 1 and now != was and tint(main.vis) == now, "jackan byts på en gång, på menyns åkare och i spelet")
 	await key(KEY_E)
 	check(m._tab == 2, "E byter flik på tangentbordet")
-	await key(KEY_Q); await key(KEY_Q); await key(KEY_Q)
-	check(m._tab == 3 and focus().begins_with("Board"), "Q går åt andra hållet, runt till brädan")
+	await key(KEY_Q); await key(KEY_Q); await key(KEY_Q); await key(KEY_Q)
+	check(m._tab == 3 and focus().begins_with("Board"), "Q går åt andra hållet, runt förbi ryggen till brädan")
 	var deck: MeshInstance3D = r._deck.get_child(0)
 	var top := deck.get_surface_override_material(0)
 	var pic: Variant = top.get_shader_parameter("tex") if top is ShaderMaterial else null
@@ -452,6 +452,10 @@ func front(m: Menu) -> void:
 	check(not Game.data.riders and rv.list.is_empty() and "Off" in row.text, "Other riders av (%s)" % row.text)
 	(row.get_meta("step") as Callable).call(1)
 	check(Game.data.riders and rv._want == Rivals.FREE, "Other riders på: fem är på väg ut")
+	var jr: Button = m._list.get_children().filter(func(c: Node) -> bool: return c is Button and c.text.begins_with("Juice"))[0]
+	var seen: Array[String] = [jr.text]
+	for i in 3: (jr.get_meta("step") as Callable).call(1); seen.append(jr.text)
+	check("Normal" in seen[0] and "Max" in seen[1] and "Off" in seen[2] and Game.data.juice == 1, "Juice: Normal, Max, Off och runt igen %s" % [seen])
 	await key(KEY_ESCAPE); await wait(0.1)
 	check(f.page == "main" and focus() == "SETTINGS" and get_tree().paused, "Esc går tillbaka (%s)" % focus())
 	for i in 2: await tap(JOY_BUTTON_DPAD_UP)

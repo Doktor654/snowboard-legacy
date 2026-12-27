@@ -64,6 +64,7 @@ void fragment() {
 		c = mix(base, warm, clamp(w * 1.4, 0.0, 1.0));
 		c = mix(c, base * vec3(1.10, 0.98, 0.94) + 0.05, COLOR.a * 0.75);
 		c = mix(c, deep, neck);
+		if (neck > 0.0) { ao = max(ao, 0.80); } // bröstet vid halsen: den instängda skuggan blev en rödbrun fläck
 		rough = mix(0.60, 0.32, COLOR.a);
 	}
 	ALBEDO = c * mix(vec3(0.42, 0.26, 0.24), vec3(1.0), smoothstep(0.0, 0.95, ao));

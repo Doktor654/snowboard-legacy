@@ -411,7 +411,7 @@ func _show_item(ch: Chooser) -> void:
 	_name.put(ch.item_name(), Looks.TITLES[ch.cat])
 	_name.pivot_offset = Vector2.ZERO # vänsterkanten ligger still när namnet byter längd
 	_name.position = Vector2(clampf(_root.size.x * 0.5 + 180.0 - _name.get_combined_minimum_size().x, 655.0, 740.0), _root.size.y - 200.0) # håller sig till vänster om åkaren
-	front.stage.frame = CLOSE.get(ch.cat, "full")
+	front.stage.frame = CLOSE.get(ch.cat, "full"); front.stage.behind(ch.cat == "back")
 
 
 func _process(dt: float) -> void:
@@ -455,7 +455,7 @@ func _settings() -> void:
 	_list.add_child(_opt("Fullscreen", func() -> String: return "On" if Game.data.fullscreen else "Off", func(_d: int) -> void: Game.data.fullscreen = not Game.data.fullscreen; Game.apply_window()))
 	_list.add_child(_opt("Ghost run", func() -> String: return "On" if Game.data.ghost else "Off", func(_d: int) -> void: Game.data.ghost = not Game.data.ghost; ghost.enable(Game.data.ghost)))
 	_list.add_child(_opt("Radio", func() -> String: return "%d" % roundi(Game.data.radio * 10) if Game.data.radio > 0.05 else "Off", func(d: int) -> void: Game.data.radio = clampf(Game.data.radio + d * 0.1, 0, 1); sound.apply_volumes(); sound.radio.taste()))
-	_list.add_child(_opt("Radio language", func() -> String: return Radio.LANGS[Game.data.radio_lang], func(d: int) -> void: Game.data.radio_lang = Radio.step_lang(d); sound.radio.taste(true)))
+	_list.add_child(_opt("Juice", func() -> String: return CameraJuice.LEVELS[Game.data.juice], func(d: int) -> void: Game.data.juice = posmod(Game.data.juice + d, 3)))
 	_list.add_child(_btn("Next song", func() -> void: sound.next_song(); _songs(), 36))
 	_list.add_child(_btn("Songs and credits", _songs, 36))
 	_list.add_child(_btn("Done", _back, 36))
