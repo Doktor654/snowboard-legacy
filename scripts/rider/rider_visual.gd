@@ -241,6 +241,7 @@ func apply_look(look: Dictionary) -> void:
 		form["mun_snus"] = 1.0
 		for n: String in parts:
 			if n == "face" or n.begins_with("beard_"): MouthBit.shape(parts[n])
+	HairExtra.fit(self, it) # frisyrerna med krull i nacken
 	for n: String in parts:
 		var m: MeshInstance3D = parts[n]
 		m.visible = n in show_
