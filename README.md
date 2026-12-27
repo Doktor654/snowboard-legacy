@@ -30,6 +30,13 @@ Tangentbord: WASD, IJKL (höger spak), Q/E, U (RB), Space, F, T, R, Esc.
 - **Slaskköping by Night:** street i stan på natten.
 - **Berget:** 1 400 m opistat med djupsnö. Kuddar till vänster, ravin i mitten, lugnt till höger, sedan klippan, skogen och hoppet över stugan. I slutet av ravinen finns en hemlig snötunnel på höger sida.
 
+## De andra åkarna
+
+Alla åtta har sin egen hållning och snackar skit i pratbubblor. Stäng av snacket i Settings → Trash talk. Raderna ligger i
+`scripts/rider/rival_lines.gd`, hållningarna i `scripts/rider/rival_manner.gd`. Slår du Slasken i en tävling vill han ha revansch
+nästa gång: han åker bättre, hänger i hasorna på dig och har stämpeln REVENGE på tavlan tills han fått slå dig. Hur arg och hur
+länge står i `scripts/score/grudges.gd`.
+
 ## Om känslan är fel
 
 Tryck **F1** i spelet, dra i värdet och spara. Panelen sparar för dig. Standardvärdena finns i

@@ -156,6 +156,7 @@ func show_front(id: String) -> void:
 	_clean()
 	_shade.visible = not front.on
 	_list.visible = id in ["settings", "challenges", "locker"]
+	_list.add_theme_constant_override("separation", 6)
 	if _list.visible: last_sub = id
 	match id:
 		"locker": _locker()
@@ -435,6 +436,7 @@ func _settings() -> void:
 	_list.add_child(_opt("Cartoon", func() -> String: return "On" if Game.data.toon else "Off", func(_d: int) -> void: Game.data.toon = not Game.data.toon; comic.enable(Game.data.toon)))
 	_list.add_child(_opt("Graffiti trails", func() -> String: return "On" if Game.data.graffiti else "Off", func(_d: int) -> void: Game.data.graffiti = not Game.data.graffiti; graffiti.enable(Game.data.graffiti)))
 	_list.add_child(_opt("Other riders", func() -> String: return "On" if Game.data.riders else "Off", func(_d: int) -> void: Game.data.riders = not Game.data.riders; rivals.enable(Game.data.riders)))
+	_list.add_child(_opt("Trash talk", func() -> String: return "On" if Game.data.trash_talk else "Off", func(_d: int) -> void: Game.data.trash_talk = not Game.data.trash_talk))
 	_list.add_child(_opt("Fullscreen", func() -> String: return "On" if Game.data.fullscreen else "Off", func(_d: int) -> void: Game.data.fullscreen = not Game.data.fullscreen; Game.apply_window()))
 	_list.add_child(_btn("Next song", func() -> void: sound.music.next(); _songs(), 36))
 	_list.add_child(_btn("Songs and credits", _songs, 36))
@@ -445,6 +447,9 @@ func _settings() -> void:
 
 ## Långa listor flyttas upp så att sista raden syns
 func _fit() -> void:
+	_list.add_theme_constant_override("separation", 6)
+	var over := _list.get_combined_minimum_size().y - (_root.size.y - 72.0 - 176.0) # för lång: raderna går tätare
+	if over > 0.0: _list.add_theme_constant_override("separation", maxi(0, 6 - ceili(over / (_list.get_child_count() - 1))))
 	_list.reset_size()
 	_list.position = Vector2(120, clampf(_root.size.y - 72.0 - _list.get_combined_minimum_size().y, 176.0, 270.0))
 

@@ -20,6 +20,7 @@ var comic: Comic
 var scenery: Scenery
 var rivals: Rivals
 var contest: Contest
+var talk: RivalTalk
 var fps: FpsLabel
 var riders := -1 ## Andra åkare i tester: antal, -1 = som inställningen (tester börjar tomma)
 
@@ -82,6 +83,9 @@ func _ready() -> void:
 		menu.comic = comic
 		menu.rivals = rivals
 		menu.set_contest(contest)
+		talk = RivalTalk.new()
+		add_child(talk)
+		talk.setup(rider, session, rivals, contest, hud)
 		fps = FpsLabel.new()
 		add_child(fps)
 		menu.fps = fps
