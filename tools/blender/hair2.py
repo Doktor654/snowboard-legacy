@@ -114,21 +114,22 @@ def build(B, st, hat=False):
         P2, U2, g = krull(P, U, .5 * sg * (r[:, 4] - .3), (.018 + .010 * r[:, 7]) * (.4 if hat else 1), 1.0 + .6 * r[:, 3], 4)
         return [skal(B, lambda p, n: edge(p) * (.0022 + .0050 * sm(.0, .02, line(p))), .60), *inne([lockar(P2, U2, W, T, tone, KP, g, sides=6), slingor(P, U, W, T, tone, ([0, .1, .8, 1], [.5, 1, 1, .8]), 5, 1)]),
                 tofs(B, rng, np.array([-114, -131, -148, -166, 174, 157, 140, 122]), .124, .090, hat, L=(.104, .132), bredd=.0140), tofs(B, rng, np.array([-122, -139, -157, 180, 166, 149, 131, 114]), .100, .070, hat, L=(.080, .105), under=.009, st=.15, hs=.35, hl=.95, bredd=.0115, h0=.010)]
-    if st == 'mittbena':  # gardiner som faller åt var sitt håll, krull runt hela nederkanten
-        px = .002; t = np.linspace(.93, -1.15, 19); rows = [B.out(np.stack([np.sin(t + o), np.full(19, (px + s * off) / .095), np.cos(t + o)], 1)) for s in (1, -1) for o, off in ((0, .0045), (.05, .015))]; p = np.concatenate(rows); p = p[line(p) > -.004]
-        n = len(p); r = rng.random((n, 8)); w = r[:, 0] - .5; sd = np.where(p[:, 1] > px, 1., -1.); fr = sm(.050, .066, p[:, 0]); mal = np.stack([.051 - .55 * (.092 - p[:, 0]), sd * .060, .108 + 0 * fr], 1)
+    if st == 'mittbena':  # luftiga gardiner: långa ojämna slingor fram, uppbrutna sidor så att örat syns, krull i nacken
+        px = .002; t = np.linspace(.93, -1.15, 19); rows = [B.out(np.stack([np.sin(t + o), np.full(19, (px + s * off) / .095), np.cos(t + o)], 1)) for s in (1, -1) for o, off in ((0, .0045), (.05, .015))]; p = np.concatenate(rows); kn = np.tile(np.arange(19) // 2, 4) + 20 * (np.arange(76) // 38); kv = line(p) > -.004; p, kn = p[kv], kn[kv]
+        n = len(p); r = rng.random((n, 8)); rk = np.random.default_rng(4).random((40, 3)); rk[:, 1] = (np.arange(40) * .382 + .25 * rk[:, 1]) % 1; rk = rk[kn]; w = .35 * (r[:, 0] - .5) + 2.0 * (rk[:, 0] - .5); sd = np.where(p[:, 1] > px, 1., -1.); fr = sm(.050, .066, p[:, 0]); mal = np.stack([.051 - .55 * (.092 - p[:, 0]), sd * .060, .108 + 0 * fr], 1)
         def flow(q, s):
             tp = sm(.125, .185, q[:, 2]); b = sm(-.02, -.08, p[:, 0]); f = np.stack([-.75 * b * tp - .20 * (1 - tp), sd * (1.1 * tp + .02) * (1 - .55 * b) + w * .16, -.12 - 1.0 * (1 - tp)], 1)
             k = (sm(.018, .060, s) * fr)[:, None]; g = un(mal - q) * sm(.106, .122, q[:, 2])[:, None] + np.array([-.15, 0, -1.]) * (1 - sm(.106, .122, q[:, 2]))[:, None]; f0 = np.stack([.25 * fr + (1 - fr) * f[:, 0], (1 - fr) * f[:, 1] + fr * sd, (1 - fr) * f[:, 2] - .50 * fr], 1); return f0 * (1 - k) + g * k
-        H = .0095 + .0030 * r[:, 1]
-        h = lambda q, s: tak(q, -.003 + (H + .003 + .0110 * fr * np.sin(np.pi * np.clip(s / .11, 0, 1))) * sm(-.002, .024, s) ** .6, hat)
-        fram = fr > .5; z1 = np.where(fram, .096, .092) + .022 * (r[:, 2] - .5); ls, lk = slapp(z1, hat, .002 * r[:, 2]), kort(hat, z1, r[:, 2])
+        H = .0090 + .0055 * rk[:, 0] + .0020 * r[:, 1]
+        h = lambda q, s: tak(q, -.003 + (H + .003 + .0110 * fr * np.sin(np.pi * np.clip(s / .11, 0, 1)) + .0065 * np.sin(np.pi * np.clip(s / .065, 0, 1))) * sm(-.002, .024, s) ** .6, hat)
+        fram = fr > .5; sid = (~fram) & (p[:, 0] > -.040); lag = (~fram) & (~sid) & (rk[:, 2] > .55)
+        z1 = np.where(fram, .062 + .046 * rk[:, 1], np.where(sid, .086 + .050 * rk[:, 1], np.where(lag, .126, .092))) + .007 * (r[:, 2] - .5); ls, lk = slapp(z1, hat, .002 * r[:, 2]), kort(hat, z1, r[:, 2])
         P, U, _ = comb(B, p, flow, h, lambda q, s: np.where(fram, ls(q, s), lk(q, s)), np.full(n, .30), 17)
-        sg = np.sign(P[:, -1, 1]); W = .0110 * (.80 + .4 * r[:, 5]); T = .0044 + .0014 * r[:, 6]; tone = .13 * (r[:, 1] - .5) * 2
-        P2, U2, g = krull(P, U, np.where(fram, -sg * (.35 + .4 * r[:, 4]), .5 * sg * (r[:, 4] - .3)), np.where(fram, .046 + .018 * r[:, 7], (.018 + .010 * r[:, 7]) * (.4 if hat else 1)), np.where(fram, 2.5 + .9 * r[:, 3], 1.0 + .6 * r[:, 3]), 8, shrink=.35)
+        ut = sid | lag; sg = np.sign(P[:, -1, 1]); W = .0110 * (.80 + .4 * r[:, 5]) * np.where(fram | ut, 1.28, 1.); T = .0044 + .0014 * r[:, 6]; tone = .13 * (r[:, 1] - .5) * 2
+        P2, U2, g = krull(P, U, np.where(fram, -sg * (.25 + .4 * r[:, 4]), .5 * sg * (r[:, 4] - .3) - .5 * sg * sid), np.where(fram, .040 + .022 * r[:, 7], (.018 + .010 * r[:, 7] + .016 * ut) * (.4 if hat else 1)), np.where(fram, 1.5 + .7 * r[:, 3], 1.0 + .6 * r[:, 3] + .5 * ut), 8, shrink=.35)
         bas = skal(B, lambda p, n: edge(p) * .0058 * (1 - .7 * np.exp(-((p[:, 1] - px) / .0028) ** 2) * sm(.143, .16, p[:, 2]) * sm(-.085, -.05, p[:, 0])), .60); bas['col'] = bas['col'] * (1 - .55 * np.exp(-((bas['v'][:, 1] - px) / .006) ** 2) * sm(.14, .155, bas['v'][:, 2]))[:, None]
         return [bas, *inne([lockar(P2, U2, W, T, tone, KP, g, sides=6), slingor(P, U, W, T, tone, ([0, .1, .8, 1], [.5, 1, 1, .8]), 5, 1)], fram),
-                tofs(B, rng, np.array([-80, -98, -115, -132, -149, -166, 173, 157, 141, 123, 106, 88]), .128, .092, hat, L=(.100, .130), h0=.0165, sida=.42, bredd=.0140), tofs(B, rng, np.array([-104, -122, 180, -139, -157, 166, 149, 131, 114, 95]), .105, .072, hat, L=(.080, .105), under=.009, st=.15, hs=.35, hl=.95, bredd=.0115, h0=.011, sida=.55)]
+                tofs(B, rng, np.array([-113, -130, -148, -165, 174, 158, 141, 124, 108]), .128, .092, hat, L=(.100, .130), h0=.0165, sida=.42, bredd=.0140), tofs(B, rng, np.array([-120, 180, -139, -157, 166, 149, 131, 115]), .105, .072, hat, L=(.080, .105), under=.009, st=.15, hs=.35, hl=.95, bredd=.0115, h0=.011, sida=.55)]
     if st == 'surf':  # rufsigt och uppskavt, sidbena, toppar som viker sig ut på alla höjder
         CR = np.array([-.040, -.014, .19]); a = rim(B, 58, 13); p = np.vstack([a, scatter(B, 1500, 7, lambda p: (line(p) > .006) & (p[:, 2] > .100), .0215)]); n = len(p); r = rng.random((n, 8)); w = r[:, 0] - .5; fr = sm(.0, .06, p[:, 0]); dc = p - CR; dc[:, 2] = 0; dc = un(dc + (r[:, 1:4] - .5) * [.03, .03, 0]); hop = np.where(p[:, 1] > -.022, 1., -1.)
         def flow(q, s):
