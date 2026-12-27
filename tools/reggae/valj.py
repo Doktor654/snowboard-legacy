@@ -1,12 +1,12 @@
 """Mäter de färdiga förslagen och mastrar de valda. Ingenting spelas upp.
 
-  $P tools/reggae/valj.py mat    stolslift            en rad per förslag: tempo, baktakt, bas, tystnad, slut, text
-  $P tools/reggae/valj.py master stolslift a 3 ut.wav jämn styrka (-14 LUFS, topp under -1 dB), tyst svans bort, mjukt slut"""
+  $P tools/reggae/valj.py mat    stolslift            en rad per förslag: tempo, baktakt, bas, tystnad, slut, röster
+  $P tools/reggae/valj.py master stolslift a 3 ut.wav jämn styrka (-14 LUFS, topp under -1 dB), tyst svans bort, mjukt slut. Blir wav, ogg och mp3"""
 import json, re, subprocess, sys
 from pathlib import Path
 import numpy as np, soundfile as sf
 sys.path.insert(0, str(Path(__file__).parent))
-from latar import LATAR
+from latar import LATAR, BAND
 UT = Path("C:/Users/Vikto/snowboard-music/ut")
 
 
@@ -38,11 +38,9 @@ def mat(f, bpm):
         b = max(fas, key=lambda o: v(em, o)); par = [np.mean([em[min(len(em) - 1, int(a + b + j * T / 2 + k * T))] for k in range(15)]) for j in (0, 1)]
         kvot.append(max(par) / (min(par) + 1e-6)); one.append(1)
     m["baktakt"] = float(np.median(kvot)) if kvot else 0.0
-    # röst: det som ligger mitt i bilden och har tonande övertoner mellan 200 och 4000 Hz
-    f0 = f.with_suffix("").with_suffix("") if False else None
     h = f.parent / (f.stem + ".hort.json")
     if h.exists():
-        d = json.loads(h.read_text(encoding="utf-8")); m["text"] = d.get("traff", 0); m["hort_bpm"] = d.get("bpm"); m["hort_ton"] = d.get("keyscale")
+        d = json.loads(h.read_text(encoding="utf-8")); m["ord"] = d.get("ord", 0); m["sprak"] = d.get("language"); m["hort_bpm"] = d.get("bpm"); m["hort_ton"] = d.get("keyscale")
     return m
 
 
@@ -53,23 +51,27 @@ def rad(namn, m, takt):
     if m["slut"] > -6: fel.append("tvärt slut")
     if not takt[0] <= m["bpm"] <= takt[1]: fel.append("fel tempo")
     if m["sub"] + 0 < -14 and m["bas"] < -6: fel.append("tunn bas")
-    print(f"{namn:18} {m['langd']:4.0f}s bpm {m['bpm']:5.1f} puls {m['puls']:.2f} baktakt {m['baktakt']:.2f} | sub {m['sub']:5.1f} bas {m['bas']:5.1f} grums {m['grums']:5.1f} mitt {m['mitt']:5.1f} topp {m['topp']:5.1f} | tyst {m['tyst']:.1f} svans {m['svans']:.1f} slut {m['slut']:5.1f} klipp {m['klipp']} | text {m.get('text', -1):.2f} hörde {m.get('hort_bpm')} {m.get('hort_ton')} {' '.join(fel)}", flush=True)
+    if m.get("ord"): fel.append("RÖST")
+    print(f"{namn:18} {m['langd']:4.0f}s bpm {m['bpm']:5.1f} puls {m['puls']:.2f} baktakt {m['baktakt']:.2f} | sub {m['sub']:5.1f} bas {m['bas']:5.1f} grums {m['grums']:5.1f} mitt {m['mitt']:5.1f} topp {m['topp']:5.1f} | tyst {m['tyst']:.1f} svans {m['svans']:.1f} slut {m['slut']:5.1f} klipp {m['klipp']} | ord {m.get('ord', '?')} {m.get('sprak')} hörde {m.get('hort_bpm')} {m.get('hort_ton')} {' '.join(fel)}", flush=True)
 
 
 def ff(*a): return subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-y", *a], capture_output=True, text=True, errors="replace").stderr
 
 
-def master(f, ut):
+def master(f, ut, titel=""):
     x, sr = sf.read(f, always_2d=True); n = int(sr * 0.1); r = np.sqrt(np.mean(x[:len(x) // n * n].reshape(-1, n * x.shape[1]) ** 2, 1)); lev = 20 * np.log10(r + 1e-6); ljud = np.where(lev > np.median(lev) - 38)[0]
     a, b = max(0, ljud[0] / 10 - 0.05), min(len(x) / sr, ljud[-1] / 10 + 0.6); langt = np.median(lev[max(0, ljud[-1] - 10):ljud[-1] + 1]) > np.median(lev) - 8
     ton = 5.0 if langt else 0.8 # slutar den mitt i musiken tonas den ut längre
     grund = f"atrim={a:.2f}:{b:.2f},asetpts=PTS-STARTPTS,highpass=f=28,afade=t=in:d=0.03,afade=t=out:st={b - a - ton:.2f}:d={ton}"
     i = float(re.findall(r"I: +(-?[0-9.]+)", ff("-i", str(f), "-af", grund + ",ebur128=framelog=quiet", "-f", "null", "-"))[-1]); g = -14.0 - i
-    for _ in range(3): # begränsaren äter lite styrka, så det justeras två gånger. 4x översampling ger rätt sann topp.
-        ff("-i", str(f), "-af", f"{grund},volume={g:.2f}dB,aresample=192000,alimiter=limit=0.85:attack=4:release=80:level=false,aresample=48000", "-c:a", "pcm_s24le", str(ut))
+    for _ in range(3): # begränsaren äter lite styrka, så det justeras två gånger. 4x översampling ger rätt sann topp, och marginalen behövs: ogg lägger på nästan 1 dB.
+        ff("-i", str(f), "-af", f"{grund},volume={g:.2f}dB,aresample=192000,alimiter=limit=0.76:attack=4:release=80:level=false,aresample=48000", "-c:a", "pcm_s24le", str(ut))
         e = ff("-i", str(ut), "-af", "ebur128=peak=true:framelog=quiet", "-f", "null", "-"); i = float(re.findall(r"I: +(-?[0-9.]+)", e)[-1]); topp = float(re.findall(r"Peak: +(-?[0-9.]+)", e)[-1])
         if abs(i + 14) < 0.2: break
         g += -14.0 - i
+    ogg, mp3 = ut.with_suffix(".ogg"), ut.with_suffix(".mp3")
+    ff("-i", str(ut), "-c:a", "libvorbis", "-q:a", "4", str(ogg)); ff("-i", str(ut), "-c:a", "libmp3lame", "-q:a", "2", "-metadata", f"title={titel}", "-metadata", f"artist={BAND}", str(mp3))
+    topp = max(float(re.findall(r"Peak: +(-?[0-9.]+)", ff("-i", str(u), "-af", "ebur128=peak=true:framelog=quiet", "-f", "null", "-"))[-1]) for u in (ogg, mp3))
     print(f"{ut}: {b - a:.1f} s, {i} LUFS, topp {topp} dBTP, uttoning {ton} s")
 
 
@@ -78,4 +80,4 @@ if __name__ == "__main__":
     if steg == "mat":
         for v, s in LATAR[lat]["versioner"].items():
             for f in sorted(UT.glob(f"{lat}_{v}_*.wav")): rad(f.stem, mat(f, s["bpm"]), LATAR[lat]["takt"])
-    else: master(UT / f"{lat}_{sys.argv[3]}_{sys.argv[4]}.wav", Path(sys.argv[5]))
+    else: master(UT / f"{lat}_{sys.argv[3]}_{sys.argv[4]}.wav", Path(sys.argv[5]), LATAR[lat]["titel"])
