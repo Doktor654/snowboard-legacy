@@ -52,6 +52,9 @@ float who(vec3 w, vec3 c, vec4 g) {
 	return step(length((w - c) * vec3(1.0, 0.9, 1.0)), 1.45) * smoothstep(0.035, 0.06, dot(w, g.xyz) - g.w);
 }
 
+// hår känns igen på ytråheten (hair.gdshader)
+bool har(float r) { return abs(r - 0.63) < 0.006; }
+
 void fragment() {
 	vec2 uv = SCREEN_UV; vec2 px = 1.0 / VIEWPORT_SIZE; float k = VIEWPORT_SIZE.y / 1080.0;
 	float raw = texture(depth_tex, uv).r;
@@ -119,15 +122,18 @@ void fragment() {
 	float line = 0.0;
 	if (ink > 0.0 && close) {
 		float dn = 0.0; float nn = 0.0; float me_n = me;
-		vec3 v0 = at(base, INV_PROJECTION_MATRIX); vec3 n0 = normalize(texture(nr_tex, base).xyz * 2.0 - 1.0);
+		vec3 v0 = at(base, INV_PROJECTION_MATRIX); vec4 b0 = texture(nr_tex, base); vec3 n0 = normalize(b0.xyz * 2.0 - 1.0);
+		// På håll får håret tunnare tusch, annars fylls krullen i: ingen linje inne i håret och en smal utanför
+		float fin = smoothstep(2.2, 3.6, -rv.z); float mitt = har(b0.a) ? 1.0 - fin : 1.0;
 		for (int i = 0; i < 8; i++) {
 			float a = float(i) * 0.7854; vec2 e = vec2(cos(a), sin(a)) * px * ink_width * clamp(3.4 / -rv.z, 0.55, 1.2) * slim * k * vary; // smalare när hen är längre bort
 			vec3 q = at(base + e, INV_PROJECTION_MATRIX);
-			dn = max(dn, abs(q.z - v0.z) / max(min(-q.z, -v0.z), 0.5));
+			if (me < 0.5 && fin > 0.0 && q.z > v0.z + 0.1 && har(texture(nr_tex, base + e).a)) { e *= 1.0 - 0.5 * fin; q = at(base + e, INV_PROJECTION_MATRIX); }
+			dn = max(dn, abs(q.z - v0.z) / max(min(-q.z, -v0.z), 0.5) * (q.z < v0.z ? mitt : 1.0));
 			if (deep < 0.5 || texture(nr_tex, base + e).a < 0.975) me_n = max(me_n, who((INV_VIEW_MATRIX * vec4(q, 1.0)).xyz, c, g));
 			if (i % 2 == 0) { nn = max(nn, 1.0 - dot(n0, normalize(texture(nr_tex, base + e * 0.7).xyz * 2.0 - 1.0))); }
 		}
-		line = me_n * max(smoothstep(0.022, 0.040, dn), me * smoothstep(0.55, 0.95, nn) * 0.75 * smoothstep(0.35, 0.8, slim)) * ink * mix(0.75, 1.0, slim);
+		line = me_n * max(smoothstep(0.022, 0.040, dn), me * smoothstep(0.55, 0.95, nn) * 0.75 * mix(0.35, 1.0, mitt) * smoothstep(0.35, 0.8, slim)) * ink * mix(0.75, 1.0, slim);
 	}
 	if (ink_world > 0.0 && me < 0.5) {
 		// Hus, skyltar, rails och hinder (märkta med ytråhet 0.80, granar 0.70) får en fet linje utanför sin kant: ligger en sådan sak
