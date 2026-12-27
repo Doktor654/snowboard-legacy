@@ -3,7 +3,7 @@ extends RefCounted
 ## Badrocken och björnfittan. De ligger i robe.glb och läses in först när någon tar på sig dem.
 
 const MODEL := "res://assets/models/robe.glb"
-const LAGER := {"robe": 0.012, "skort": 0.018, "skarp": 0.035, "krage": 0.024, "huva_in": 0.026} ## som jackan och huvan i RiderVisual.LAYER: axelremmar (0.017) går under kragen
+const LAGER := {"robe": 0.012, "skort": 0.021, "skarp": 0.035, "krage": 0.024, "huva_in": 0.026} ## som jackan och huvan i RiderVisual.LAYER: axelremmar (0.017) går under kragen
 
 
 static func wants(it: Dictionary) -> bool:
@@ -82,7 +82,7 @@ static func paint(v: RiderVisual, it: Dictionary) -> void:
 			v._print(n, it.jacket, "jacket")
 			v._mat(n, "rib_tint", Color(it.jacket.get("trim", it.jacket.color)))
 			v._mat(n, "stitch", col.lightened(0.2) if col.get_luminance() < 0.35 else col.darkened(0.2))
-		v._mat("skarp", "lager", 0.055 if v.parts.sag.visible else LAGER.skarp) # hängbyxan buktar mer i knät
+		v._mat("skarp", "lager", 0.045 if v.parts.sag.visible else LAGER.skarp) # hängbyxan buktar mer i knät
 		for n: String in ["robe", "skort", "skarp", "krage"]: v._mat(n, "under", hoodie) # huvan ligger där kragen annars står
 		# tröjan i halsöppningen: samma färg och tryck som den riktiga
 		var inner: ShaderMaterial = (v.mats["under"] as ShaderMaterial).duplicate()
