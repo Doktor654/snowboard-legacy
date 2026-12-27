@@ -14,10 +14,15 @@ func run() -> void:
 		var gone := Looks.files(Looks.DEFAULT.merged({"jacket": i}, true)).filter(func(f: String) -> bool: return not ResourceLoader.exists(f)); check(gone.is_empty(), "trycken finns %s" % [gone])
 	# före: ingen har läst in modellen
 	check(not main.vis.parts.has("jacket_robe") and not ResourceLoader.has_cached(WearExtra.MODEL), "robe.glb läses inte in i onödan")
-	var riv := 0
-	for r: Node in main.find_children("*", "", true, false):
-		if r is RivalVisual: riv += 1; check(r.robe == null and not r._b.has("kjol_0_0"), "andra åkare orörda")
-	print("  andra åkare: %d" % riv)
+	# åtta andra åkare i backen: deras delar och material ska vara exakt desamma när spelaren byter till rock och mössa
+	await at(-10.0, 0.0); main.rivals.start(8, true); await secs(0.3)
+	var before := []
+	for r: Rival in main.rivals.list: before.append(state(r.vis))
+	main.vis.apply_look(Looks.DEFAULT.merged({"jacket": robe[1], "under": 19, "hat": hat[0], "hatfit": 1}, true)); await secs(0.3)
+	var same := before.size() == 8
+	for i in before.size(): var v: RiderVisual = main.rivals.list[i].vis; same = same and v.robe == null and not v._b.has("kjol_0_0") and not v.parts.has("jacket_robe") and str(state(v)) == str(before[i])
+	check(same, "de %d andra åkarna är orörda" % before.size())
+	main.rivals.stop(); await secs(0.1)
 	# byte fram och tillbaka ska ge exakt samma material och delar som från början
 	for u: int in [14, 19]:
 		var base := Looks.DEFAULT.merged({"jacket": 8, "under": u, "hat": 1, "hair": 10, "goggles": 2, "gloves": 1}, true)
@@ -47,17 +52,18 @@ func run() -> void:
 	check(us < 900.0, "skörtet är billigt")
 
 
-func state() -> Dictionary:
+func state(v: RiderVisual = null) -> Dictionary:
 	var d := {}
-	for n: String in main.vis.mats:
+	if v == null: v = main.vis
+	for n: String in v.mats:
 		if n in ["robe", "krage", "huva_in", "pals", "hatt", "marke", "under_in"]: continue
-		var m: ShaderMaterial = main.vis.mats[n]
+		var m: ShaderMaterial = v.mats[n]
 		for u: Dictionary in m.shader.get_shader_uniform_list(): if u.name != "wind": d[n + "." + u.name] = m.get_shader_parameter(u.name)
-	for n: String in main.vis.parts:
+	for n: String in v.parts:
 		if n in ["jacket_robe", "tee_robe", "hoodie_robe", "ushanka", "ushanka_down", "gog_up_b", "gog_up_n"]:
-			if main.vis.parts[n].visible: d["syns." + n] = true
+			if v.parts[n].visible: d["syns." + n] = true
 			continue
-		var p: MeshInstance3D = main.vis.parts[n]; d["syns." + n] = p.visible
+		var p: MeshInstance3D = v.parts[n]; d["syns." + n] = p.visible
 		if p.visible and not n.begins_with("tee") and not n.begins_with("hoodie") and not n.begins_with("jacket"):
 			for i in p.get_blend_shape_count(): if String((p.mesh as ArrayMesh).get_blend_shape_name(i)) in ["huva", "hat"]: d["form.%s.%d" % [n, i]] = p.get_blend_shape_value(i)
 	return d
