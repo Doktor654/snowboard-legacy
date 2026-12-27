@@ -9,11 +9,13 @@ const ROW := 74.0
 
 var _rows: Array[Control] = []
 var _spray: TextureRect
+var _says: SpeechBubble ## Vinnaren eller den som ville ha revansch får sista ordet
+var _hold := 0.0
 
 
 func fill(title: String, result: Dictionary) -> void:
 	for c in get_children(): remove_child(c); c.queue_free()
-	_rows.clear()
+	_rows.clear(); _says = null
 	var n: int = result.rows.size()
 	size = Vector2(W, 118 + ROW * n + 26); custom_minimum_size = size; pivot_offset = size * 0.5; mouse_filter = MOUSE_FILTER_IGNORE
 	var bg := Panel.new(); bg.mouse_filter = MOUSE_FILTER_IGNORE; bg.size = size; add_child(bg)
@@ -27,6 +29,7 @@ func fill(title: String, result: Dictionary) -> void:
 		var lv: Dictionary = Contest.LEVELS[result.level]
 		_text(self, lv.name, 34, Color(lv.color), Vector2(46 + ti.get_minimum_size().x, 24), false)
 	_text(self, Contest.clock(Contest.LENGTH), 48, Style.PAPER, Vector2(W - 30, 12), true)
+	var tags: Dictionary = result.tags if result.has("tags") else Grudges.tags()
 	for i in n:
 		var d: Dictionary = result.rows[i]
 		var r := Control.new(); r.position = Vector2(0, 106 + ROW * i); r.size = Vector2(W, ROW); r.pivot_offset = r.size * 0.5; r.mouse_filter = MOUSE_FILTER_IGNORE
@@ -39,8 +42,37 @@ func fill(title: String, result: Dictionary) -> void:
 			sp.size = Vector2(190, 120); sp.position = Vector2(W - 70, -26); r.add_child(sp); r.move_child(sp, 0)
 		var num := _text(r, str(i + 1), 50, Tagg.YEL if i < 3 else (Style.PAPER if d.you else Color("8d8577")), Vector2(62, 5), false, i < 3 or d.you)
 		num.position.x = 62 - num.get_minimum_size().x * 0.5
-		_text(r, d.name, 48, Style.PAPER if d.you else Style.INK, Vector2(112, 6), false, d.you)
+		var who := _text(r, d.name, 48, Style.PAPER if d.you else Style.INK, Vector2(112, 6), false, d.you)
+		var tag: String = tags.get(d.name, "")
+		if tag: _stamp(r, tag, Vector2(112 + who.get_minimum_size().x + 26, 18))
 		_text(r, Hud.num(d.score), 48, Tagg.YEL if d.you else Style.PURPLE, Vector2(W - 34, 6), true, d.you)
+	if result.get("quote", {}): _quote(result.quote)
+
+
+## Stämpeln för den som vill ha revansch, eller just har fått den
+func _stamp(to: Control, t: String, at: Vector2) -> void:
+	var hot := t.begins_with("REVENGE")
+	var p := PanelContainer.new(); p.name = "Stamp"; p.mouse_filter = MOUSE_FILTER_IGNORE; p.position = at; p.rotation = deg_to_rad(-4.0)
+	var st := Style.box(Style.RED if hot else Style.TEAL, Style.INK, 4, 6, 0); st.content_margin_left = 12; st.content_margin_right = 12; st.content_margin_top = 1; st.content_margin_bottom = 2
+	p.add_theme_stylebox_override("panel", st)
+	p.add_child(Style.label(t, 27, Style.PAPER)); to.add_child(p)
+
+
+func _quote(q: Dictionary) -> void:
+	_says = SpeechBubble.new(); _says.visible = false; add_child(_says); _hold = INF # reveal() bestämmer när
+	var col := Style.PAPER
+	for r in RivalCrew.LIST:
+		if r.name == q.who: col = Color(r.color)
+	_says.say(q.text, q.who, col, q.get("rev", false), q.get("rev", false), 9999.0); _says.visible = false
+	var at := Vector2(W - _says.size.x * 0.5 + 34.0, size.y + 48.0)
+	_says.put(at, at + Vector2(_says.size.x * 0.30, -_says.size.y * 0.5 - 14.0), 1.0)
+
+
+func _process(dt: float) -> void:
+	if _says == null or not visible: return
+	_hold -= dt
+	if _hold > 0.0: return
+	_says.visible = true; _says.step(dt); _says.scale = Vector2.ONE * _says.grow
 
 
 func _text(to: Node, t: String, px: int, col: Color, at: Vector2, right: bool, ink := false) -> Label:
@@ -63,6 +95,7 @@ func reveal(delay := 0.0) -> float:
 		t.tween_property(r, "scale", Vector2.ONE, 0.18).set_delay(at).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		t.tween_property(r, "rotation", rot, 0.18).set_delay(at).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		t.tween_callback(hit.emit.bind(i)).set_delay(at)
+	_hold = delay + 0.13 * n + 1.1
 	return delay + 0.13 * n + 0.35
 
 

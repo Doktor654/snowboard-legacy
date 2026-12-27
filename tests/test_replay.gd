@@ -2,10 +2,13 @@ extends TestHarness
 ## Bandet, filmaren och spöket. replay:tape, replay:film, replay:ghost, replay:cam (backen), replay:s_cam (gatan), replay:b_cam (berget).
 ## Spökfiler skrivs i en egen mapp, aldrig bland spelarens.
 
-const DIR := "user://test_ghost/"
+var DIR := "user://test_ghost/"
 
 func before() -> void:
 	main.course_id = "street" if part.begins_with("s_") else ("berget" if part.begins_with("b_") else "hill")
+	if part == "robe": Game.data.look = Looks.DEFAULT.merged({"jacket": _robe()}, true) # på redan när spelet startar
+	if part == "rygg": Game.data.look = Looks.DEFAULT.merged({"jacket": _robe(), "back": 1}, true)
+	DIR = "user://test_ghost_%s/" % part.validate_filename() # sviterna körs samtidigt
 	DirAccess.make_dir_recursive_absolute(DIR)
 	Ghost.folder = DIR
 	for f in DirAccess.get_files_at(DIR): DirAccess.remove_absolute(DIR + f)
@@ -15,6 +18,8 @@ func run() -> void:
 	if runs("tape"): await _tape()
 	if runs("film"): await _film()
 	if runs("ghost"): await _ghost()
+	if runs("robe"): await _bathrobe()
+	if runs("rygg"): await _back()
 	match part:
 		"cam": await _cams([[374, -8, 21.0, -411.0], [548, 0, 13.0, -9999.0], [120, -9, 14.0, -9999.0]])
 		"s_cam": await _cams([[358, -2.5, 17.0, -385.5], [400, 6, 13.0, -9999.0], [165, 6, 11.0, -9999.0]])
@@ -200,6 +205,53 @@ func _go(secs_: float, v: float) -> void:
 	main.session.restart_top(); await secs(0.3)
 	rider.waiting = false; rider.velocity = Vector3.FORWARD * v
 	await secs(secs_)
+
+
+static func _robe() -> int:
+	return Looks.ITEMS.jacket.find_custom(func(d: Dictionary) -> bool: return d.get("mesh", "") == "robe")
+
+
+## Badrocken lägger till egna ben: band från före och efter ombytet ska passa ihop, och rocken svänga i film och på spöket
+func _bathrobe() -> void:
+	var g: Ghost = main.ghost; var file := Ghost.path("hill"); var v: RiderVisual = main.vis
+	check(v.robe != null and v.skel.get_bone_count() > v._rot.size(), "rocken är på från start")
+	check(g.run.bones == v._rot.size() and main.recorder.ring.bones == v._rot.size(), "bandet har bara åkarens egna ben (%d)" % g.run.bones)
+	await _go(5.0, 5.0); g._finished(_res(3000, true)); g._wait()
+	check(not RideTape.open(file, g.run.bones, g._names).is_empty(), "spöket i rock sparas")
+	for plagg: int in [_robe(), 3]: # spöket i rock mot sig själv, sedan utan
+		g.look = Looks.DEFAULT.merged({"jacket": plagg}, true); g._dress(); await _go(5.0, 1.5)
+		check(g.vis.visible and g.vis.parts.has("jacket_robe") == (plagg != 3), "spöket åker %s" % ("i rock" if plagg != 3 else "i jacka"))
+	Game.data.look = Looks.DEFAULT.duplicate(); v.apply_look(Game.data.look)
+	check(not RideTape.open(file, g.run.bones, g._names).is_empty(), "samma spöke går att läsa efter ombyte")
+	Game.data.look = Looks.DEFAULT.merged({"jacket": _robe()}, true); v.apply_look(Game.data.look)
+	await _hop(374, -8, 21.0, -411.0); await secs(1.5); var f: Film = main.film; check(f.has_tape(), "det finns film"); f.start(); await secs(1.0)
+	var a := v.skel.get_bone_pose_rotation(v._b["kjol_0_0"]); await secs(1.0)
+	check(f.on and not a.is_equal_approx(v.skel.get_bone_pose_rotation(v._b["kjol_0_0"])), "skörten rör sig i filmen"); f.stop(); await secs(0.3)
+	Game.data.look = Looks.DEFAULT.duplicate()
+
+
+## Saken på ryggen, ovanpå badrocken och på redan när spelet startar: i bandet, på spöket och i filmen
+func _back() -> void:
+	var g: Ghost = main.ghost; var v: RiderVisual = main.vis; var b := BackItem.on(v)
+	check(b != null and b.item.mesh != null and b.strap.mesh != null and v.robe != null, "väskan är på från start, ovanpå rocken")
+	check(g.run.bones == v._rot.size() and main.recorder.ring.bones == v._rot.size(), "bandet har bara åkarens egna ben (%d)" % g.run.bones)
+	await _go(5.0, 5.0); g._finished(_res(3000, true)); g._wait()
+	check(not RideTape.open(Ghost.path("hill"), g.run.bones, g._names).is_empty(), "spöket sparas")
+	for i: int in [1, 7, 11, 12, 13, 14, 0]: # varje sak på spöket, och sist ingen alls
+		g.look = Looks.DEFAULT.merged({"jacket": _robe() if i % 2 else 9, "under": 25, "back": i}, true); g._dress(); await _go(3.0, 1.5)
+		var p := BackItem.on(g.vis)
+		if i == 0: check(g.vis.visible and p == null, "spöket utan sak"); continue
+		var ink := (p.item.material_override as ShaderMaterial).next_pass as ShaderMaterial if p else null
+		check(g.vis.visible and p != null and ink != null and absf((ink.get_shader_parameter("fade") as float) - g.vis.fade) < 0.01, "spöket bär %s i spökets färg" % Looks.ITEMS.back[i].mesh)
+		check(p.global_position.distance_to(g.vis.skel.global_transform * g.vis.skel.get_bone_global_pose(g.vis._b["chest"]).origin) < 0.6, "och den sitter på ryggen")
+	await _hop(374, -8, 21.0, -411.0); await secs(1.5); var f: Film = main.film; check(f.has_tape(), "det finns film"); f.start(); await secs(0.7)
+	var seen := {}; var far := 0.0
+	for k in 30:
+		await secs(0.05); seen[b.item.transform.origin.snapped(Vector3.ONE * 0.0002)] = true
+		far = maxf(far, b.global_position.distance_to(v.skel.global_transform * v.skel.get_bone_global_pose(v._b["chest"]).origin))
+	check(f.on and b.item.visible and far < 0.6, "väskan är med i filmen (%.2f m från bröstet)" % far)
+	check(seen.size() > 3, "och gungar med (%d lägen)" % seen.size()); f.stop(); await secs(0.3)
+	Game.data.look = Looks.DEFAULT.duplicate()
 
 
 func _ghost() -> void:

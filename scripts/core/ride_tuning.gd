@@ -135,6 +135,23 @@ extends Resource
 @export_range(0.0, 6.0, 0.1) var cam_air_back := 1.3
 @export_range(0.0, 1.0, 0.01) var cam_shake := 0.35
 @export_range(0.0, 1.0, 0.01) var cam_roll := 0.1
+@export_subgroup("Juice") # Settings → Juice. Normal = värdena här, Max = gånger cam_juice_max
+@export_range(1.0, 2.5, 0.05) var cam_juice_max := 1.6
+@export_range(0.0, 1.0, 0.01) var cam_juice_land := 0.5 ## Dunsen i de största landningarna, meter neråt
+@export_range(0.0, 8.0, 0.1) var cam_juice_soft := 3.6 ## Smäll i m/s som knappt märks
+@export_range(8.0, 25.0, 0.5) var cam_juice_hard := 14.5 ## Smäll i m/s som ger full duns
+@export_range(6.0, 30.0, 0.5) var cam_juice_spring := 17.0 ## Fjäderns snabbhet, rad/s. Högre = kortare duns
+@export_range(0.2, 0.95, 0.01) var cam_juice_damp := 0.42 ## Lägre = större studs tillbaka
+@export_range(0.0, 35.0, 0.5) var cam_juice_nod := 17.0 ## Grader som kameran nickar ner per meter duns
+@export_range(0.0, 10.0, 0.5) var cam_juice_jolt := 2.0 ## Knyck i sidled av en slarvig landning, grader
+@export_range(0.2, 1.2, 0.01) var cam_juice_cap := 0.7 ## Mer än så här flyttas kameran aldrig, meter
+@export_range(0.0, 0.8, 0.01) var cam_juice_load := 0.4 ## Så lågt sjunker den när man laddar
+@export_range(0.0, 0.5, 0.01) var cam_juice_pop := 0.22 ## Och så mycket far den upp när man släpper
+@export_range(0.0, 3.0, 0.05) var cam_juice_glide := 1.8 ## Glider ut på toppen av stora hopp, meter
+@export_range(0.0, 15.0, 0.5) var cam_juice_roll := 7.0 ## Extra lutning i en nerlagd sväng, grader
+@export_range(5.0, 25.0, 0.5) var cam_juice_roll_cap := 15.0 ## Horisonten lutar aldrig mer än så här
+@export_range(0.0, 0.8, 0.01) var cam_juice_low := 0.5 ## Så mycket lägre i en nerlagd sväng
+@export_range(0.0, 1.5, 0.05) var cam_juice_pull := 0.8 ## Och så mycket närmare
 
 @export_group("Kontroll")
 @export_range(0.0, 0.5, 0.01) var stick_deadzone := 0.14

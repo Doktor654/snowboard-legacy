@@ -23,6 +23,7 @@ const BODY := [["uarm", Vector3(0, 0.15, 0), 0.055, 0, true], ["farm", Vector3.Z
 	["shin", Vector3.ZERO, 0.075, 2, true], ["foot", Vector3.ZERO, 0.07, 2, true]]
 const N := 44 ## punkter längs en rem
 const G := 9.8
+const BELT := 1.12 ## strax ovanför badrockens skärp
 const OVER := 0.010 ## så mycket närmare kameran än plagget saken ritas, för veck och fladder
 
 static var _mesh := {} ## sak -> nät
@@ -54,12 +55,14 @@ var _hop := 0.0 ## upp och ner
 var _hop_v := 0.0
 var _seat := Vector2.ZERO ## x = hur långt bak saken vilar vid fästet, y = lutningen (nertill ut)
 var _goal := Vector2.ZERO
+var _lag := Vector2.ZERO ## upptill, nertill
 var _touch := [] ## punkter på plaggets rygg: [rad, plats, ben, vikt, ben, vikt]
 var _base := {} ## ben -> vila, inverterad
 var _dodge := Vector3.ZERO ## x = ut från ryggen, z = åt sidan, y = vinkel ut: undan för armar, huvud och rumpa
 var _arms: Array[int] = []
 var _near := [] ## [ben, punkt i benets rum, radie, sort]: det som saken viker undan för
 var _level := 0.0
+var _ghost: Array[ShaderMaterial] = [] ## spökets remmar
 var _peak := 0.05
 var _slow := 0.0
 
@@ -87,6 +90,7 @@ static func wear(v: RiderVisual, it: Dictionary) -> void:
 
 func _put(what: String, it: Dictionary) -> void:
 	if item == null:
+		process_mode = PROCESS_MODE_ALWAYS # filmen spelas upp medan spelet är pausat
 		bone_idx = vis.skel.find_bone("chest"); _rest = vis.skel.get_bone_global_rest(bone_idx)
 		for n: String in ["uarm_L", "uarm_R", "farm_L", "farm_R", "hand_L", "hand_R", "twist_L", "twist_R"]: _arms.append(vis._b[n])
 		for b: Array in BODY:
@@ -101,7 +105,7 @@ func _put(what: String, it: Dictionary) -> void:
 		_strap_mat = ShaderMaterial.new(); _strap_mat.shader = _mat.shader
 		_strap_mat.set_shader_parameter("strap", true); _strap_mat.set_shader_parameter("lager", 0.030)
 		item.material_override = _mat; strap.material_override = _strap_mat
-		for m: MeshInstance3D in [item, strap]: m.layers = (vis.parts.face as MeshInstance3D).layers
+		for m: MeshInstance3D in [item, strap]: m.layers = (vis.parts.face as MeshInstance3D).layers if vis.parts.has("face") else 1
 	if what != kind:
 		kind = what; _k = KINDS[what]; _was = Vector3.INF
 		item.mesh = _model(what)
@@ -111,16 +115,37 @@ func _put(what: String, it: Dictionary) -> void:
 	for p: Array in [["tint", "col", "ffffff"], ["front", "front", "1b1b1e"], ["accent", "accent", "ff8a1c"]]: _mat.set_shader_parameter(p[0], Color(it.get(p[1], p[2])))
 	_strap_mat.set_shader_parameter("tint", Color(it.get("strap", "26262a"))); _strap_mat.set_shader_parameter("accent", Color(it.get("stripe", it.get("strap", "26262a"))))
 	_strap_mat.set_shader_parameter("lager_under", 0.017 if _jacket() else RiderVisual.LAYER.get("under", 0.0) + 0.002)
-	# tyget ritas närmare kameran än det är (LAYER): saken måste med lika långt, annars syns tröjan rakt igenom den. Det som når över huvan ska vinna även mot den
-	_mat.set_shader_parameter("lager", OVER + (0.024 if _jacket() and _part() == 2 else RiderVisual.LAYER.get("jacket", 0.0)))
 	_strap_mat.set_shader_parameter("rough", 0.42 if _k.has("loose") else 0.85)
 	var wear_: Array[MeshInstance3D] = _outer()
 	var key := kind
 	for m in wear_: key += "|" + m.name
 	if not _straps.has(key): _straps[key] = _lay(wear_)
 	strap.mesh = _straps[key][0]; _depth = _straps[key][1]; _touch = _straps[key][2]; _seat = Vector2.ZERO
-	if wear_: strap.skin = wear_[0].skin
+	if wear_: strap.skin = _bones(wear_).skin
+	# tyget ritas närmare kameran än det är (LAYER): saken måste med lika långt, annars syns tröjan rakt igenom den. Det som når över huvan ska vinna även mot den,
+	# en väska ligger under huvan upptill men utanpå badrockens skärp nertill
+	var most: float = RiderVisual.LAYER.get("jacket", 0.0)
+	for m in wear_:
+		for i in m.mesh.get_surface_count():
+			var q := m.get_active_material(i) as ShaderMaterial; var l: Variant = q.get_shader_parameter("lager") if q else null
+			if l != null and not (_part() == 0 and String(m.name).begins_with("hoodie")): most = maxf(most, l)
+	_lag = Vector2(OVER + (most if _part() == 2 else RiderVisual.LAYER.get("jacket", 0.0)), OVER + most)
+	_mat.set_shader_parameter("lager", _lag.x); _mat.set_shader_parameter("lager_low", _lag.y); _mat.set_shader_parameter("low_at", BELT - (_k.at as float))
 	_pose()
+
+
+## Spöket ritar allt i en färg: chain ger materialen för djup, tusch och yta
+func ghost(chain: Callable) -> void:
+	vis.mats["back_item"] = _mat; vis.mats["back_strap"] = _strap_mat
+	item.material_override = (chain.call("back_item") as Array)[0]
+	_ghost.assign(chain.call("back_strap")); strap.material_override = _ghost[0]
+	for m in _ghost: m.set_shader_parameter("strap", true)
+	for m: MeshInstance3D in [item, strap]: m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+## Så mycket närmare kameran ritas saken på den här höjden, som i back.gdshader
+func lager(y: float) -> float:
+	return lerpf(_lag.y, _lag.x, smoothstep(-0.05, 0.05, y - BELT + (_k.at as float)))
 
 
 func _jacket() -> bool: # luvtröja under jackan: huvan ritas då närmare kameran än jackan
@@ -148,6 +173,19 @@ func _outer() -> Array[MeshInstance3D]:
 		var b := m.mesh.get_aabb()
 		if b.position.y < 1.15 and b.end.y > 1.38: out.append(m)
 	return out
+
+
+## Plagget med flest ben: badrocken har egna för skörten. Remmarna får dess lista, och vikterna från de andra plaggen översätts
+static func _bones(on: Array[MeshInstance3D]) -> MeshInstance3D:
+	var best := on[0]
+	for m in on:
+		if m.skin.get_bind_count() > best.skin.get_bind_count(): best = m
+	return best
+
+
+## Har plagget något som ska ligga över remmarna: en huva, eller badrockens krage?
+static func _covers(m: MeshInstance3D) -> bool:
+	return String(m.name).begins_with("hoodie") or (String(m.name) == "jacket_robe" and (m.get_active_material(0) as ShaderMaterial).get_shader_parameter("under") != true)
 
 
 ## Luvtröjans huva är en egen lös del av nätet: vilka hörn hör dit? I strålarna är part 0 = plagget utan huva, 1 = bara huvan, 2 = det yttersta av båda
@@ -179,9 +217,10 @@ static func _hood(v: PackedVector3Array, idx: PackedInt32Array) -> PackedByteArr
 ## Plaggets trianglar att skjuta strålar mot: [TriangleMesh, punkter, ben, vikter, ben per punkt, hörn, vilka hörn som är huva]
 static func _tris(m: MeshInstance3D, part := 0) -> Array:
 	var over := m.find_blend_shape_by_name("over") if part == 1 else -1; var on := over >= 0 and m.get_blend_shape_value(over) > 0.5 # huvan ovanpå jackan har en egen form
-	var key := [m.mesh, on, part]
+	var robe := String(m.name) == "jacket_robe"; var shut: bool = robe and (m.get_active_material(0) as ShaderMaterial).get_shader_parameter("under") == true # huvan ligger där kragen annars syns
+	var key := [m.mesh, on, part, shut]
 	if not _tri.has(key):
-		var v := PackedVector3Array(); var bo := PackedInt32Array(); var we := PackedFloat32Array(); var idx := PackedInt32Array(); var per := 4
+		var v := PackedVector3Array(); var bo := PackedInt32Array(); var we := PackedFloat32Array(); var idx := PackedInt32Array(); var per := 4; var hood := PackedByteArray()
 		for s in m.mesh.get_surface_count():
 			var a := m.mesh.surface_get_arrays(s); var p: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var at := v.size()
 			if on:
@@ -189,12 +228,15 @@ static func _tris(m: MeshInstance3D, part := 0) -> Array:
 				if (m.mesh as ArrayMesh).blend_shape_mode == Mesh.BLEND_SHAPE_MODE_RELATIVE:
 					for i in p.size(): p[i] += form[i]
 				else: p = form
+			if robe: # kragen är en egen yta, och räknas som huva
+				var c := PackedByteArray(); c.resize(p.size())
+				if m.mesh.surface_get_material(s).resource_name == "krage": c.fill(2 if shut else 1)
+				hood.append_array(c)
 			per = (a[Mesh.ARRAY_BONES] as PackedInt32Array).size() / p.size()
 			v.append_array(p); bo.append_array(a[Mesh.ARRAY_BONES]); we.append_array(a[Mesh.ARRAY_WEIGHTS])
 			if at == 0: idx.append_array(a[Mesh.ARRAY_INDEX])
 			else:
 				for i: int in a[Mesh.ARRAY_INDEX]: idx.append(at + i)
-		var hood := PackedByteArray()
 		if String(m.name).begins_with("hoodie"):
 			if not _hoods.has(m.mesh): _hoods[m.mesh] = _hood(v, idx)
 			hood = _hoods[m.mesh]
@@ -210,19 +252,19 @@ static func _tris(m: MeshInstance3D, part := 0) -> Array:
 	return _tri[key]
 
 
-## Första ytan utifrån: [punkt, normal, plagg, ben, vikter] eller tom. Ärmar räknas inte, remmen går innanför dem.
+## Första ytan utifrån: [punkt, normal, plagg, ben, vikter, samma ben i remmarnas lista] eller tom. Ärmar räknas inte, remmen går innanför dem.
 func _hit(on: Array[MeshInstance3D], from: Vector3, dir: Vector3, part := 0) -> Array:
 	if part == 2:
 		var body := _hit(on, from, dir, 0); var hood := _hit(on, from, dir, 1)
 		return hood if hood and (body.is_empty() or from.distance_to(hood[0]) < from.distance_to(body[0])) else body
 	var best := []; var near := INF
 	for m in on:
-		if part == 1 and not String(m.name).begins_with("hoodie"): continue
+		if part == 1 and not _covers(m): continue
 		var a := from; var hood: PackedByteArray = _tris(m, part)[6] if part == 0 else PackedByteArray()
 		for tries in 12:
 			var h: Dictionary = (_tris(m, part)[0] as TriangleMesh).intersect_ray(a, dir)
 			if h.is_empty(): break
-			if hood and hood[(_tris(m)[5] as PackedInt32Array)[h.face_index * 3]] == 1:
+			if hood and hood[(_tris(m)[5] as PackedInt32Array)[h.face_index * 3]] != 0:
 				a = (h.position as Vector3) + dir * 0.0005
 				continue
 			var w := _weights(m, h.position, h.face_index, part)
@@ -230,9 +272,24 @@ func _hit(on: Array[MeshInstance3D], from: Vector3, dir: Vector3, part := 0) -> 
 				a = (h.position as Vector3) + dir * 0.004
 				continue
 			var d := from.distance_to(h.position)
-			if d < near: near = d; best = [h.position, h.normal, m, w[0], w[1]]
+			if d < near: near = d; best = [h.position, h.normal, m, w[0], w[1], _same(m.skin, _bones(on).skin, w[0])]
 			break
 	return best
+
+
+## Samma ben, men numren i en annan lista. Saknas ett ben där (skörten) räcker höften.
+static func _same(from: Skin, to: Skin, b: PackedInt32Array) -> PackedInt32Array:
+	if from == to: return b
+	var key := [from, to]
+	if not _tri.has(key):
+		var at := {}
+		for i in to.get_bind_count(): at[to.get_bind_name(i)] = i
+		var t := PackedInt32Array()
+		for i in from.get_bind_count(): t.append(at.get(from.get_bind_name(i), at.get(&"hips", 0)))
+		_tri[key] = t
+	var out := PackedInt32Array(); var t: PackedInt32Array = _tri[key]
+	for i in b: out.append(t[i])
+	return out
 
 
 ## Lägger två remmar runt axlarna, och mäter hur långt bak saken måste sitta för att gå fri från rygg och huva
@@ -244,7 +301,7 @@ func _lay(on: Array[MeshInstance3D]) -> Array:
 			if h: deep = maxf(deep, -(h[0] as Vector3).x)
 	deep += 0.008
 	if on.is_empty(): return [null, deep, []]
-	var skin := on[0].skin; var chest := 0
+	var skin := _bones(on).skin; var chest := 0
 	for i in skin.get_bind_count():
 		if skin.get_bind_name(i) == &"chest" or (skin.get_bind_name(i) == &"" and skin.get_bind_bone(i) == bone_idx): chest = i
 	var stiff := [PackedInt32Array([chest, 0, 0, 0]), PackedFloat32Array([1, 0, 0, 0])]
@@ -274,7 +331,7 @@ func _lay(on: Array[MeshInstance3D]) -> Array:
 			for i in range(1, N - 1): q[i] = (nn[i - 1] + nn[i] * 2.0 + nn[i + 1] + d[i] * 0.4).normalized()
 			nn = q
 		var p: Array[Vector3] = []; var up: Array[Vector3] = []; var w := []
-		var hood: Array[MeshInstance3D] = []; hood.assign(on.filter(func(m: MeshInstance3D) -> bool: return String(m.name).begins_with("hoodie")))
+		var hood: Array[MeshInstance3D] = []; hood.assign(on.filter(_covers))
 		var roof := PackedFloat32Array(); roof.resize(N * 2) # avståndet in till huvan över remmens två kanter, 9 = ingen huva där
 		for i in N:
 			var along := (o[mini(i + 1, N - 1)] + d[mini(i + 1, N - 1)] * r[mini(i + 1, N - 1)] - o[maxi(i - 1, 0)] - d[maxi(i - 1, 0)] * r[maxi(i - 1, 0)]).normalized()
@@ -286,7 +343,7 @@ func _lay(on: Array[MeshInstance3D]) -> Array:
 		for i in N:
 			if minf(roof[i * 2], roof[i * 2 + 1]) < 9.0: last = i
 		var a0 := Vector3(-deep - tuck, _k.top.x, _k.top.y * sg); var a1 := Vector3(-deep - tuck, _k.low.x, _k.low.y * sg)
-		for i in N: p.append(o[i] + d[i] * (r[i] + 0.007)); up.append(nn[i]); w.append([hits[i][3], hits[i][4]] if hits[i] else stiff)
+		for i in N: p.append(o[i] + d[i] * (r[i] + 0.007)); up.append(nn[i]); w.append([hits[i][5], hits[i][4]] if hits[i] else stiff)
 		for i in 4: # fria biten fram till saken
 			p.insert(i, a0.lerp(o[0] + d[0] * (r[0] + 0.007), i / 4.0)); up.insert(i, nn[0]); w.insert(i, stiff if i < 3 else w[i])
 		for i in 4: p.append((o[N - 1] + d[N - 1] * (r[N - 1] + 0.007)).lerp(a1, (i + 1) / 4.0)); up.append(nn[N - 1]); w.append(stiff if i > 0 else w[-1])
@@ -302,8 +359,9 @@ func _lay(on: Array[MeshInstance3D]) -> Array:
 				var near := minf(roof[body * 2], roof[body * 2 + 1])
 				if near < 9.0: low = near - 0.007 - r[body] - 0.007
 			if body <= last + 1: under = 1.0
+			under = maxf(under, smoothstep(4.0, 5.5, body / (N - 1.0) * 8.0)) # under armen: annars syns remmen genom ärmen
 			for c: Vector3 in [Vector3(-1, 0, 0.0), Vector3(-0.72, 1, 0.14), Vector3(0.72, 1, 0.86), Vector3(1, 0, 1.0)]:
-				st.set_normal((n + x * c.x * (1.2 if absf(c.x) == 1.0 else 0.35)).normalized()); st.set_uv(Vector2(c.z, i / 40.0)); st.set_color(Color(1.0 if c.y > 0.0 else 0.55, clampf(1.0 - minf(i, p.size() - 1 - i) / 4.0, 0.0, 1.0), under, 0))
+				st.set_normal((n + x * c.x * (1.2 if absf(c.x) == 1.0 else 0.35)).normalized()); st.set_uv(Vector2(c.z, i / 40.0)); st.set_color(Color(1.0 if c.y > 0.0 else 0.55, clampf(1.0 - minf(i, p.size() - 1 - i) / 4.0, 0.0, 1.0), under, 1.0 if body <= last + 1 else 0.0))
 				st.set_bones(w[i][0]); st.set_weights(w[i][1]); st.add_vertex(p[i] + x * c.x * wide + n * minf(c.y * th, low))
 		for i in p.size() - 1:
 			for c in 3:
@@ -313,7 +371,7 @@ func _lay(on: Array[MeshInstance3D]) -> Array:
 		var n := 14; var x := PackedFloat32Array(); var w := []
 		for i in n + 1:
 			var h := _hit(on, Vector3(0.6, _k.chest, lerpf(-0.105, 0.105, i / float(n))), Vector3.LEFT)
-			x.append((h[0] as Vector3).x if h else 0.1); w.append([h[3], h[4]] if h else stiff)
+			x.append((h[0] as Vector3).x if h else 0.1); w.append([h[5], h[4]] if h else stiff)
 		for pass_ in 8:
 			var q := x.duplicate()
 			for i in range(1, n): q[i] = maxf(x[i], (x[i - 1] + x[i + 1]) * 0.5)
@@ -402,7 +460,9 @@ func _pose() -> void:
 	var here := Transform3D(turn, Vector3(_seat.x - _dodge.x, (_k.pin as float) + _hop, _dodge.z) + turn * at)
 	item.transform = _rest.affine_inverse() * here
 	var body := vis.skel.get_bone_global_pose(bone_idx) * _rest.affine_inverse()
-	_strap_mat.set_shader_parameter("tug", body * here * Transform3D(Basis(Vector3.RIGHT, deg_to_rad(_k.get("roll", 0.0))), pin + Basis(Vector3.RIGHT, deg_to_rad(_k.get("roll", 0.0))) * at).affine_inverse() * body.affine_inverse())
+	var tug := body * here * Transform3D(Basis(Vector3.RIGHT, deg_to_rad(_k.get("roll", 0.0))), pin + Basis(Vector3.RIGHT, deg_to_rad(_k.get("roll", 0.0))) * at).affine_inverse() * body.affine_inverse()
+	_strap_mat.set_shader_parameter("tug", tug)
+	for m in _ghost: m.set_shader_parameter("tug", tug)
 
 
 func _process(dt: float) -> void:
@@ -410,6 +470,9 @@ func _process(dt: float) -> void:
 	var h := minf(dt, 0.033)
 	var body := vis.skel.global_transform * vis.skel.get_bone_global_pose(bone_idx) * _rest.affine_inverse() # vilans rum, flyttat med bröstkorgen
 	var at := body * Vector3(-_depth, 1.15, 0)
+	if at == _was and get_tree().paused: # paus: allt står stilla, och fortsätter där det var. Musiken kan vara igång
+		if kind == "speaker": _beat(dt, Boombox.loud(_loud(bus)))
+		return
 	if _was == Vector3.INF or at.distance_to(_was) > maxf(3.0, 90.0 * dt): _was = at; _vel = Vector3.ZERO; _acc = Vector3.ZERO; _out = 0.0; _out_v = 0.0; _side = 0.0; _side_v = 0.0; _seat = Vector2.ZERO
 	var v := _vel.lerp((at - _was) / dt, 1.0 - exp(-20.0 * dt)); _was = at
 	_acc = _acc.lerp(((v - _vel) / dt).limit_length(40.0), 1.0 - exp(-16.0 * dt)); _vel = v

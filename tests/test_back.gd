@@ -12,6 +12,10 @@ func _wear(v: RiderVisual, o: Dictionary) -> BackItem:
 	v.apply_look(Looks.DEFAULT.merged(o, true)); return v.skel.get_node_or_null("BackItem") as BackItem
 
 
+static func _robe() -> int:
+	return Looks.ITEMS.jacket.find_custom(func(d: Dictionary) -> bool: return d.get("mesh", "") == "robe")
+
+
 ## Av och på, gamla sparningar, och remmar på alla sorters plagg
 func clothes() -> void:
 	main.process_mode = Node.PROCESS_MODE_DISABLED
@@ -37,12 +41,16 @@ func clothes() -> void:
 				var a := b.strap.mesh.surface_get_arrays(0); var p: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var on := b._outer()
 				var tone: PackedColorArray = a[Mesh.ARRAY_COLOR]
 				for k in range(4 * 4, 40 * 4):
-					if tone[k].b < 0.5: continue # under huvan: får tryckas in, men aldrig sticka ut
+					if tone[k].a < 0.5: continue # under huvan: får tryckas in, men aldrig sticka ut
 					var from := p[k] + Vector3(-0.4, 0, 0); var top := b._hit(on, from, Vector3.RIGHT, 1)
+					if Looks.ITEMS.jacket[j].get("mesh", "") == "robe" and top and String((top[2] as Node).name) == "jacket_robe": # kragen är smal och når runt till bröstet: mät rakt in mot kroppen i stället för rakt framåt
+						var nn: Vector3 = (a[Mesh.ARRAY_NORMAL] as PackedVector3Array)[k]; var c := b._hit(on, p[k] + nn * 0.001, -nn, 1)
+						if c and absf((c[0] as Vector3).distance_to(p[k]) - 0.0135) < 0.0115: out += 1 # kragen 2 till 25 mm under remmen
+						covered += 1; continue
 					if top and p[k].x < 0.0 and (top[0] as Vector3).x > p[k].x + 0.002: out += 1
 					covered += 1
 				for k in range(6 * 4, 40 * 4, 4):
-					if tone[k].b > 0.5: continue # biten på kroppen: avståndet till tyget rakt innanför
+					if tone[k].a > 0.5: continue # biten på kroppen: avståndet till tyget rakt innanför
 					var mid := (p[k] + p[k + 3]) * 0.5; var o := Vector3(0, mid.y, mid.z * 0.8); var d := (mid - o).normalized()
 					var h := b._hit(on, o + d * 0.3, -d)
 					if h:
@@ -52,7 +60,7 @@ func clothes() -> void:
 	check(covered > 200 and out == 0, "remmarna går under huvan (%d punkter täckta, %d sticker ut)" % [covered, out])
 	for i in [1, 4, 7, 11, 12, 13, 14]: # ligger an mot ryggen: närmaste punkt nuddar, och bara mjuk fåll och huva trycks in
 		var air := 0.0; var sunk := 0.0; var what := ""
-		for l: Dictionary in [{"under": 13, "jacket": 6}, {"under": 25, "jacket": 6}, {"under": 25, "jacket": 9}, {"under": 13, "jacket": 9}]:
+		for l: Dictionary in [{"under": 13, "jacket": 6}, {"under": 25, "jacket": 6}, {"under": 25, "jacket": 9}, {"under": 13, "jacket": 9}, {"under": 13, "jacket": _robe()}, {"under": 25, "jacket": _robe()}]:
 			for n: String in ["idle", "ride", "crouch", "grab_method", "grab_indy", "eurocarve", "layback", "flip", "land"]:
 				v.force_pose = n; var b := _wear(v, l.merged({"back": i})); await get_tree().process_frame; await get_tree().process_frame
 				b._seat = b._rest_on(); b._dodge = b._room(); b._out = 0.0; b._side = 0.0; b._hop = 0.0; b._pose()
@@ -143,7 +151,7 @@ func cover() -> void:
 	main.process_mode = Node.PROCESS_MODE_DISABLED
 	var v := RiderVisual.new(); v.force_pose = "ride"; add_child(v)
 	var bad := {}; var rays := {}; var over := {}; var tight := {}; var why := {}
-	for l: Dictionary in [{"under": 14, "jacket": 6}, {"under": 26, "jacket": 6}, {"under": 26, "jacket": 9}, {"under": 26, "jacket": 11}, {"under": 14, "jacket": 9}, {"under": 10, "jacket": 6}]:
+	for l: Dictionary in [{"under": 14, "jacket": 6}, {"under": 26, "jacket": 6}, {"under": 26, "jacket": 9}, {"under": 26, "jacket": 11}, {"under": 14, "jacket": 9}, {"under": 10, "jacket": 6}, {"under": 13, "jacket": _robe()}, {"under": 25, "jacket": _robe()}]:
 		for n: String in ["ride", "crouch", "grab_method", "grab_indy", "flip", "eurocarve", "layback", "land"]:
 			v.force_pose = n; _wear(v, l); await get_tree().process_frame; await get_tree().process_frame
 			var cloth := _cloth(v)
@@ -172,7 +180,7 @@ func _cloth(v: RiderVisual) -> Array:
 			var mat := m.get_active_material(s) as ShaderMaterial
 			if mat == null or mat.shader.resource_path.get_file() != "cloth.gdshader": continue
 			var a := m.mesh.surface_get_arrays(s); var p: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var bo: PackedInt32Array = a[Mesh.ARRAY_BONES]; var we: PackedFloat32Array = a[Mesh.ARRAY_WEIGHTS]; var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX]
-			var per := bo.size() / p.size(); var hood := BackItem._hood(p, idx) if n.begins_with("hoodie") else PackedByteArray(); var gone: bool = mat.get_shader_parameter("under") == true and a[Mesh.ARRAY_COLOR] != null
+			var per := bo.size() / p.size(); var hood := BackItem._hood(p, idx) if n.begins_with("hoodie") else PackedByteArray(); var collar := m.mesh.surface_get_material(s).resource_name == "krage"; var gone: bool = mat.get_shader_parameter("under") == true and a[Mesh.ARRAY_COLOR] != null
 			var forms := []
 			for i in m.get_blend_shape_count():
 				if m.get_blend_shape_value(i) > 0.001: forms.append([m.get_blend_shape_value(i), (m.mesh as ArrayMesh).surface_get_blend_shape_arrays(s)[i][Mesh.ARRAY_VERTEX]])
@@ -196,7 +204,7 @@ func _cloth(v: RiderVisual) -> Array:
 					at[k] = [sum, sleeve > 0.5 or (gone and (a[Mesh.ARRAY_COLOR] as PackedColorArray)[k].g > 0.3)]
 				if at[idx[f]][1] or at[idx[f + 1]][1] or at[idx[f + 2]][1]: continue
 				for j in 3: face.append(at[idx[f + j]][0])
-				top.append(hood[idx[f]] if hood else 0)
+				top.append(1 if collar else (hood[idx[f]] if hood else 0))
 			if face.is_empty(): continue
 			var t := TriangleMesh.new(); t.create_from_faces(face); var lag: Variant = mat.get_shader_parameter("lager")
 			out.append([t, lag if lag != null else 0.0, top, n])
@@ -206,7 +214,7 @@ func _cloth(v: RiderVisual) -> Array:
 ## [strålar där tyget syns, strålar som träffar saken, hur långt ner på saken huvan ligger, minsta marginal, exempel]
 func _through(b: BackItem, cloth: Array) -> Array:
 	var here := b.vis.skel.get_bone_global_pose(b.bone_idx) * b.item.transform; var box := b.item.mesh.get_aabb(); var t := b.item.mesh.generate_triangle_mesh()
-	var lag: Variant = b._mat.get_shader_parameter("lager"); var own: float = lag if lag != null else 0.0; var bad := 0; var all := 0; var over := 0.0; var tight := 9.0; var say := ""
+	var bad := 0; var all := 0; var over := 0.0; var tight := 9.0; var say := ""
 	for d: Vector3 in [Vector3(1, 0, 0), Vector3(1, -0.45, 0), Vector3(1, 0, 0.6), Vector3(1, 0, -0.6)]:
 		var dir := d.normalized(); var far := here.basis * dir
 		for y in 26:
@@ -214,7 +222,7 @@ func _through(b: BackItem, cloth: Array) -> Array:
 				var aim := Vector3(-0.03, box.position.y + box.size.y * (y + 0.5) / 26.0, box.position.z + box.size.z * (z + 0.5) / 14.0); var from := aim - dir * 0.6
 				var h := t.intersect_ray(from, dir)
 				if h.is_empty(): continue
-				all += 1; var mine := from.distance_to(h.position) - own; var start := here * from
+				all += 1; var mine := from.distance_to(h.position) - b.lager((h.position as Vector3).y); var start := here * from
 				for c: Array in cloth:
 					var g := (c[0] as TriangleMesh).intersect_ray(start, far)
 					if g.is_empty(): continue

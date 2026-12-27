@@ -22,7 +22,7 @@ var _row := PackedFloat32Array()
 func setup(r: RiderBody, v: RiderVisual, k: TrickTracker, rl: Array[GrindRail]) -> void:
 	rider = r; vis = v; tracker = k; rails = rl
 	_row.resize(RideTape.F.N)
-	ring = RideTape.new(v.skel.get_bone_count(), RING)
+	ring = RideTape.new(v._rot.size(), RING) # bara åkarens egna ben: badrocken lägger till sina sist i skelettet
 	r.teleported.connect(func() -> void:
 		_cut = true
 		for e in extra: e.cut = true)

@@ -396,7 +396,7 @@ func pick_level(l: int) -> void:
 
 
 func _rule() -> String:
-	return "You vs 8. Three minutes.\n%s." % Contest.LEVELS[Contest.level()].sub
+	return ("You vs 8. Three minutes.\n%s.\n%s" % [Contest.LEVELS[Contest.level()].sub, Grudges.headline()]).strip_edges()
 
 
 func _finishes() -> void:

@@ -19,17 +19,21 @@ uniform float hang = 0.0; // fästets höjd i sakens rum
 uniform bool strap = false; // rem: rand i mitten av UV.x
 uniform mat4 tug = mat4(1.0); // remmens ändar följer saken när den gungar (COLOR.g = hur mycket)
 uniform float lager = 0.0; // samma sak som i cloth.gdshader
+uniform float lager_low = 0.0; // sakens nedre del, under höjden low_at: ska vinna mot badrockens skärp
+uniform float low_at = 0.0;
 uniform float lager_under = 0.0; // för den bit av remmen som går under huvan (COLOR.b)
 
+varying float lag;
+
 void vertex() {
-	float lag = strap ? mix(lager, lager_under, COLOR.b) : lager;
+	lag = strap ? mix(lager, lager_under, COLOR.b) : mix(lager_low, lager, smoothstep(-0.05, 0.05, VERTEX.y - low_at));
 	if (strap) {
 		VERTEX = mix(VERTEX, (tug * vec4(VERTEX, 1.0)).xyz, COLOR.g);
 	} else {
 		VERTEX.x -= COLOR.g * pulse; // -x är ut från ryggen
 		VERTEX.z += swing * max(hang - VERTEX.y, 0.0);
 	}
-	if (flap > 0.0) {
+	if (flap > 0.0 && !strap) { // remmarnas alfa är bara ett märke: 1 = under huvan
 		float w = COLOR.a * flap * min(wind, 1.7);
 		vec3 q = VERTEX;
 		VERTEX += NORMAL * w * (sin(TIME * 23.0 + q.y * 16.0 + q.z * 11.0) + 0.55 * sin(TIME * 37.0 - q.z * 24.0 + q.y * 9.0));
@@ -42,7 +46,7 @@ void vertex() {
 }
 
 void fragment() {
-	LIGHT_VERTEX = VERTEX - VIEW * (strap ? mix(lager, lager_under, COLOR.b) : lager);
+	LIGHT_VERTEX = VERTEX - VIEW * lag;
 	vec3 c; vec3 e = vec3(0.0);
 	if (strap) {
 		c = mix(tint, accent, smoothstep(0.17, 0.13, abs(UV.x - 0.5)));

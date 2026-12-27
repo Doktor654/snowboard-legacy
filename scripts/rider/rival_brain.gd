@@ -68,6 +68,15 @@ func set_level(l: int) -> void:
 	bail = info.bail * d.bail; save = d.save * (0.75 + 0.27 * info.skill); tucks = d.tuck
 
 
+## Hen har något att bevisa: 1..3 = hur arg. Åker bättre och faller mer sällan än på sin vanliga nivå. Anropas efter set_level.
+func fire(heat: int) -> void:
+	if heat < 1: return
+	var k := 0.16 + 0.11 * heat
+	skill = clampf(skill + 0.05 + 0.05 * heat, 0.15, 1.0)
+	flash = lerpf(flash, 1.0, k); chain = lerpf(chain, 0.97, k); save = lerpf(save, 0.95, k)
+	bail *= 1.0 - k; tucks = true
+
+
 func restart() -> void:
 	spot = null; _end = -INF; _dodge = 0.0; _dodge_go = 0.0; _trick = {}; _butter = {}; _slide = {}
 	_lip = INF; _lip_done = -INF; _pop_at = INF; _was = RiderBody.State.GROUND; _revert_at = -1.0; finishing = false; _show = -1.0; _rest = 0.8
@@ -166,8 +175,9 @@ func _plan(s: float, x: float) -> void:
 		if not ok:
 			_to = Vector2(s + 14.0, move_toward(x, map.field.center(s + 14.0), 4.0)); _end = s + 14.0; _wave = Vector2.ZERO
 	var free := _to.x - s - 6.0
-	if free > v * 1.6 and v > 6.5 and rng.randf() < love.get("butter", 0.3):
-		var from := s + rng.randf_range(2.0, maxf(2.1, free - v * 1.6))
+	var smear: float = love.get("butter", 0.3); var need := v * (1.6 if smear < 0.99 else 1.25) # Nisse P tar varje chans, också de korta
+	if free > need and v > 6.5 and rng.randf() < smear:
+		var from := s + rng.randf_range(2.0, maxf(2.1, free - need))
 		_butter = {"from": from, "to": from + v * rng.randf_range(0.8, 1.5), "end": 1.0 if rng.randf() < 0.5 else -1.0,
 			"turns": 0 if rng.randf() > skill else (1 if rng.randf() < 0.5 else 2), "dir": 1.0 if rng.randf() < 0.5 else -1.0}
 		_wave = Vector2.ZERO
@@ -345,7 +355,9 @@ func _pick(s: float) -> void:
 
 ## Sin egen favorit oftast, annars vilken som helst. Samma grab om och om igen ger mindre och mindre poäng.
 func _any_grab() -> Grab:
-	return info.grabs[rng.randi() % info.grabs.size()] if rng.randf() > 0.55 * skill else (rng.randi() % (GRAB_NAMES.size() if skill > 0.6 else 8)) as Grab
+	if rng.randf() <= 0.55 * skill: return (rng.randi() % (GRAB_NAMES.size() if skill > 0.6 else 8)) as Grab
+	var i: int = rng.randi() % (info.grabs.size() * 2)
+	return info.grabs[i if i < info.grabs.size() else 0] # den första är signaturen, den syns oftast
 
 
 func _air(fresh: bool, s: float) -> void:
@@ -391,7 +403,7 @@ func _grind(fresh: bool, s: float) -> void:
 	if fresh:
 		_end = maxf(_end, -g.rail.points[-1].z + 4.0)
 		_slide = {"in": rng.randf_range(0.15, 0.4) if left > 1.0 and rng.randf() < 0.25 + 0.6 * skill else -1.0, "dir": 1 if rng.randf() < 0.5 else -1, "on": g.is_slide(),
-			"pop": rng.randf() < 0.2 + 0.6 * skill, "end": (1.0 if rng.randf() < 0.5 else -1.0) if left > 1.0 and rng.randf() < 0.5 * skill else 0.0, "swap": rng.randf_range(0.8, 1.3) if skill > 0.7 and left > 2.2 else -1.0}
+			"pop": rng.randf() < 0.2 + 0.6 * skill, "end": (1.0 if rng.randf() < 0.5 else -1.0) if left > 1.0 and rng.randf() < (0.5 * skill if info.love.get("butter", 0.3) < 0.99 else 0.9) else 0.0, "swap": rng.randf_range(0.8, 1.3) if skill > 0.7 and left > 2.2 else -1.0}
 		_slip_at = rng.randf_range(0.4, 1.2) if rng.randf() < bail * (0.5 if g.rail.kind == GrindRail.Kind.BOX else 1.0) else INF
 	steer.x = clampf(-(g.balance * 2.5 + g.balance_v * 1.2), -1.0, 1.0)
 	if g.time > 0.45 and left > 0.65: steer.y = _slide.end # nose- eller tailslide, eller en press

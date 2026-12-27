@@ -24,6 +24,7 @@ func run() -> void:
 	if what.begins_with("spel"): await spel(); return
 	if what == "plant": await plant(); return
 	if what == "film": await film(n); return
+	if what == "bandat": await taped(n); return
 	if what == "meny":
 		main.menu.front.visit("locker"); await secs(0.6); main.menu._locker_tab(4); await secs(2.0); await shot("rygg_meny_%d" % n); return
 	match what:
@@ -67,6 +68,27 @@ func run() -> void:
 					await secs(0.4); await shot("rygg_%s_%d_%d" % [what, i, 0 if l.jacket == 6 else 1])
 					for h: Node3D in all_: h.queue_free()
 			return
+		"spoke": # spöket med varje sak
+			await stage(Vector2i(2200, 760)); cam.size = 2.3; var i := 0
+			for it: int in [1, 4, 7, 11, 12, 13, 14]:
+				var v := GhostVisual.new(); v.look = Looks.DEFAULT.merged({"back": it, "under": 25 if i % 2 else 13, "jacket": 9 if i % 3 else Looks.ITEMS.jacket.size() - 1}, true); root.add_child(v)
+				v.rotation.y = PI / 2 + 0.7; v.position = Vector3((i - 3) * 0.92, -0.95, 0); v.force_pose = "ride"; v.set_process(true); i += 1
+		"rockb": # nära: grepp och böj i badrock, med saken (övre raden) och utan
+			await stage(Vector2i(2000, 1300)); cam.size = 2.3; var robe := Looks.ITEMS.jacket.find_custom(func(d: Dictionary) -> bool: return d.get("mesh", "") == "robe")
+			for k in 8:
+				put({"under": 13, "jacket": robe + 1, "back": n if k < 4 else 0, "hat": 0, "goggles": 0, "hair": 0, "pants": 9}, "crouch" if k % 4 == 3 else "grab_method", [PI / 2 + 0.6, PI, -PI / 2 + 0.3, PI][k % 4], Vector3((k % 4 - 1.5) * 0.9, 0.15 if k < 4 else -1.0, 0))
+		"rock", "rocka": # badrocken: varje sak bakifrån, snett, från sidan och framifrån. rocka = åker, böj, grepp och volt. udda rader har luvtröja under
+			await stage(Vector2i(2400, 620)); cam.size = 1.36; var robe := Looks.ITEMS.jacket.find_custom(func(d: Dictionary) -> bool: return d.get("mesh", "") == "robe")
+			for i in [1, 4, 7, 11, 12, 13, 14].size():
+				var it: int = [1, 4, 7, 11, 12, 13, 14][i]
+				if n and it != n: continue
+				var all_ := []
+				for k in 8:
+					var yaw: float = [PI / 2, PI / 2 + 0.75, PI, -PI / 2 + 0.35][k % 4] if what == "rock" else [PI / 2 + 0.6, PI][k / 4]
+					all_.append(put({"under": 13 if k < 4 or what == "rocka" else 25, "jacket": robe + i % 4, "back": it, "hat": 0, "goggles": 0, "hair": 0, "pants": 9}, "idle" if what == "rock" else ["ride", "crouch", "grab_method", "flip"][k % 4], yaw, Vector3((k - 3.5) * 0.65, -1.12 if what == "rock" else -0.95, -k * 0.01)))
+				await secs(0.7); await shot("rygg_%s_%d" % [what, it])
+				for v: Node3D in all_: v.queue_free()
+			return
 		"plagg":
 			await stage(Vector2i(1800, 1000)); cam.size = 2.0; var i := 0
 			for l: Dictionary in [{"under": 13, "jacket": 6}, {"under": 25, "jacket": 6}, {"under": 25, "jacket": 9}, {"under": 13, "jacket": 9}]:
@@ -82,6 +104,7 @@ func before() -> void:
 	var n := int(part.get_slice("+", 1)); Game.data.goofy = not part.begins_with("spelr")
 	if part.begins_with("spel") or part.begins_with("film") or part.begins_with("meny") or part.begins_with("snack"):
 		Game.data.look = Looks.DEFAULT.merged(LOOKS[maxi(n - 1, 0) % 14].merged({"back": n}), true)
+	if part.begins_with("bandat"): Game.data.look = Looks.DEFAULT.merged({"back": n, "under": 25, "hat": 13, "jacket": Looks.ITEMS.jacket.find_custom(func(d: Dictionary) -> bool: return d.get("mesh", "") == "robe") + 1}, true)
 	if part.begins_with("plant"): main.course_id = "berget"; Game.data.look = Looks.DEFAULT.merged({"back": n}, true)
 
 
@@ -90,6 +113,20 @@ func _process(_dt: float) -> void:
 	var sk: Skeleton3D = main.vis.skel
 	var p: Vector3 = (main.vis.global_position + sk.global_transform * sk.get_bone_global_pose(sk.find_bone("head")).origin) * 0.5
 	cam.look_at_from_position(p + _off, p)
+
+
+## I badrock med saken på från start: spöket från åket, och sedan samma sak i filmen
+func taped(n: int) -> void:
+	main.panel.visible = false; var g: Ghost = main.ghost
+	main.session.restart_top(); await secs(0.3); rider.waiting = false; rider.velocity = Vector3.FORWARD * 9.0; await secs(6.0)
+	g._use(g.run.clip(g.run.first(), g.run.last()), 2400, 60.0, (Game.data.look as Dictionary).duplicate())
+	main.session.restart_top(); await secs(0.3); rider.waiting = false; rider.velocity = Vector3.FORWARD * 5.0; await secs(4.0); await shot("rygg_bandat_%d_0" % n)
+	await at(374, -8, 21.0); await until(func() -> bool: return rider.global_position.z < -402.0, 6); button(JOY_BUTTON_A, true)
+	await until(func() -> bool: return rider.global_position.z < -411.0 or rider.state == RiderBody.State.AIR, 6); button(JOY_BUTTON_A, false)
+	await until(func() -> bool: return rider.state == RiderBody.State.AIR, 2); left(1.0); right(1); await secs(1.2); left(0); await secs(0.35); right(0)
+	await until(func() -> bool: return rider.state != RiderBody.State.AIR, 4); await secs(1.5)
+	main.film.start()
+	for k in 4: await secs(0.9); await shot("rygg_bandat_%d_%d" % [n, k + 1])
 
 
 ## Först följkameran, sedan en närbild från sidan

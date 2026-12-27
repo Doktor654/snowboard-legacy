@@ -23,6 +23,8 @@ var terrain: Terrain
 var comic: Comic
 var tracker: TrickTracker
 var map: RivalMap
+var hunter: Rival ## Tävling: den som vill ha revansch håller sig nära spelaren, se Grudges
+var _hunt_wait := 0.0
 var tags := false ## Namn ovanför dem som är nära. Av i fri åkning: där syns bara tricks, combo och poäng
 var _all: Array[RiderBody] = []
 var _tick := 0
@@ -78,6 +80,7 @@ func _join() -> void:
 func start(n: int, as_race := false) -> void:
 	race = as_race
 	n = clampi(n, 0, RivalCrew.LIST.size())
+	hunter = null
 	while list.size() > n: _drop(list.pop_back())
 	_want = 0
 	while list.size() < n: _add(list.size())
@@ -117,7 +120,7 @@ func _drop(r: Rival) -> void:
 
 func stop() -> void:
 	for r in list: _drop(r)
-	list.clear(); _all.clear(); _touch.clear(); race = false; laps = false; _want = 0
+	list.clear(); _all.clear(); _touch.clear(); race = false; laps = false; _want = 0; hunter = null
 	if comic: comic.crew([])
 
 
@@ -242,12 +245,30 @@ func _tend(r: Rival, dt: float) -> void:
 		if (lost or r.stuck > 2.5) and not r.done:
 			r.tracker.lose()
 			_put(r, clampf(s, map.start_s, map.finish_s - 10.0), 4.0)
+		elif r == hunter and not r.done: _stick(r, s - me, dt)
 		elif r.done and laps and r.since_done > 0.3: _again(r) # tävlingen går på tid: ett åk till
 		return
 	var gap := s - me
 	r.brain.cap = maxf(player.speed() * 0.85, 9.0) if gap > 38.0 and not player.waiting else INF
 	var gone := lost or r.stuck > 3.5 or gap < -42.0 or gap > (130.0 if player.speed() < 3.0 else 260.0) or (r.done and r.since_done > 3.0)
 	if gone and (not seen(r.global_position) or (r.since_done > 12.0 and absf(gap) > 90.0) or r.stuck > 9.0 or lost): _again(r)
+
+
+## Den som vill ha revansch: väntar in spelaren om hen kommit före, och dyker upp bakom igen om hen tappats bort ur bild
+func _stick(r: Rival, gap: float, dt: float) -> void:
+	r.brain.cap = maxf(player.speed() * 0.88, 8.5) if gap > 13.0 and not player.waiting else INF
+	_hunt_wait = maxf(0.0, _hunt_wait - dt)
+	if gap > -30.0 and gap < 60.0 or _hunt_wait > 0.0 or player.waiting: return
+	if r.state != RiderBody.State.GROUND or r.tracker.combo.size() > 3 or seen(r.global_position): return
+	var s := maxf(map.top_s, -player.global_position.z - _rng.randf_range(15.0, 20.0))
+	var x := map.field.center(s)
+	if seen(Vector3(x, map.field.height(x, -s), -s)): return
+	for o in _all:
+		if o != r and absf(-o.global_position.z - s) < 8.0: return
+	_hunt_wait = 3.0
+	r.tracker.bank()
+	_put(r, s, player.speed() + 3.0)
+	r.brain.restart()
 
 
 # ---------------------------------------------------------------- krockar
@@ -357,7 +378,7 @@ func _draw_near() -> void:
 		if v.show_me and l < 60.0: ink.append(r)
 		var tag := v.get_node("Tag") as Label3D
 		var a := smoothstep(34.0, 24.0, l) * smoothstep(2.5, 5.0, l) if tags else 0.0
-		tag.visible = a > 0.02 and v.show_me
+		tag.visible = a > 0.02 and v.show_me and not v.talking # bubblan har namnet på sig
 		if tag.visible:
 			tag.global_position = v.global_position + Vector3.UP * 2.25
 			tag.modulate.a = a; tag.outline_modulate.a = a
