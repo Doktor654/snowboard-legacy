@@ -452,6 +452,10 @@ func front(m: Menu) -> void:
 	check(not Game.data.riders and rv.list.is_empty() and "Off" in row.text, "Other riders av (%s)" % row.text)
 	(row.get_meta("step") as Callable).call(1)
 	check(Game.data.riders and rv._want == Rivals.FREE, "Other riders på: fem är på väg ut")
+	var jr: Button = m._list.get_children().filter(func(c: Node) -> bool: return c is Button and c.text.begins_with("Juice"))[0]
+	var seen: Array[String] = [jr.text]
+	for i in 3: (jr.get_meta("step") as Callable).call(1); seen.append(jr.text)
+	check("Normal" in seen[0] and "Max" in seen[1] and "Off" in seen[2] and Game.data.juice == 1, "Juice: Normal, Max, Off och runt igen %s" % [seen])
 	await key(KEY_ESCAPE); await wait(0.1)
 	check(f.page == "main" and focus() == "SETTINGS" and get_tree().paused, "Esc går tillbaka (%s)" % focus())
 	for i in 2: await tap(JOY_BUTTON_DPAD_UP)

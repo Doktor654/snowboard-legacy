@@ -16,12 +16,15 @@ var _shake := 0.0
 var _roll := 0.0
 var _pitch := 0.0
 var _time := 0.0
+var juice := CameraJuice.new()
 
 
 func setup(r: RiderBody, tuning: RideTuning) -> void:
 	rider = r; t = tuning
 	near = 0.08; far = 1600.0
+	juice.setup(r, tuning)
 	r.landed.connect(func(q: RiderBody.Landing, impact: float) -> void:
+		if CameraJuice.on() and q != RiderBody.Landing.BAIL: return # dunsen i stället för darret
 		shake(clampf((impact - 4.0) / 9.0, 0.0, 1.0) + (0.5 if q == RiderBody.Landing.BAIL else 0.0)))
 	r.bailed.connect(func(_c: String) -> void: shake(0.7))
 	r.teleported.connect(snap)
@@ -39,6 +42,7 @@ func snap() -> void:
 	_side = t.cam_side
 	_fov = t.cam_fov
 	_pitch = _ground_pitch(rider.global_position)
+	juice.clear()
 	_apply(rider.global_position, 1.0)
 
 
@@ -71,6 +75,7 @@ func _process(dt: float) -> void:
 	_shake = move_toward(_shake, 0.0, dt * 2.2)
 	var lk := rider.inp.look if rider.state == RiderBody.State.GROUND else Vector2.ZERO
 	_look = _look.lerp(lk, 1.0 - exp(-7.0 * dt))
+	juice.step(dt)
 	_apply(p, dt)
 
 
@@ -90,9 +95,12 @@ func _apply(p: Vector3, dt: float) -> void:
 	if pos.y < ground:
 		pos.y = lerpf(pos.y, ground, 1.0) # aldrig in i snön
 	var aim := focus + Vector3.UP * (1.0 + 0.1 * _air) - right * _side + dir * 2.0 + Vector3.UP * tan(slope) * 2.0
-	global_position = pos
-	look_at(aim, Vector3.UP)
-	rotate_object_local(Vector3.BACK, _roll)
+	if juice.gain > 0.0:
+		juice.place(self, pos, aim, _roll)
+	else:
+		global_position = pos
+		look_at(aim, Vector3.UP)
+		rotate_object_local(Vector3.BACK, _roll)
 	if _shake > 0.0:
 		var s := _shake * _shake * t.cam_shake
 		rotate_object_local(Vector3.RIGHT, s * 0.10 * sin(_time * 47.0))
