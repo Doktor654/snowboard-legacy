@@ -34,8 +34,9 @@ func setup(m: Node3D, r: RideRecorder) -> void:
 	process_mode = PROCESS_MODE_ALWAYS
 	process_priority = 10 # efter kameran
 	var sk: Skeleton3D = m.vis.skel
-	for i in sk.get_bone_count(): _names += sk.get_bone_name(i) + " "
-	run = RideTape.new(sk.get_bone_count())
+	var n: int = m.vis._rot.size() # inte badrockens ben, annars nekas bandet när man byter om
+	for i in n: _names += sk.get_bone_name(i) + " "
+	run = RideTape.new(n)
 	rec.attach(run, STEP, _clock)
 	session.respawned.connect(func() -> void:
 		if session.from_top and session.time == 0.0: _fresh())
