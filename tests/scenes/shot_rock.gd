@@ -133,6 +133,16 @@ func run() -> void:
 		"lapp":
 			var a := {"jacket": 6, "under": 14, "hair": 1, "goggles": 0, "gloves": 0, "hat": hats()[0], "hatfit": 1}
 			await sheet("rock_lapp", [[a, "idle", [-0.6, -0.2, 0.3]], [a, "idle", [-1.2, 2.4, 1.2]]], 640, 560, Vector3(0.03, 1.60, 0), 0.34, false, 0.0)
+		"marke": # märket nära: rakt fram, snett, rakt från sidan och uppifrån
+			var rows := []
+			for i in hats().size():
+				for f in 2: rows.append([{"hat": hats()[i], "hatfit": f, "jacket": 6, "under": 14, "goggles": 0, "gloves": 0, "hair": 1}, "idle", [-0.35, 0.35, 1.2, -1.95]])
+			await sheet("rock_marke", rows, 480, 360, Vector3(0.06, 1.655, 0.02), 0.20, false, 0.0)
+		"har": # varje frisyr under mössan, lappar uppe och nere. + glasögonläge (0 av, 1 på, 2 uppe)
+			var rows := []; var n: int = Looks.ITEMS.hair.size(); var g := int(arg)
+			for i in n: rows.append([{"hat": hats()[1 if g == 0 else 0], "hatfit": 0, "jacket": 6, "under": 14, "goggles": g, "gloves": 0, "hair": i, "haircol": 3 if g == 0 else 1, "buff": i % 7 if g > 0 else 0}, "idle", [0.3, 1.57, 2.6]])
+			for i in n: rows.append([(rows[i][0] as Dictionary).merged({"hatfit": 1}, true), "idle", [0.3, 1.57, 2.6]])
+			await sheet("rock_har_%d" % g, rows, 220, 220, Vector3(0.03, 1.58, 0), 0.46, false, 0.1)
 		"hatt": # huvudet stort: fram, snett, sida, bak
 			var rows := []
 			for i in hats().size():

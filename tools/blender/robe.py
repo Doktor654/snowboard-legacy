@@ -161,7 +161,7 @@ def robe():
     """-> delar, ärmfält, skärpets ben."""
     front = lambda p: np.where(p[:, 0] > .03, np.abs(p[:, 1]) - open_y(p[:, 2]), .1); v, q = build(form, (-.26, -.80, ZH - .05), (.30, .80, 1.58), .0128, [neck_cut(.012, .096, .17), front, lambda p: p[:, 2] - ZH, sleeve_cut(SLEEVE - .010)]); v = relaxed(v.astype(float), q, 3); v = folds(v, normals(v, q)); v0, q0 = v, q
     print('  rock', len(v)); v, q, _ = hemmed(v, q, t=.0055, depth=.030); uv, I = uv_top(v, q); T = surf_tree(v0, q0); uvf = lambda a, b: uv_top(a, b)[0]; P = [part(v, q, 'robe', luv=uv, uv2=seam(v, [(np.where(I['arm'], np.inf, v[:, 2] - ZH - .024), fi(v) * .25), (np.where(np.abs(v[:, 1]) > .14, I['u'] - .014, np.inf), v[:, 0] + v[:, 2])]))]
-    cv, cq, cuv, pip, dim = shawl(v0, q0); P.append(part(cv, cq, 'robe', uv=cuv, rib=pip)); kr = P[-1]; kr['dim'] = dim
+    cv, cq, cuv, pip, dim = shawl(v0, q0); P.append(part(cv, cq, 'krage', uv=cuv, rib=pip)); kr = P[-1]; kr['dim'] = dim
     A = cv.reshape(*dim, 3)[:, 0]; A = A[A[:, 2] > 1.34]; c = P[0]['v'][P[0]['q']].mean(1); d = np.sqrt(((c[:, None] - A[None]) ** 2).sum(2).min(1)); k = ~((d < .018) & (c[:, 2] > 1.37)); P[0]['q'] = P[0]['q'][k]; P[0]['luv'] = P[0]['luv'][k]  # tyget under kragen tas bort närmast halsen, annars sticker det fram när axlarna rör sig
     for sg in (1, -1):
         d = un(np.array([-.80, -.60 * sg, .06])); add_patch(P, T, uvf, (.13, .165 * sg, .845), d, (.0, 1, 0), .150, .165, mat='robe', thick=.0060, r=.020, bulge=.005); add_patch(P, T, uvf, (.13, .165 * sg, .915), d, (0, 1, 0), .156, .030, mat='robe', thick=.0105, r=.008)
@@ -176,6 +176,31 @@ def fram(name, luft=.011):
     W_ = tailor.hipw(v, amk=am(v)); bal = 1 - am(v)
     for _ in range(3): d = form(v) + luft; v = v - sdf.grad(form, v, .001) * (np.maximum(d, 0) * bal)[:, None]
     q = q[keep]; m = np.unique(q); ix = -np.ones(len(v), int); ix[m] = np.arange(len(m)); return dict(v=v[m], q=ix[q], mat='under_in', luv=p['luv'][keep], uv=p['uv'][m], uv2=p['uv2'][m], rib=p['rib'][m], cover=np.zeros(len(m)), n=None, W={k: x[m] for k, x in W_.items()})
+
+
+def huva(v0, q0, am):
+    """Huvtröjans huva, lagd utanpå rocken på samma sätt som build_rider lägger den utanpå jackan: hela huvan flyttas med ett utjämnat fält, så att formen är kvar och nederkanten ligger fri på axlarna."""
+    p = next(x for x in tailor.hoodie('m')[1:] if x['v'][:, 2].max() > 1.48); T = surf_tree(relaxed(v0, q0, 14), q0); h = p['v'].copy(); m_ = len(h) // 111; L = np.repeat(np.linspace(0, 1, m_), 111); dd = .007 + .008 * smooth(.25, .5, L) * smooth(1.0, .8, L); w_ = smooth(.16, .34, L)[:, None]
+    KD = KDTree(len(h)); [KD.insert(x, i) for i, x in enumerate(h)]; KD.balance(); nb = [KD.find_n(x, 70) for x in h]; ni = np.array([[x[1] for x in r] for r in nb]); nd = np.array([[x[2] for x in r] for r in nb]); gw = np.exp(-(nd / .016) ** 2); gw /= gw.sum(1, keepdims=True); D = np.zeros_like(h)
+    for _ in range(22):
+        out = h + D; pu = np.zeros_like(h)
+        for i, x in enumerate(out):
+            c, nn, _, _ = T.find_nearest(Vector(x)); s_ = (x - np.array(c)) @ np.array(nn)
+            if s_ < dd[i]: pu[i] = np.array(nn) * (dd[i] - s_) * w_[i, 0]
+        D = D + 1.3 * pu; D = (D[ni] * gw[..., None]).sum(1)
+    G = (h + D).reshape(m_, 111, 3); H_ = h.reshape(m_, 111, 3); n = 110; G[:, 0] = .5 * (G[:, 0] + G[:, -1]); R = G[:, :n].copy(); g = smooth(.35, .75, np.linspace(0, 1, m_))[:, None, None]  # jämn nederkant: hörnen över axlarna slätas ut längs varvet
+    for _ in range(26): R += g * (.25 * (np.roll(R, 1, 1) + np.roll(R, -1, 1)) - .5 * R)
+    G[:, :n] = R
+    G[:, -1] = R[:, 0]; print('  huvans skarv', np.abs(H_[:, 0] - H_[:, -1]).max().round(4)); v = G.reshape(-1, 3); return part(v, p['q'], 'huva_in', uv=p['uv'], luv=p['luv'], rib=p['rib'], W=robe_w(v, am))
+
+
+def under_huvan(v, hv):
+    """Hur långt innanför huvans nederkant en punkt ligger: 1 från två centimeter ovanför kanten. Jämnt fält, så att snittet blir en slät linje."""
+    c = np.array([-.010, 0]); ha = np.arctan2(*(hv['v'][:, :2] - c).T[::-1]); hz = hv['v'][:, 2]; b = np.linspace(-np.pi, np.pi, 73)[:-1]; w = lambda x: (x + np.pi) % (2 * np.pi) - np.pi
+    e = np.array([hz[np.abs(w(ha - x)) < .06].min() for x in b]); e = np.maximum(e, .5 * (np.roll(e, 1) + np.roll(e, -1)))
+    hr = np.hypot(*(hv['v'][:, :2] - c).T); R = np.array([hr[np.abs(w(ha - x)) < .06].max() for x in b])  # utanför huvans radie (axlarna) göms inget
+    for _ in range(3): e = .5 * e + .25 * (np.roll(e, 1) + np.roll(e, -1)); R = .5 * R + .25 * (np.roll(R, 1) + np.roll(R, -1))
+    a = np.arctan2(*(v[:, :2] - c).T[::-1]); return np.clip((v[:, 2] - np.interp(a, b, e, period=2 * np.pi) - .010) / .033, 0, 1) * np.clip((np.interp(a, b, R, period=2 * np.pi) - np.hypot(*(v[:, :2] - c).T) - .008) / .030, 0, 1)
 
 
 def lyft(P, am, R):
@@ -210,7 +235,7 @@ def main(what):
         for _ in range(60): x[1:-1] += g[1:-1] * (.15 + .85 * smooth(7.5, 4.5, t)) * (.25 * (x[:-2] + x[2:]) - .5 * x[1:-1])
         kr['W'][k] = x.ravel()
     kn = P[-3]; kn['W'] = {k: np.full(len(kn['v']), x.mean()) for k, x in robe_w(kn['v'], None).items()}
-    F = [('tee_robe', [fram('tee')]), ('hoodie_robe', [fram('hoodie')])]; tailor.ao(P, [bp], n=14); g_ = am(P[0]['v'], -.20, .0) * (1 - am(P[0]['v'], .0, .20)); P[0]['ao'] = np.maximum(P[0]['ao'], .80 * smooth(0, .5, g_)); kr['cover'] = smooth(1.385, 1.40, kr['v'][:, 2])  # göms när en huva ligger ovanpå
+    F = [('tee_robe', [fram('tee')]), ('hoodie_robe', [fram('hoodie'), huva(v0, q0, am)])]; tailor.ao(P, [bp], n=14); g_ = am(P[0]['v'], -.20, .0) * (1 - am(P[0]['v'], .0, .20)); P[0]['ao'] = np.maximum(P[0]['ao'], .80 * smooth(0, .5, g_)); P[0]['cover'] = under_huvan(P[0]['v'], F[1][1][1]); kr['cover'] = under_huvan(kr['v'], F[1][1][1])  # göms när en huva ligger ovanpå
     BR.emit(r, 'jacket_robe', P, shapes=lyft(P, am, .066))
     me = bpy.data.objects['jacket_robe'].data; uv = me.uv_layers['UV'].data
     vg = {g.index for g in bpy.data.objects['jacket_robe'].vertex_groups if g.name[:4] in ('uarm', 'farm', 'twis', 'hand')}
@@ -219,7 +244,10 @@ def main(what):
         y0 = -.875 if arm[f.vertices[0]] else 1.6
         k = int(np.abs(np.array(f.normal)).argmax()); i, j = [(1, 2), (0, 2), (0, 1)][k]
         for l in f.loop_indices: c = me.vertices[me.loops[l].vertex_index].co; uv[l].uv = ((c[i] + k * .37) / 1.6, (c[j] + y0 + (0 if y0 < 0 and k < 2 else k * .21)) / 1.6)
-    for n, L in F: tailor.ao(L, [bp] + P[:2], n=14); L[0]['ao'] = np.maximum(L[0]['ao'], .35); BR.emit(r, n, L)
+    for n, L in F:
+        tailor.ao(L, [bp] + P[:2], n=14)
+        for x in L: x['ao'] = np.maximum(x['ao'], .35)
+        BR.emit(r, n, L)
     if what != 'rock':
         import ushanka; ushanka.make(r, bp)
     print('  längder', [round(float(np.linalg.norm(np.array(b) - a)), 3) for n, (a, b) in {**KJ, **bones}.items() if n.endswith('_1')])

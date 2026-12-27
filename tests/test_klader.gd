@@ -49,7 +49,7 @@ func run() -> void:
 func state() -> Dictionary:
 	var d := {}
 	for n: String in main.vis.mats:
-		if n in ["robe", "pals", "hatt", "marke", "under_in"]: continue
+		if n in ["robe", "krage", "huva_in", "pals", "hatt", "marke", "under_in"]: continue
 		var m: ShaderMaterial = main.vis.mats[n]
 		for u: Dictionary in m.shader.get_shader_uniform_list(): if u.name != "wind": d[n + "." + u.name] = m.get_shader_parameter(u.name)
 	for n: String in main.vis.parts:

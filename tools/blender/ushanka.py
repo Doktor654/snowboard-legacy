@@ -42,13 +42,15 @@ def kulle():
     p = part(v, q, 'hatt', uv=np.stack([A_.ravel() * .085, L.ravel()], 1), uv2=np.stack([np.clip((s * np.interp(L, [0, .1, LT()], [.10, .08, .002])).ravel(), 0, .03), L.ravel()], 1)); return tailor.part(p['v'], p['q'], 'hatt', uv=p['uv'], uv2=p['uv2'])
 
 
-def tofsar(a, l, off, dl, da, L, w, lean=.42, seed=1, curl=.55):
+def tofsar(a, l, off, dl, da, L, w, lean=.42, seed=1, curl=.55, sprid=0., tj=1., ut=None):
     """Tofsar från punkter på ytan. dl, da = riktning (uppåt längs ytan, runt huvudet)."""
-    R = np.random.default_rng(seed); n = len(a); N, Ta, Tl = nrm(a, l, off); P = surf(a, l, off) - N * .002; F = un(Tl * dl[:, None] + Ta * da[:, None]); S = un(np.cross(F, N)); L = np.broadcast_to(L, n) * R.uniform(.82, 1.22, n); w = np.broadcast_to(w, n) * R.uniform(.85, 1.2, n); le = np.broadcast_to(lean, n) * R.uniform(.7, 1.35, n); sk = R.uniform(-.22, .22, n)
+    R = np.random.default_rng(seed); n = len(a); N, Ta, Tl = nrm(a, l, off); P = surf(a, l, off)
+    if ut is not None: N = un(Tl * ut[0][:, None] + Ta * ut[1][:, None]); P = P + N * ut[2][:, None]  # på kanten: ytan vetter utåt från lappen, så att tofsarnas bredsida syns framifrån
+    P = P - N * .002; F = un(Tl * dl[:, None] + Ta * da[:, None]); S = un(np.cross(F, N)); L = np.broadcast_to(L, n) * R.uniform(.82, 1.22, n); w = np.broadcast_to(w, n) * R.uniform(.85, 1.2, n); le = np.broadcast_to(lean, n) * R.uniform(.7, 1.35, n) + R.uniform(-1, 1, n) * sprid; sk = R.uniform(-.22, .22, n)
     V, Q, T, NN, U = [], [], [], [], []
     for t, k, h in ((0, .80, .26), (.36, 1.0, .36), (.72, .62, .26)):
         c = P + (F * (t * np.cos(le * .8))[:, None] + S * (sk * t * t)[:, None] + N * (t * np.sin(le) * 1.25 - curl * .5 * t * t * np.sin(le))[:, None]) * L[:, None]
-        for x, y in ((-.5, 0), (0, 1), (.5, 0)): V.append(c + S * (x * k * w)[:, None] + N * (y * h * w)[:, None]); T.append(np.full(n, t)); NN.append(un(N + S * x * .75)); U.append(np.full(n, x * k))
+        for x, y in ((-.5, 0), (0, 1), (.5, 0)): V.append(c + S * (x * k * w)[:, None] + N * (y * h * w * tj)[:, None]); T.append(np.full(n, t)); NN.append(un(N + S * x * .75)); U.append(np.full(n, x * k))
     V.append(P + (F * np.cos(le * .8)[:, None] + S * sk[:, None] + N * (np.sin(le) * 1.25 - curl * .5 * np.sin(le))[:, None]) * L[:, None]); T.append(np.ones(n)); NN.append(N); U.append(np.zeros(n)); i = np.arange(n)
     for r in (0, 3):
         for c in (0, 1): Q.append(np.stack([i + (r + c) * n, i + (r + c + 1) * n, i + (r + c + 4) * n, i + (r + c + 3) * n], 1))
@@ -94,15 +96,30 @@ def grund(e_, th, bas, la, lb, n=192, m=34):
 
 
 def fur_on(e_, th, bas, la, lb, dx=.0104, dy=.0094, seed=3, upp=True, L=.034, w=.0128):
-    a, l, e = rader(e_, dx, dy, lmin=la, lmax=lb, seed=seed); k = (np.abs(wrap(a)) * .105 > .019) | (np.abs(l - .034) > .021) | (e_ is not front_e); a, l, e = a[k], l[k], e[k]; off = np.maximum(bas(l) + vol(e, th) - .001, crown_off(l) * smooth(.0, .02, l) + .001); R = np.random.default_rng(seed + 7); ed = smooth(.020, .003, e); h = 1e-3; ga = (e_(a + h / .09, l) - e_(a - h / .09, l)) / (2 * h); gl = (e_(a, l + h) - e_(a, l - h)) / (2 * h)  # inåt från kanten
-    dl = np.where(upp, 1., -1.) * (1 - .3 * ed) - gl * ed * 1.6 + R.uniform(-.12, .12, len(a)); da = -ga * ed * 1.6 + .38 * np.sin(a * 5 + l * 40) + R.uniform(-.14, .14, len(a)); return tofsar(a, l, off, dl, da, L * (1 - .12 * ed - .34 * ed * smooth(.02, .0, l) * (np.abs(wrap(a)) < .95)), w, lean=.30 + .16 * ed, seed=seed)
+    a, l, e = rader(e_, dx, dy, lmin=la, lmax=lb, seed=seed); top = np.full(len(a), 9.)
+    if e_ is front_e:
+        c_, _, ta, tl = mitt(.032); d_ = surf(a, l, .032) - c_; x, y = d_ @ ta, d_ @ tl; k = np.hypot(x, y) > MR - .0025; a, l, e, x, y = a[k], l[k], e[k], x[k], y[k]; inn = -np.sqrt(np.maximum(MR ** 2 - x ** 2, 0)); top = np.where((np.abs(x) < MR) & (y < 0), np.maximum(inn - y, 0) + .0085, 9.)
+    off = np.maximum(bas(l) + vol(e, th) - .001, crown_off(l) * smooth(.0, .02, l) + .001); R = np.random.default_rng(seed + 7); ed = smooth(.020, .003, e); h = 1e-3; ga = (e_(a + h / .09, l) - e_(a - h / .09, l)) / (2 * h); gl = (e_(a, l + h) - e_(a, l - h)) / (2 * h)  # inåt från kanten
+    dl = np.where(upp, 1., -1.) * (1 - .3 * ed) - gl * ed * 1.6 + R.uniform(-.12, .12, len(a)); da = -ga * ed * 1.6 + .38 * np.sin(a * 5 + l * 40) + R.uniform(-.14, .14, len(a)); return tofsar(a, l, off, dl, da, np.minimum(L, top) * (1 - .12 * ed - .34 * ed * smooth(.02, .0, l) * (np.abs(wrap(a)) < .95)), w, lean=.30 + .16 * ed, seed=seed)
 
 
-def badge(l0=.036, off=.0365):
-    """Emaljmärke mitt på pannluckan."""
-    c = surf(np.zeros(1), np.full(1, l0), off)[0]; N, Ta, Tl = (x[0] for x in nrm(np.zeros(1), np.full(1, l0), off)); n = 36; f = np.arange(n + 1) / n * 2 * np.pi; r0 = .0215; O = [(0, .0042), (.55, .0040), (.86, .0032), (.89, .0040), (.96, .0040), (1.0, .0026), (1.0, -.006)]; V = np.concatenate([c + (Ta * (np.cos(f) * r * r0)[:, None] + Tl * (np.sin(f) * r * r0)[:, None]) + N * h for r, h in O]); q = grid(len(O), n); uv = np.concatenate([np.stack([.5 + .5 * r * np.cos(f), .5 + .5 * r * np.sin(f)], 1) for r, h in O])
+MR = .0205; ML = .036  # märkets radie och höjd på luckan
+
+
+def mitt(off):
+    """Märkets mitt och dess riktningar."""
+    c = surf(np.zeros(1), np.full(1, ML), off)[0]; N, Ta, _ = (x[0] for x in nrm(np.zeros(1), np.full(1, ML), off)); return c, N, Ta, np.cross(N, Ta)
+
+
+def badge(bas, th):
+    """Emaljmärke nedtryckt i pannluckan. Varje punkt läggs på luckans egen yta, så att det följer buktningen, och kanten går in under pälsen."""
+    n = 36; f = np.arange(n + 1) / n * 2 * np.pi; O = [(0, .0030), (.45, .0029), (.84, .0022), (.88, .0030), (.95, .0030), (1.0, .0016), (1.0, -.0080)]
+    X = np.concatenate([np.cos(f) * r * MR for r, h in O]); Y_ = np.concatenate([np.sin(f) * r * MR for r, h in O]); H = np.repeat([h for r, h in O], n + 1); top = bas(np.array(ML)) + th; c, N, Ta, Tl = mitt(top); P = c + Ta * X[:, None] + Tl * Y_[:, None]; a, l = X / .12, ML + Y_
+    for _ in range(12):  # var på luckan ligger punkten? Då blir märket runt trots att ytan buktar
+        d = P - surf(a, l, top); da = (surf(a + .01, l, top) - surf(a - .01, l, top)) / .02; dl = (surf(a, l + .002, top) - surf(a, l - .002, top)) / .004; a = a + (d * da).sum(1) / (da * da).sum(1); l = l + (d * dl).sum(1) / (dl * dl).sum(1)
+    flat = bas(l) + vol(front_e(a, l), th); V = surf(a, l, .65 * flat + .35 * top + H + .0012); q = grid(len(O), n); uv = np.stack([.5 + .485 * X / MR, .5 + .485 * Y_ / MR], 1)
     if (normals(V, q)[2 * (n + 1)] @ N) < 0: q = q[:, ::-1]
-    return part(V, q, 'marke', luv=uv[q])
+    return part(V, q, 'marke', luv=uv[q]), V[:n + 1].mean(0)
 
 
 def snoren(upp):
@@ -130,19 +147,31 @@ def ned():
         if s != (lay == 0): q = q[:, ::-1]
         if lay == 0: P.append(part(v, q, 'hatt', uv=np.stack([A_.reshape(-1)[u] * .09, L.reshape(-1)[u]], 1), uv2=np.stack([np.clip(e.reshape(-1)[u] - .015, -.03, .03), A_.reshape(-1)[u] * .09], 1)))
         else: p = part(v, q, 'pals', cover=.5, rib=1.); p['ao'] = np.full(len(v), .42); p['n'] = normals(v, q); p['wear'] = np.zeros(len(v)); P.append(p)
+    # en rulle av päls runt hela kanten, så att lappen är tjock och hel även sedd rakt från kanten
+    l = np.linspace(-.150, .004, 50); a = np.arange(289) / 288 * 2 * np.pi - np.pi; L, A_ = np.meshgrid(l, a, indexing='ij'); e = e_(A_, L); RR = .0085; ok = (np.abs(e - .001) < RR) & (.012 - L > e + .004); h_ = np.sqrt(np.clip(RR ** 2 - (e - .001) ** 2, 0, None))
+    for sg in (1, -1):
+        X = surf(A_, L, bas(L) + .012 + sg * h_).reshape(-1, 3); q = grid(50, 288); q = q[ok.reshape(-1)[q].sum(1) >= 2]; u = np.unique(q); ix = -np.ones(len(X), int); ix[u] = np.arange(len(u)); v, q = X[u], ix[q]; n = normals(v, q)
+        if ((n * (v - [0, 0, 0] * v - np.c_[0 * v[:, :2], v[:, 2]])).sum() > 0) != (sg > 0): q = q[:, ::-1]
+        p = part(v, q, 'pals', cover=.5, rib=1.); p['ao'] = np.full(len(v), .42); p['n'] = normals(v, q); p['wear'] = np.zeros(len(v)); P.append(p)
     # kanten: två varv tofsar som pekar utåt från lappen
     R = np.random.default_rng(12); a, l = np.meshgrid(np.linspace(-np.pi, np.pi, 1500), np.linspace(-.14, .0, 260)); a, l = a.ravel(), l.ravel(); e = e_(a, l); h = 1e-3
-    for djup, off, L_, lean, dx, seed in ((.0022, .015, .027, .0, .0070, 26), (.0045, .020, .029, .10, .0068, 21), (.0050, .010, .031, -.20, .0076, 22), (.0105, .018, .024, .50, .0088, 23), (.0140, .003, .028, -.45, .0092, 24), (.0260, .003, .028, -.40, .0105, 25)):
-        k = np.nonzero(np.abs(e - djup) < .0012)[0]; k = R.permutation(k); X = surf(a[k], l[k], 0.); T = []
+    for djup, off, L_, lean, dx, seed in ((.0045, .020, .029, .10, .0068, 21), (.0050, .010, .031, -.20, .0076, 22), (.0105, .018, .024, .50, .0088, 23), (.0140, .003, .028, -.45, .0092, 24), (.0260, .003, .028, -.40, .0105, 25)):
+        k = np.nonzero((np.abs(e - djup) < .0012) & (.012 - l > e + .006))[0]; k = R.permutation(k); X = surf(a[k], l[k], 0.); T = []
         for i in range(len(k)):
             if all(((X[i] - X[j]) ** 2).sum() > dx * dx for j in T): T.append(i)
-        k = k[T]; A_, L__ = a[k], l[k]; ga = (e_(A_ + h / .09, L__) - e_(A_ - h / .09, L__)) / (2 * h); gl = (e_(A_, L__ + h) - e_(A_, L__ - h)) / (2 * h); P.append(pals(tofsar(A_, L__, bas(L__) + off, -gl + R.uniform(-.2, .2, len(k)), -ga + R.uniform(-.2, .2, len(k)), L_, .0128, lean=lean, seed=seed)))
+        k = k[T]; A_, L__ = a[k], l[k]; ga = (e_(A_ + h / .09, L__) - e_(A_ - h / .09, L__)) / (2 * h); gl = (e_(A_, L__ + h) - e_(A_, L__ - h)) / (2 * h); P.append(pals(tofsar(A_, L__, bas(L__) + off + R.uniform(-.0035, .0035, len(k)), -gl + R.uniform(-.2, .2, len(k)), -ga + R.uniform(-.2, .2, len(k)), L_, .0128, lean=lean, seed=seed, sprid=.42, tj=2.0)))
+    # päls som ligger omlott nedåt över själva kanten
+    for off, dx, seed in ((.0045, .0098, 31), (.0120, .0090, 32), (.0195, .0098, 33)):
+        k = np.nonzero((np.abs(e - .0015) < .0010) & (.012 - l > e + .004))[0]; ga = (e_(a[k] + h / .09, l[k]) - e_(a[k] - h / .09, l[k])) / (2 * h); gl = (e_(a[k], l[k] + h) - e_(a[k], l[k] - h)) / (2 * h); m = np.abs(ga) > .55 * np.hypot(ga, gl); k = k[m]; o = R.permutation(len(k)); k = k[o]; ga = ga[m][o]; gl = gl[m][o]; X = surf(a[k], l[k], 0.); T = []
+        for i in range(len(k)):
+            if all(((X[i] - X[j]) ** 2).sum() > dx * dx for j in T): T.append(i)
+        k = k[T]; ga = ga[T]; gl = gl[T]; o = R.uniform(-.0015, .0015, len(k)); P.append(pals(tofsar(a[k], l[k], bas(l[k]) + off + o, np.full(len(k), -1.), -.35 * ga + R.uniform(-.1, .1, len(k)), .027, .0150, lean=.38, seed=seed, sprid=.15, ut=(-gl, -ga, np.sqrt(np.clip(RR ** 2 - (off + o - .012) ** 2, 0, None))))))
     return P, e_
 
 
 def make(rig, bodyp):
     setup(); band = lambda l: crown_off(l) * .55 + .004; res = {}
-    front = lambda: [grund(front_e, .017, band, -.012, .090), pals(fur_on(front_e, .017, band, -.012, .090, seed=3)), badge()]
+    front = lambda: [grund(front_e, .017, band, -.012, .090), pals(fur_on(front_e, .017, band, -.012, .090, seed=3)), badge(band, .017)[0]]
     kant = lambda: pals(tofsar(*(lambda n: (np.arange(n) / n * 2 * np.pi, np.full(n, -.004) + .004 * (np.arange(n) % 2), np.full(n, .012), np.full(n, -1.), np.random.default_rng(5).uniform(-.3, .3, n)))(84), .022, .0125, lean=.5, seed=31))  # nederkanten hela varvet
     d, _ = ned(); res['ushanka'] = [kulle()] + front() + [grund(up_e, .015, band, -.014, .155), pals(fur_on(up_e, .015, band, -.012, .152, seed=5)), kant()] + snoren(True); res['ushanka_down'] = [kulle()] + front() + d + snoren(False)
     for nm, L in res.items():
@@ -152,7 +181,8 @@ def make(rig, bodyp):
             if p['n'] is not None: p['n'] = untilt(p['n'], HA, (0, 0, 0))
         tailor.ao(cl, hp, n=12, dist=.05)
         fr = [p for p in L if p['mat'] == 'pals']; sh = [dict(v=p['v'], q=p['q'], n=p['n']) for p in fr]; tailor.ao(sh, [], n=8, dist=.03)
-        for p, s in zip(fr, sh): p['rib'] = .35 + .65 * s['ao']
+        mc = untilt(badge(band, .017)[1][None], HA, HC)[0] + HEAD
+        for p, s in zip(fr, sh): p['rib'] = (.35 + .65 * s['ao']) * (1 - .55 * smooth(MR + .011, MR - .001, np.linalg.norm(p['v'] - mc, axis=1)))  # skugga runt märket
         BR.emit(rig, nm, L, BR.ONE('head'))
     # glasögonen uppskjutna utanpå pälsen
     H = [(p['v'] - HEAD, p['q']) for p in res['ushanka'] if p['mat'] in ('hatt',) or p['cover'].min() == .5 and p['cover'].max() == .5]; H2 = [(p['v'] - HEAD, p['q']) for p in res['ushanka_down'] if p['mat'] == 'hatt' or p['cover'].min() == .5 and p['cover'].max() == .5][:3]
