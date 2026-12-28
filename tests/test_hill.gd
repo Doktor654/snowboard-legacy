@@ -17,6 +17,8 @@ func run() -> void:
 		"racken": await _long_rails()
 		"lagom": await _fair()
 		"koll": _layout()
+		"krasch": await _slams()
+		"sikt": await _sight()
 	if part in MEGA: await _mega(part)
 	neutral()
 
@@ -190,3 +192,77 @@ func grind(id: String, v: float, lag: float) -> Dictionary:
 	await until(func() -> bool: return rider.state != RiderBody.State.AIR, 4.0)
 	out.bail = rider.state == RiderBody.State.BAIL; out.clean = int(land.get("q", 0)) == 0 and not out.bail
 	return out
+
+
+## Ut från läppen i full fart med pop. Ger true när man är i luften
+func _send(id: String, sw := false) -> bool:
+	var k: SnowField.Kicker = main.course.kicker_by_id[id]
+	await at(k.lip - (82.0 if k.lip < 900.0 else 86.0), k.x, 27.5, sw) # samma ansats som jump()
+	var n := 0
+	while -rider.global_position.z < k.lip + 1.0 and n < 1200:
+		n += 1; var s := -rider.global_position.z
+		left(0, -0.8); button(JOY_BUTTON_A, s > k.lip - 0.62 * rider.speed() and s < k.lip - 0.05 * rider.speed())
+		await ticks(1)
+	neutral()
+	return rider.state == RiderBody.State.AIR
+
+
+## Krascher i megafart: högt uppe, precis i nedslaget och strax efter landningen. Kroppen ska hålla, stanna och resa sig i pisten
+func _slams() -> void:
+	var worst := {"bent": 0.0, "apart": 0.0, "under": 0.0, "time": 0.0, "side": 0.0, "lie": 99.0}
+	var up := 0; var n := 0; var round_ := 0; var row := ""
+	for id: String in MEGA:
+		for way: String in ["luft", "nedslag", "efter"]:
+			for f in 3:
+				if not await _send(id, f % 2 == 1): check(false, "%s: kom inte ut i luften" % id); continue
+				rider.ragdoll._rng.seed = f + 1
+				var g := 0
+				while g < 900 and (rider.air_time < 1.2 if way == "luft" else rider.state == RiderBody.State.AIR and rider.land_eta > 0.03): g += 1; await ticks(1)
+				if way == "efter": await secs(0.35)
+				var v := rider.speed(); var from := -rider.global_position.z
+				rider.do_bail("test"); var time := 0.0; var hit := -1.0
+				while rider.state == RiderBody.State.BAIL and time < 12.0:
+					await ticks(1); time += 1.0 / 120.0; _body(worst)
+					if hit < 0.0 and rider.ragdoll.active and rider.ragdoll.center().y - main.field.height(rider.ragdoll.center().x, rider.ragdoll.center().z) < 0.7: hit = time
+				n += 1; up += int(rider.state != RiderBody.State.BAIL); round_ += int(rider.ragdoll.turns >= 1.0)
+				worst.time = maxf(worst.time, time); worst.lie = minf(worst.lie, time - hit)
+				var p := rider.global_position
+				worst.side = maxf(worst.side, absf(p.x - main.field.center(-p.z)) - main.field.half(-p.z))
+				row += "\n    %s %s %.0f m/s: %.1f varv, %.1f s varav %.2f efter nedslaget, %.0f m" % [id, way, v, rider.ragdoll.turns, time, time - hit, -p.z - from]
+				await secs(0.3)
+	print("  krascher:", row)
+	print("  värst: led +%.1f grader, isär %.1f cm, under snön %.1f cm, %.1f s, %.1f m utanför" % [worst.bent, worst.apart * 100.0, worst.under * 100.0, worst.time, worst.side])
+	check(n == 18 and up == n, "reser sig efter varje krasch (%d av %d)" % [up, n])
+	check(worst.lie > 0.5, "ligger kvar minst en halv sekund efter nedslaget (kortast %.2f s)" % worst.lie)
+	check(round_ >= 6, "tomahawk i flera av dem (%d av %d)" % [round_, n])
+	check(worst.bent < 7.0, "lederna håller")
+	check(worst.apart < 0.06, "inget slits isär")
+	check(worst.under < 0.10, "inget under snön")
+
+
+func _body(worst: Dictionary) -> void:
+	var r := rider.ragdoll
+	if not r or not r.active or r.time < 0.01: return
+	for j: String in JointLimits.JOINTS:
+		var d: Array = JointLimits.JOINTS[j]
+		var a: RigidBody3D = r.body[d[0]]; var b: RigidBody3D = r.body[d[1]]
+		worst.bent = maxf(worst.bent, JointLimits.excess(j, a.global_basis.get_rotation_quaternion(), b.global_basis.get_rotation_quaternion()))
+		worst.apart = maxf(worst.apart, (a.global_transform * r._off(d[0]).affine_inverse() * (r._anchor[j][0] as Vector3)).distance_to(b.global_transform * r._off(d[1]).affine_inverse() * (r._anchor[j][1] as Vector3)))
+	for m: String in r.body:
+		var p := (r.body[m] as RigidBody3D).global_position
+		worst.under = maxf(worst.under, main.field.height(p.x, p.z) - p.y)
+
+
+## Ser spelet landningen i tid? Skriver hur länge land_eta är 9 (längre bort än _predict räknar) och hur fel den är sedan
+func _sight() -> void:
+	for id: String in MEGA:
+		check(await _send(id), "%s: i luften" % id)
+		var eta: Array[float] = []; var n := 0
+		while rider.state == RiderBody.State.AIR and n < 900: n += 1; eta.append(rider.land_eta); await ticks(1)
+		var blind := 0; var wrong := 0.0
+		for i in eta.size():
+			if eta[i] > 8.0: blind = i + 1
+			else: wrong = maxf(wrong, absf(eta[i] - (eta.size() - i) / 120.0))
+		print("  %s: %.2f s i luften, blind de första %.2f s, sedan som mest %.2f s fel" % [id, eta.size() / 120.0, blind / 120.0, wrong])
+		check(eta.size() / 120.0 - blind / 120.0 > 3.0, "%s: landningen syns minst 3 s i förväg" % id)
+		check(wrong < 0.15, "%s: landningstiden stämmer" % id)
