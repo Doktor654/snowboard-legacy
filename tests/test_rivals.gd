@@ -45,7 +45,7 @@ func _run(seed_: int) -> void:
 		r.grind_started.connect(func(g: GrindRail) -> void: grinds[g.id] = grinds.get(g.id, 0) + 1)
 		r.bailed.connect(func(c: String) -> void: causes.append("%s %s s%.0f x%.1f" % [r.info.name, c, r.s(), r.global_position.x]))
 		r.recovered.connect(func() -> void: stood[r.info.name] += 1)
-	var still := 0.0; var here := {}; var best := {}; var where := {}
+	var still := 0.0; var here := {}; var best := {}; var where := {}; var from := {}
 	var n := 0; var t0 := Time.get_ticks_usec()
 	while n < 120 * 110 and not rv.list.all(func(r: Rival) -> bool: return r.done):
 		n += 1
@@ -59,8 +59,11 @@ func _run(seed_: int) -> void:
 			if o > maxf(out, 2.0): where[r.info.name] = "s%.0f %.1f m ut, +%.1f, %.0f m/s %s" % [-p.z, o, p.y - h, r.speed(), RiderBody.State.keys()[r.state]]
 			out = maxf(out, o)
 			if r.state == RiderBody.State.BAIL:
-				if p.y - h > maxf(high, 2.5): where[r.info.name + " fall"] = "s%.0f x%.0f %.1f m över, v %s, %.1f s" % [-p.z, p.x, p.y - h, r.velocity.round(), r.time_in_state]
-				high = maxf(high, p.y - h)
+				if not from.has(r): from[r] = p.y
+				var up_ := minf(p.y - h, maxf(p.y - float(from[r]), 0.0) + 2.5) # den som glider ut över ett stup får mycket luft under sig utan att ha kastats uppåt
+				if up_ > maxf(high, 2.5): where[r.info.name + " fall"] = "s%.0f x%.0f %.1f m över, v %s, %.1f s" % [-p.z, p.x, p.y - h, r.velocity.round(), r.time_in_state]
+				high = maxf(high, up_)
+			else: from.erase(r)
 	await until(func() -> bool: return rv.list.all(func(r: Rival) -> bool: return r.state != RiderBody.State.BAIL), 5.0) # två kan krocka precis efter mål
 	for r in rv.list:
 		print("  %-11s %s %.0f s, poäng %d, %d trick, %d fall, s=%.0f" % [r.info.name, "i mål" if r.done else "INTE I MÅL", r.time, r.score(), got[r.info.name], r.bails, r.s()])

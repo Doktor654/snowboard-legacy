@@ -19,6 +19,7 @@ func run() -> void:
 		"platser": await _spots()
 		"karta": _map()
 		"antal": _count()
+		"del": await _parts(float(p[1]), float(p[2]))
 		"film": await _film(float(p[1]), float(p[2]))
 		"tid": await _time(int(p[1]))
 
@@ -141,3 +142,20 @@ func _count() -> void:
 		ter += 1
 		for i in n.mesh.get_surface_count(): tt += (n.mesh.surface_get_arrays(i)[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
 	print("  granar %d i %d nära och %d långa rutor | nät %d med %dk trianglar | mark %d med %dk | räls %d" % [trees, near, far, tiles, tri / 1000, ter, tt / 1000, main.course.rails.size()])
+
+
+## Vad varje del av bilden kostar på Low: del_<s>_<u>
+func _parts(s: float, u: float) -> void:
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED); DisplayServer.window_set_size(Vector2i(1920, 1080)); Game.data.quality = 0; main.atmo.set_quality(0)
+	var vp := get_viewport().get_viewport_rid(); RenderingServer.viewport_set_measure_render_time(vp, true); await at(s, u, 3.0); await secs(0.15); get_tree().paused = true
+	var sets := {"allt": [], "mark": main.terrain.find_children("*", "MeshInstance3D", true, false), "granar": main.scenery.find_children("*", "MultiMeshInstance3D", true, false), "stensno": get_tree().get_nodes_in_group("rock_snow"),
+		"resten": main.scenery.find_children("*", "MeshInstance3D", true, false).filter(func(n: Node) -> bool: return not n.is_in_group("rock_snow"))}
+	for k: String in sets:
+		var was := []
+		for n: Node3D in sets[k]: was.append(n.visible); n.visible = false
+		for i in 5: await get_tree().process_frame
+		var g: Array[float] = []
+		for i in 60: await get_tree().process_frame; g.append(RenderingServer.viewport_get_measured_render_time_gpu(vp))
+		g.sort(); print("  utan %s: gpu %.2f anrop %d tri %dk" % [k, g[15], Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000.0])
+		for i in was.size(): sets[k][i].visible = was[i]
+	get_tree().paused = false

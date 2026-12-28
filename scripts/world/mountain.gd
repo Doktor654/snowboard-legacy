@@ -447,7 +447,7 @@ func _woods() -> void:
 		if s > 948.0 and s < 1165.0 and out <= 3.0:
 			want = 0.62 * smoothstep(948.0, 975.0, s) * (1.0 - smoothstep(1140.0, 1165.0, s))
 			for l in lanes(s):
-				if absf(u - l) < 3.1: want = 0.0
+				if absf(u - l) < (4.6 if l == lanes(s)[0] else 3.1): want = 0.0 # vänster är bredast, där flyger man
 			if s < 1000.0 and absf(u - lerpf(11.0, lanes(s)[2], smoothstep(925.0, 992.0, s))) < 4.6: want = 0.0 # vägen ut ur grottan
 		elif s > SHORE + 6.0: want = 0.6 * smoothstep(SHORE + 6.0, SHORE + 24.0, s) # andra stranden
 		elif out <= 3.0: continue
@@ -463,7 +463,7 @@ func _woods() -> void:
 				for q: Vector2 in taken.get(cell + Vector2i(a - 1, b - 1), []):
 					if q.distance_to(Vector2(x, s)) < gap: near = true
 		if near or _full.any(func(q: Vector3) -> bool: return absf(q.y - s) < q.z and Vector2(q.x - x, q.y - s).length() < q.z): continue
-		if fly.any(func(q: Vector3) -> bool: return s > q.x - 24.0 and s < q.x + q.z and absf(x - q.y) < 5.0): continue
+		if fly.any(func(q: Vector3) -> bool: return s > q.x - 24.0 and s < q.x + q.z and absf(x - q.y) < 6.5): continue
 		if not taken.has(cell): taken[cell] = []
 		taken[cell].append(Vector2(x, s))
 		var mix := hash(Vector2i(int(floorf(x / TREE_CELL)), int(floorf(-s / TREE_CELL)))) % 10; var kind := "tree_a" if mix < 5 else ("tree_b" if mix < 8 else "tree_c") # en sort per ruta: hälften så många ritanrop
