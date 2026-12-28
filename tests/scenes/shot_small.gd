@@ -1,7 +1,8 @@
 extends TestHarness
 ## Smällarna när man slår i sig: samma krascher varje gång, så att gammalt och nytt går att jämföra.
 ## small:mat (och :gata_mat) skriver ut siffror, kan köras --headless. small:film (:gata_film) är för --write-movie, med ljud i filen.
-## small:sida är samma krascher med en kamera bredvid.
+## small:sida är samma krascher med en kamera bredvid. toma i namnet = höga farter (small:toma_film, small:berg_toma_sida ...).
+## RAD=1 skriver ut kroppens bana, FRO=n byter slumpfrö, BARA="snurr 14,träd 15" tar bara de krascherna.
 var side: Camera3D
 var cam_: Camera3D
 var _v := {}
@@ -57,6 +58,7 @@ func _process(_d: float) -> void:
 
 ## En krasch: start gör i ordning, sedan väntar vi på att den händer av sig själv
 func crash(n: String, start: Callable) -> void:
+	if OS.has_environment("BARA") and not n in OS.get_environment("BARA").split(","): return
 	_log.clear(); _speed.clear(); _v.clear(); _spin = 0.0; _up = 0.0; _first = -1.0
 	seed(11)
 	if "_rng" in rider.ragdoll: rider.ragdoll.get("_rng").seed = int(OS.get_environment("FRO")) if OS.has_environment("FRO") else 11
@@ -147,7 +149,6 @@ func run() -> void:
 	side = Camera3D.new(); side.fov = 46; main.add_child(side)
 	await secs(0.5)
 	if part.begins_with("gata"):
-		await crash("in i väggen 16", _into.bind(16.0, 40.0))
 		await crash("räcket", _rail)
 		await crash("snurr 14", _fly.bind(14.0, 1.6, 2.5, 270.0, 0.0, 168.0, -5.0))
 	elif part.contains("toma"):

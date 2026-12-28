@@ -49,7 +49,7 @@ func hit(h: Dictionary, gain: float) -> void:
 
 
 static func volume(s: float) -> float:
-	return clampf(0.16 + 0.80 * s, 0.0, 1.0)
+	return clampf(0.11 + 0.54 * s, 0.0, 0.70) # luft kvar till vind och musik, annars klipper det
 
 
 static func kind(h: Dictionary) -> String:
