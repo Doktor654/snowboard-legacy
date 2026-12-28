@@ -17,7 +17,7 @@ func run() -> void:
 		"svart":
 			check(Atmosphere.night and main.atmo.env.fog_depth_end < 100.0 and main.atmo.env.fog_density == 1.0, "mörkret slukar allt inom hundra meter")
 			check(main.lamp.lamp.spot_range > 90.0, "lampan når längre här")
-			var all := main.atmo.look; check(all.sun_energy + all.env_ambient_light_energy < 0.06, "nästan inget ljus utan lampa")
+			var all: Dictionary = main.atmo.look; check(all.sun_energy + all.env_ambient_light_energy < 0.06, "nästan inget ljus utan lampa")
 			for q in 3: main.atmo.set_quality(q); check(main.atmo.env.fog_enabled, "dimman finns på " + Atmosphere.QUALITY[q].name)
 		"meny": await _meny()
 

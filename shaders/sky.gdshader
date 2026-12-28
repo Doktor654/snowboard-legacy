@@ -43,6 +43,7 @@ float peak(float a, float fi) { return (ridge(a * (2.2 + fi * 0.8) + fi * 5.0, f
 void sky() {
 	vec3 d = EYEDIR;
 	float y = d.y;
+	if (veil_low >= 1.0 && veil_high >= 1.0) { COLOR = veil; } else { // kolmörkt: stjärnor och berg räknas inte i onödan
 	vec3 c = mix(horizon, mid, smoothstep(-0.05, 0.16, y));
 	c = mix(c, zenith, smoothstep(0.10, 0.62, y));
 	float sd = max(dot(d, LIGHT0_DIRECTION), 0.0);
@@ -111,4 +112,5 @@ void sky() {
 	}
 	c = mix(c, veil, mix(veil_low, veil_high, smoothstep(0.0, 0.7, y)));
 	COLOR = c;
+	}
 }
