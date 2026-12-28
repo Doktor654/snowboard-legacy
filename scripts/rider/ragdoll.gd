@@ -27,6 +27,8 @@ const INERTIA := {"hips": Vector3(0.24, 0.24, 0.24), "chest": Vector3(0.50, 0.34
 	"farm": Vector3(0.036, 0.020, 0.036), "thigh": Vector3(0.16, 0.10, 0.16), "shin": Vector3(0.12, 0.08, 0.12), "board": Vector3(0.95, 0.99, 0.09)}
 const MARGIN := 7.0 ## fysiken stannar så här många grader före kroppens gräns
 const MAX_SPIN := 16.0 ## rad/s för armar, ben och huvud
+const BITE := 0.18 ## Så djupt hugger brädans spetsar i snön, meter
+const WEIGHT := 88.2 ## Hela kroppen, kg
 const MAX_CORE := 8.5 ## bålen är tung och välter långsammare
 
 var active := false
@@ -275,6 +277,30 @@ func _meet(dt: float) -> void:
 			return
 
 
+## Brädan är lång och tunn: svänger den fort hinner nosen rakt igenom snön mellan två steg, och sedan sliter fysiken i den.
+## Snön tar emot i spetsarna, på djupet BITE. Stöten verkar där den tar i, så brädan vrids som den ska.
+func _tips(dt: float) -> void:
+	var b: RigidBody3D = body.board; var x := b.global_transform; var m: float = PARTS.board[0]
+	if x.origin.y - field.height(x.origin.x, x.origin.z) > 1.0: return
+	var low := 1.0
+	for z: float in [-0.75, 0.75]:
+		var p := x * Vector3(0, 0.06, z); var h := p.y - field.height(p.x, p.z)
+		low = minf(low, h)
+		if h > 0.5: continue
+		var n := field.normal(p.x, p.z); var r := p - x.origin
+		var vn := (b.linear_velocity + b.angular_velocity.cross(r)).dot(n)
+		var want := -(h * n.y + BITE) / dt if h * n.y > -BITE else minf((-h * n.y - BITE) * 12.0, 3.0)
+		if vn >= want: continue
+		var w := x.basis * ((x.basis.transposed() * r.cross(n)) / (INERTIA.board as Vector3))
+		var j := (want - vn) / (1.0 / m + w.cross(r).dot(n))
+		b.linear_velocity += n * j / m
+		b.angular_velocity = (b.angular_velocity + w * j).limit_length(MAX_SPIN + _whirl)
+		_load += n * j / WEIGHT # räknas in i smällen
+	# Står nosen redan i snön drar marknätet åt fel håll mot lederna, och hela brädan skakar. Då räcker stödet ovan tills den är uppe igen.
+	if low < -0.10: b.collision_mask = 2 | LAYER
+	elif low > -0.03: b.collision_mask = 1 | 2 | LAYER
+
+
 ## Första smällen efter ett långt fall är den hårdaste som finns, vad som än tog i först
 func _from_high(h: Dictionary) -> void:
 	if _fell <= 0.0: return
@@ -368,6 +394,7 @@ func _physics_process(dt: float) -> void:
 				b.linear_velocity -= nrm * (into / dt)
 		elif h < 0.24: # lös snö bromsar det som plöjer i den
 			b.apply_central_force(-b.linear_velocity * b.mass * (0.35 if n == "board" else 1.5))
+	_tips(dt)
 	if deep < -0.05: # hela kroppen lyfts tillsammans, tidigt och lite i taget
 		for n: String in body:
 			(body[n] as RigidBody3D).global_position.y += -deep - 0.04
