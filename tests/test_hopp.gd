@@ -40,7 +40,23 @@ func sample() -> Dictionary:
 	return o
 
 
+## De andra åkarna: hur mycket ändras lutningen på en bild när de lämnar snön
+var _others := {}
+var _jump := [0.0, ""]
+var _hops := 0
+func _watch_others(dt: float) -> void:
+	for r: Rival in main.rivals.list:
+		r.vis.show_me = true; r.vis._acc = dt; r.vis.refresh()
+		var b := r.vis.global_basis.orthonormalized(); var v := r.velocity; v.y = 0.0
+		var a := side(b.y, v.normalized() if v.length() > 2.0 else RiderBody.yaw_dir(r.heading))
+		if _others.has(r) and _others[r][0] == RiderBody.State.GROUND and r.state == RiderBody.State.AIR and absf(r._lean0) > 0.15:
+			_hops += 1
+			if absf(a - _others[r][1]) > _jump[0]: _jump = [absf(a - _others[r][1]), r.info.name]
+		_others[r] = [r.state, a]
+
+
 func _process(dt: float) -> void:
+	if main and part == "andra" and main.rivals.list.size() > 0: _watch_others(dt); return
 	if not _on or main == null or main.vis == null: return
 	_t += dt
 	var o := sample(); o.t = _t; o.dt = dt
@@ -167,6 +183,10 @@ func run() -> void:
 		await hop("nerlagd", {"v": 14.0, "x0": 0.9, "lay": true, "before": 0.8})
 		await hop("revert", {"v": 12.0, "revert": true, "hold": 0.05})
 		await hop("revert i sväng", {"v": 12.0, "x0": 0.5, "revert": true, "hold": 0.05})
+	if part == "andra":
+		await at(-10.0, 0.0); main.rivals.start(8, true); await secs(0.3); main.rivals.go(); await secs(30.0)
+		print("  %d hopp ur svängar" % _hops)
+		check(_hops > 10 and _jump[0] < 6.0, "de andra åkarna slår inte heller över i avstampet (värst %.1f grader på en bild, %s)" % _jump)
 	if part == "svep": # hur slutar det i alla möjliga små hopp
 		for v: float in [6.0, 12.0, 20.0]: for h: float in [0.05, 0.12, 0.3, 0.6]:
 			var line := "  svep v%.0f A%.2f:" % [v, h]
