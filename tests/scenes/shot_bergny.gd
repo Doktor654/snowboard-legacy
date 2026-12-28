@@ -50,6 +50,7 @@ const SPOTS := [
 	["kuddar", Vector3(-6, 2.5, 512), Vector3(-16, 1.5, 488), 60.0], ["ravin", Vector3(20, 14, 590), Vector3(-8, -2, 690), 60.0], ["stock_b", Vector3(-15, 3, 690), Vector3(-21, 0, 660), 60.0],
 	["klippan", Vector3(-4, 4, 902), Vector3(-10, 9, 862), 66.0], ["klippan2", Vector3(24, 6, 925), Vector3(-10, 8, 864), 55.0], ["skog", Vector3(-11, 2.6, 1064), Vector3(-17, 3, 1034), 62.0],
 	["glantan", Vector3(-3, 3, 1162), Vector3(-17, 3, 1134), 60.0], ["stugan", Vector3(12, 5, 1250), Vector3(-8, 4, 1218), 62.0], ["sista", Vector3(8, 4, 1322), Vector3(-13, 4, 1290), 60.0],
+	["kron", Vector3(-12, 9, 876), Vector3(-22, 14, 864), 60.0], ["kron2", Vector3(-3, 12, 872), Vector3(6, 13, 865), 60.0],
 	["sjon", Vector3(4, 7, 1340), Vector3(-4, 0, 1450), 62.0], ["is", Vector3(12, 2, 1400), Vector3(-10, 1, 1440), 62.0], ["start", Vector3(10, 4, -14), Vector3(-6, 0, 20), 62.0]]
 
 func _spots() -> void:

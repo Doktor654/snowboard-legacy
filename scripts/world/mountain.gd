@@ -159,7 +159,7 @@ func _cliff(c: SnowField.Cliff) -> void:
 	var line := func(t: float) -> Array:
 		var e := c.edge(t); var x := field.center(c.s) + t
 		return [Vector3(x, field.height(x, -(e - 0.12)), -(e - 0.05)), field.height(x, -(e + c.run_at(t) + 0.8)) - 0.6]
-	_blocks(line, u, end, Vector3.FORWARD, c.fall, 0.5); _edges(line, u, end, Vector3.FORWARD, c.fall); snow_.cornice(field, c, u, end)
+	_blocks(line, u, end, Vector3.FORWARD, c.fall, 0.5); _edges(line, u, end, Vector3.FORWARD, c.fall); snow_.cornice(field, c, u, end, 0.8 * clampf(c.fall / 7.0, 0.42, 1.0))
 
 
 ## Hyllan under en driva, och stenar som sticker upp vid sidan så att man ser den uppifrån
@@ -168,7 +168,7 @@ func _drift(d: SnowField.Drift) -> void:
 	var line := func(t: float) -> Array:
 		var e := d.edge(t); var x := field.center(e) + t
 		return [Vector3(x, field.height(x, -(e - 0.12)), -(e - 0.05)), field.height(x, -(e + d.run_() + 0.8)) - 0.5]
-	_blocks(line, a, b, Vector3.FORWARD, fall, d.run_()); _edges(line, a, b, Vector3.FORWARD, fall); snow_.cornice(field, d, a, b)
+	_blocks(line, a, b, Vector3.FORWARD, fall, d.run_()); _edges(line, a, b, Vector3.FORWARD, fall); snow_.cornice(field, d, a, b, 0.5 * clampf(fall / 7.0, 0.42, 1.0))
 	if fall < 2.6: return
 	var r := clampf(fall * 0.26, 0.8, 1.9)
 	for q: Array in [[d.u + d.r - d.soft * 0.10, 0.6, 1.0], [d.u + d.r - d.soft * 0.45, 2.6, 0.62], [d.u + d.r + 0.4, -2.2, 0.55]]:
