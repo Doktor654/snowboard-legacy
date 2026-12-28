@@ -208,7 +208,12 @@ func _send(id: String, sw := false) -> bool:
 
 
 ## Krascher i megafart: högt uppe, precis i nedslaget och strax efter landningen. Kroppen ska hålla, stanna och resa sig i pisten
+var _worst := {}
+var _hard := 0.0 ## Hårdaste smällen i kraschen
+
+
 func _slams() -> void:
+	rider.slammed.connect(func(h: Dictionary) -> void: _hard = maxf(_hard, h.size))
 	var worst := {"bent": 0.0, "apart": 0.0, "under": 0.0, "time": 0.0, "side": 0.0, "lie": 99.0}
 	var up := 0; var n := 0; var round_ := 0; var row := ""
 	for id: String in MEGA:
@@ -220,6 +225,7 @@ func _slams() -> void:
 				while g < 900 and (rider.air_time < 1.2 if way == "luft" else rider.state == RiderBody.State.AIR and rider.land_eta > 0.03): g += 1; await ticks(1)
 				if way == "efter": await secs(0.35)
 				var v := rider.speed(); var from := -rider.global_position.z
+				_worst.clear(); _hard = 0.0
 				rider.do_bail("test"); var time := 0.0; var hit := -1.0
 				while rider.state == RiderBody.State.BAIL and time < 12.0:
 					await ticks(1); time += 1.0 / 120.0; _body(worst)
@@ -229,6 +235,8 @@ func _slams() -> void:
 				var p := rider.global_position
 				worst.side = maxf(worst.side, absf(p.x - main.field.center(-p.z)) - main.field.half(-p.z))
 				row += "\n    %s %s %.0f m/s: %.1f varv, %.1f s varav %.2f efter nedslaget, %.0f m" % [id, way, v, rider.ragdoll.turns, time, time - hit, -p.z - from]
+				row += " | hårdast %.2f" % _hard
+				for k: String in _worst: row += " | %s %.2f %s t%.2f, %d steg över" % ([k] + _worst[k])
 				await secs(0.3)
 	print("  krascher:", row)
 	print("  värst: led +%.1f grader, isär %.1f cm, under snön %.1f cm, %.1f s, %.1f m utanför" % [worst.bent, worst.apart * 100.0, worst.under * 100.0, worst.time, worst.side])
@@ -243,14 +251,26 @@ func _slams() -> void:
 func _body(worst: Dictionary) -> void:
 	var r := rider.ragdoll
 	if not r or not r.active or r.time < 0.01: return
+	var was: Dictionary = worst.duplicate()
+	for k: String in ["bent", "apart", "under"]: worst[k] = 0.0
+	var at := {}
 	for j: String in JointLimits.JOINTS:
 		var d: Array = JointLimits.JOINTS[j]
 		var a: RigidBody3D = r.body[d[0]]; var b: RigidBody3D = r.body[d[1]]
+		var b0: float = worst.bent; var a0: float = worst.apart
 		worst.bent = maxf(worst.bent, JointLimits.excess(j, a.global_basis.get_rotation_quaternion(), b.global_basis.get_rotation_quaternion()))
 		worst.apart = maxf(worst.apart, (a.global_transform * r._off(d[0]).affine_inverse() * (r._anchor[j][0] as Vector3)).distance_to(b.global_transform * r._off(d[1]).affine_inverse() * (r._anchor[j][1] as Vector3)))
+		if worst.bent > b0: at.bent = j
+		if worst.apart > a0: at.apart = j
 	for m: String in r.body:
 		var p := (r.body[m] as RigidBody3D).global_position
+		if main.field.height(p.x, p.z) - p.y > worst.under: at.under = m
 		worst.under = maxf(worst.under, main.field.height(p.x, p.z) - p.y)
+	for k: String in ["bent", "apart", "under"]: # värst i just den här kraschen: storlek, var, när och hur många steg över gränsen
+		var w: Array = _worst.get_or_add(k, [0.0, "", 0.0, 0])
+		if worst[k] > w[0]: w[0] = worst[k]; w[1] = at.get(k, ""); w[2] = r.time
+		w[3] += int(worst[k] > {"bent": 7.0, "apart": 0.06, "under": 0.10}[k])
+		worst[k] = maxf(worst[k], was[k])
 
 
 ## Ser spelet landningen i tid? Skriver hur länge land_eta är 9 (längre bort än _predict räknar) och hur fel den är sedan
