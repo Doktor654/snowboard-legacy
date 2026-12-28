@@ -77,7 +77,7 @@ func setup(r: RiderBody, t: Terrain, v: RiderVisual) -> void:
 	fm.initial_velocity_min = 0.2; fm.initial_velocity_max = 0.8
 	_flakes.amount_ratio = 1.0
 	r.landed.connect(_on_land)
-	r.bailed.connect(func(_c: String) -> void: if r.near_snow(): _puff(clampf(r.bail_from.length() / 40.0, 0.1, 0.45))) # kanten hugger, resten kommer med slam()
+	r.bailed.connect(func(_c: String) -> void: if r.near_snow(): _puff(clampf(r.bail_from.length() / 40.0, 0.1, 0.45) * (1.0 - 0.8 * smoothstep(28.0, 44.0, r.bail_from.length())))) # kanten hugger, resten kommer med slam()
 	r.slammed.connect(slam)
 	r.reverted.connect(func() -> void: _puff(0.35))
 	r.teleported.connect(func() -> void: _joint = {}; _last = Vector3.INF; _burst_t = 0.0)
@@ -365,12 +365,13 @@ func slam(h: Dictionary) -> void:
 		var with := rider.ragdoll.velocity() * 1.45
 		if with.length() > v.length(): v = with
 		_puff(0.22)
+	var both := 0.4 if _burst_t > 0.0 else 1.0 # kantens moln hänger redan i luften: två på varandra gömmer kroppen
 	_slam_i = 5 - _slam_i
 	_feed(_bursts[_slam_i], at, way * lerpf(0.2, 0.5, a), Vector2(-1, 1), n, v * 0.62, way.cross(n), Vector2(1.6 + 1.6 * a, 2.2 + 5.4 * h.size), Vector2(0.6, 1.0 + 4.2 * h.size), 0.5) # ut åt sidorna: kroppen ska synas i mitten
 	for k: String in _bursts[_slam_i]:
 		var p: GPUParticles3D = _bursts[_slam_i][k]
 		_path(p, at, at)
-		p.amount_ratio = lerpf(0.10, 1.0, a) * (0.35 * thin if k == "haze" else 0.4 + 0.6 * thin) * (0.5 if hard else 1.0)
+		p.amount_ratio = lerpf(0.10, 1.0, a) * (0.35 * thin if k == "haze" else 0.4 + 0.6 * thin) * (0.5 if hard else 1.0) * both
 		p.seed += 7
 		p.restart()
 	if hard or a < 0.25 or h.way == "limbs": return
