@@ -133,7 +133,7 @@ func _blocks(line: Callable, t0: float, t1: float, to: Vector3, fall: float, run
 			if b == 0: continue # krönet får vallen i _edges, en enda sammanhängande kant
 			_quad_to(m, top[0] - back, top[0], top[1], top[1] - back, Vector3.UP, tone); _quad_to(m, top[1] - back, top[1], top[2], top[2] - back, Vector3.UP, tone); _quad_to(m, top[2] - back, top[2], top[3], top[3] - back, Vector3.UP, tone)
 			var fat := rng.randf_range(0.62, 0.95) * size
-			snow_.shelf(top.map(func(q: Vector3) -> Vector3: return q - to * fat * 0.75), fat, to)
+			snow_.shelf([top[0] - to * fat * 0.75, (top[1] + top[2]) * 0.5 - to * fat * 0.75, top[3] - to * fat * 0.75], fat, to)
 
 
 func _quad_to(m: TownMesh, a: Vector3, b: Vector3, c: Vector3, d: Vector3, to: Vector3, col: Color) -> void:
@@ -213,7 +213,7 @@ func _crags() -> void:
 				return [Vector3(x, g + h * pow(maxf(sin(PI * f), 0.0), 0.55) * (0.86 + 0.14 * sin(t * 0.7 + seed_)), -q), minf(g, field.height(x + to.x * 2.5, -q + to.z * 2.5)) - 0.6]
 			if absf((line.call(long)[0] as Vector3).x) > 92.0: continue
 			_blocks(line, 0.0, long, to, h, 0.0); _edges(line, 0.0, long, to, h)
-			var crest := []; for i in 7: crest.append((line.call(long * i / 6.0)[0] as Vector3) + to * 0.15)
+			var crest := []; for i in 5: crest.append((line.call(long * i / 4.0)[0] as Vector3) + to * 0.15)
 			snow_.shelf(crest, clampf(h * 0.13, 0.4, 0.8), to)
 			var rows: Array[Array] = [[], [], [], []]; var n := maxi(4, int(long / 1.8)); var m := _tile(s0)
 			for i in n + 1: # snön från krönet och in i backen bakom
@@ -224,7 +224,7 @@ func _crags() -> void:
 				_full.append(Vector3(p.x, -p.z, 2.6)); _full.append(Vector3(p.lerp(e, 0.5).x, -p.lerp(e, 0.5).z, 2.2))
 				if out < 13.0 and i < n: solid(p + to * -0.8 + Vector3.DOWN * (h + 0.5), Vector3(2.0, h + 0.4, long / n + 0.6))
 			_sheet(m, rows, true)
-			for i in rng.randi_range(1, 3): # block som ramlat ner nedanför
+			for i in rng.randi_range(0, 2): # block som ramlat ner nedanför
 				var p: Vector3 = line.call(long * rng.randf())[0] + to * rng.randf_range(2.6, 5.0); var k := rng.randf_range(0.5, 1.3)
 				if absf(p.x - field.center(-p.z)) < field.half(-p.z) + 3.5: continue
 				p.y = field.height(p.x, p.z) + k * 0.1; rock(p, Vector3(k, k * 0.85, k * 1.1)); _full.append(Vector3(p.x, -p.z, k + 1.0))
@@ -233,8 +233,8 @@ func _crags() -> void:
 
 ## Lösa block längs åsarna, alltid utanför åket
 func _outcrops() -> void:
-	for i in 90:
-		var s := rng.randf_range(-40.0, field.length + 20.0); var side := -1.0 if rng.randf() < 0.5 else 1.0
+	for i in 70:
+		var s := rng.randf_range(-40.0, field.length - 60.0); var side := -1.0 if rng.randf() < 0.5 else 1.0
 		var out := 5.0 + pow(rng.randf(), 0.8) * 46.0
 		var u := side * (field.half(s) + out)
 		if absf(field.center(s) + u) > 94.0 or s > field.ice.x - 20.0 and out < 14.0: continue
@@ -441,16 +441,16 @@ func _woods() -> void:
 		if o is SnowField.Drift: fly.append(Vector3(o.s, field.center(o.s) + o.u, 80.0))
 	for r in course.rails: fly.append(Vector3(-r.points[-1].z, r.points[-1].x, 38.0)) # och av från stockarna
 	for i in 6400:
-		var s := rng.randf_range(215.0, field.length + 145.0)
+		var s := rng.randf_range(250.0, field.length + 112.0)
 		var u := rng.randf_range(-92.0, 92.0); var half_ := field.half(s); var out := absf(u) - half_
 		var want := 0.0 # hur tät skogen är här
-		if out > 3.0: want = lerpf(lerpf(0.03, 0.10, smoothstep(215.0, 400.0, s)), 0.75, smoothstep(560.0, 960.0, s))
+		if out > 3.0: want = lerpf(lerpf(0.03, 0.10, smoothstep(215.0, 400.0, s)), 0.66, smoothstep(560.0, 960.0, s))
 		if s > 948.0 and s < 1165.0 and out <= 3.0:
 			want = 0.62 * smoothstep(948.0, 975.0, s) * (1.0 - smoothstep(1140.0, 1165.0, s))
 			for l in lanes(s):
 				if absf(u - l) < 3.1: want = 0.0
 			if s < 1000.0 and absf(u - lerpf(11.0, lanes(s)[2], smoothstep(925.0, 992.0, s))) < 4.6: want = 0.0 # vägen ut ur grottan
-		elif s > SHORE + 6.0: want = 0.85 * smoothstep(SHORE + 6.0, SHORE + 24.0, s) # andra stranden
+		elif s > SHORE + 6.0: want = 0.6 * smoothstep(SHORE + 6.0, SHORE + 24.0, s) # andra stranden
 		elif out <= 3.0: continue
 		if s > field.ice.x - 12.0 and s < SHORE + 6.0 and out < 6.0 or rng.randf() > want: continue
 		if absf(s - cabin - 8.0) < 26.0 and absf(u + 4.0) < 16.0: continue

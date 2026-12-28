@@ -129,10 +129,12 @@ func _count() -> void:
 		if n.is_in_group("tree_near"): near += 1; trees += n.multimesh.instance_count
 		if n.is_in_group("tree_far"): far += 1
 	for n: MeshInstance3D in main.scenery.find_children("*", "MeshInstance3D", true, false):
+		if n.mesh == null: continue
 		tiles += n.mesh.get_surface_count()
 		for i in n.mesh.get_surface_count(): tri += (n.mesh.surface_get_arrays(i)[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
 	var ter := 0; var tt := 0
 	for n: MeshInstance3D in main.terrain.find_children("*", "MeshInstance3D", true, false):
+		if n.mesh == null: continue
 		ter += 1
 		for i in n.mesh.get_surface_count(): tt += (n.mesh.surface_get_arrays(i)[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
 	print("  granar %d i %d nära och %d långa rutor | nät %d med %dk trianglar | mark %d med %dk | räls %d" % [trees, near, far, tiles, tri / 1000, ter, tt / 1000, main.course.rails.size()])
