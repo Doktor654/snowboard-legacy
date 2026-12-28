@@ -222,6 +222,9 @@ func _fish_at(s: Shot, t: float, k: float) -> Vector3:
 	var c := p + (r * s.side * s.off + f * lerpf(s.lead.x, s.lead.y, u)) * k
 	var h := maxf(0.0, p.y - course.field.height(p.x, p.z))
 	c.y = maxf(p.y - 0.25 - 0.40 * minf(h, 3.0), floor_(c) + 0.30)
+	if course.field.deep > 0.0:
+		for i in 3: # ut över en kant faller kameran mjukt, den följer inte väggen rakt ner
+			var b := 0.05 * (i + 1); c.y = maxf(c.y, floor_(c - (p - _look(_soft, t - b))) + 0.30 - 12.0 * b)
 	return c
 
 

@@ -73,13 +73,22 @@ class Drift extends Shape:
 	var up := 0.0; var back := 20.0 ## ryggens höjd och längd
 	var kick := 2.0; var ramp := 12.0 ## sparken: höjd och längd
 	var bow := 1.2; var soft := 4.0 ## så mycket böjer sig kanten bakåt i sidorna, och så breda är flankerna
+	var skew := 0.0 ## -1..1: vinden kom snett. Den ena axeln är längre, lägre och mer bakåtböjd än den andra. Mitten, där man åker, är orörd
 	func edge(u_: float) -> float:
-		var b := minf(absf(u_ - u) / r, 1.0)
-		return s - bow * b * b + 0.4 * sin(u_ * 0.9 + s) * smoothstep(0.25, 0.7, b)
-	## 1 på ryggen, 0 utanför flankerna
+		var d := u_ - u; var b := clampf((absf(d) - 1.5) / maxf(r - 1.5, 1.0), 0.0, 1.4)
+		return s - bow * (1.25 + 0.75 * skew * signf(d)) * b * b + 0.55 * sin(u_ * 0.9 + s) * smoothstep(0.15, 0.7, b)
+	## Så långt ut når ryggen på den sidan. Läsidan är lång och låg, vindsidan kort och brant
+	func far(dir: float) -> float:
+		var lim := r if dir > 0.0 else l
+		return lim if lim > 20.0 else lim * (1.15 + 0.55 * skew * dir)
+	## 1 mitt på ryggen, 0 utanför: ett rundat, snett krön som flyter ut i backen, inte en plan platta
 	func side(u_: float) -> float:
-		var d := u_ - u; var lim := r if d > 0.0 else l
-		return 1.0 - smoothstep(maxf(lim - soft, 0.5), lim, absf(d))
+		var d := u_ - u; var q := absf(d); var dir := signf(d); var lim := far(dir)
+		if q >= lim: return 0.0
+		var wave := 0.05 * sin(q * 0.72 + s) * smoothstep(2.0, 5.0, q)
+		if lim > 20.0: return (1.0 - smoothstep(lim - soft, lim, q)) * (1.0 - smoothstep(2.5, 9.0, q) * 0.12 + wave)
+		var k := clampf((q - 1.8) / (lim - 1.8), 0.0, 1.0)
+		return clampf(1.0 - pow(k, 1.55 - 0.35 * skew * dir) + wave * (1.0 - k), 0.0, 1.0) * (1.0 - smoothstep(0.6, 1.0, k))
 	func run_() -> float: return 0.45
 	var fall: float: ## Så hög är kanten
 		get: return up + kick
@@ -273,7 +282,7 @@ func heights(xs: PackedFloat32Array, s: float, dx := 0.0) -> PackedFloat32Array:
 func _wild(x: float, s: float, e: float) -> float:
 	var calm := (1.0 - smoothstep(ice.x - 60.0, ice.x, s)) * smoothstep(20.0, 80.0, s)
 	var y := swell * calm * (sin(s * 0.105 + x * 0.05) * sin(x * 0.085 - s * 0.021 + 1.0) + 0.45 * sin(s * 0.21 - x * 0.13))
-	if e > 0.0: y += smoothstep(4.0, 34.0, e) * 3.6 * (sin(s * 0.083 + x * 0.07) + 0.6 * sin(s * 0.19 - x * 0.11) + 1.0)
+	if e > 0.0: y += smoothstep(4.0, 34.0, e) * 3.6 * ((sin(s * 0.083 + x * 0.07) + 0.6 * sin(s * 0.19 - x * 0.11)) * lerpf(0.2, 1.0, 1.0 - smoothstep(ice.x - 90.0, ice.x - 20.0, s)) + 1.0) # vid sjön är sidorna släta, annars lyser enstaka knölar till i skuggan
 	return y
 
 

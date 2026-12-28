@@ -164,38 +164,42 @@ func _cliff(c: SnowField.Cliff) -> void:
 
 ## Hyllan under en driva, och stenar som sticker upp vid sidan så att man ser den uppifrån
 func _drift(d: SnowField.Drift) -> void:
-	var half_ := field.half(d.s); var a := maxf(d.u - d.l + d.soft * 0.3, -half_ - 22.0); var b := d.u + d.r - d.soft * 0.35; var fall := d.up + d.kick
+	var half_ := field.half(d.s); var a := maxf(d.u - d.far(-1.0) * 0.94, -half_ - 22.0); var b := d.u + d.far(1.0) * 0.94; var fall := d.up + d.kick
 	var line := func(t: float) -> Array:
 		var e := d.edge(t); var x := field.center(e) + t
 		return [Vector3(x, field.height(x, -(e - 0.12)), -(e - 0.05)), field.height(x, -(e + d.run_() + 0.8)) - 0.5]
 	_blocks(line, a, b, Vector3.FORWARD, fall, d.run_()); _edges(line, a, b, Vector3.FORWARD, fall); snow_.cornice(field, d, a, b, 0.5 * clampf(fall / 7.0, 0.42, 1.0))
-	if fall < 2.6: return
+	if fall < 2.2: return
 	var r := clampf(fall * 0.26, 0.8, 1.9)
-	for q: Array in [[d.u + d.r - d.soft * 0.10, 0.6, 1.0], [d.u + d.r - d.soft * 0.45, 2.6, 0.62], [d.u + d.r + 0.4, -2.2, 0.55]]:
-		var s: float = d.s + q[1]; var k: float = r * q[2]; var p := spot(q[0], s, k * 0.15); rock(p, Vector3(k, k * 0.95, k)); _full.append(Vector3(p.x, s, k + 1.5))
+	var dir := 1.0 if d.l > 20.0 or d.skew < 0.0 else -1.0 # stenen sticker fram på den branta sidan
+	var end := d.far(dir)
+	for q: Array in [[end * 0.80, 0.5, 1.0], [end * 0.62, 2.4, 0.6], [end * 0.98, -2.0, 0.5]]:
+		var s: float = d.edge(d.u + dir * q[0]) + q[1]; var k: float = r * q[2]; var p := spot(d.u + dir * q[0], s, k * 0.05); rock(p, Vector3(k * 1.15, k * 0.95, k)); _full.append(Vector3(p.x, s, k + 1.5))
 
 
 ## Stenen under kudden sticker fram på framsidan
 func _pillow(p: SnowField.Pillow) -> void:
 	if p.h < 1.9: return
-	var m := _tile(p.s); const K := 9; var last: Array[Vector3] = []
-	for i in K + 1: # en bred stenyta under snölocket, från sida till sida
-		var a := lerpf(-1.12, 1.12, float(i) / K); var out := p.front * (cos(a) * 0.97 + 0.10); var b := sin(a) * p.w * 0.95
-		var foot := field.height(field.center(p.s) + p.u + b, -(p.s + out + 0.5)); var h := p.h * (0.62 + rng.randf_range(-0.10, 0.12)) * cos(a * 1.36)
-		var x := field.center(p.s) + p.u + b; var col: Array[Vector3] = []
-		for j in 4:
-			var t := j / 3.0
-			col.append(Vector3(x + rng.randf_range(-0.2, 0.2), foot + lerpf(h, -0.5, t), -(p.s + out * lerpf(0.80, 1.0, t) + rng.randf_range(0.0, 0.35) + 0.12 * t)))
-		if last.size():
-			var tone := _stone()
-			for j in 3: m.tri(last[j], col[j + 1], last[j + 1], tone); m.tri(last[j], col[j], col[j + 1], tone.darkened(0.14))
-		last = col
+	var m := _tile(p.s); var c := field.center(p.s) + p.u; var a := -1.05 + rng.randf_range(0.0, 0.2)
+	while a < 0.85: # stora block under snölocket, samma som i klipporna
+		var a1 := minf(a + rng.randf_range(0.24, 0.52), 1.05); var out := rng.randf_range(0.0, 0.7); var tall := rng.randf_range(0.42, 0.78); var lean := rng.randf_range(-0.16, 0.16); var tone := _stone().darkened(rng.randf() * 0.08)
+		var top: Array[Vector3] = []; var low: Array[Vector3] = []; var cut := [0.0, rng.randf_range(0.22, 0.42), rng.randf_range(0.58, 0.80), 1.0]
+		for i in 4:
+			for row in 2:
+				var q := lerpf(a, a1, cut[i] if row else lerpf(0.10, 0.88, cut[i])); var b := sin(q) * p.w * 0.95; var o := p.front * (cos(q) * 0.97 + 0.10)
+				var f := o * (1.0 if row else 0.82) + out + (0.18 if i in [1, 2] else 0.0); var foot := field.height(c + b, -(p.s + o + 0.5))
+				(low if row else top).append(Vector3(c + b, foot - 0.5 if row else foot + p.h * (tall + lean * (cut[i] - 0.5) * 2.0) * maxf(cos(q * 1.36), 0.12), -(p.s + f)))
+		var to := Vector3(sin((a + a1) * 0.5) * 0.7, 0, -1).normalized()
+		for i in 3: _quad_to(m, low[i], low[i + 1], top[i + 1], top[i], to, tone.darkened([0.0, 0.10, 0.22][i]))
+		_quad_to(m, low[0] + Vector3.BACK * 1.2, low[0], top[0], top[0] + Vector3.BACK * 1.2, Vector3.LEFT, tone.lightened(0.05)); _quad_to(m, low[3], low[3] + Vector3.BACK * 1.2, top[3] + Vector3.BACK * 1.2, top[3], Vector3.RIGHT, tone.darkened(0.30))
+		for i in 3: _quad_to(m, top[i] + Vector3.BACK * 1.2, top[i], top[i + 1], top[i + 1] + Vector3.BACK * 1.2, Vector3.UP, tone)
+		snow_.shelf(top, 1.1, to); a = a1 - 0.03
 
 
 ## Hällar i dalsidorna: långa bergväggar i skikt som vetter ner mot åket, med backens snö ovanpå. Alltid utanför kanterna.
 func _crags() -> void:
 	var s := -26.0
-	while s < field.ice.x - 10.0:
+	while s < field.ice.x - 130.0: # vid sjön ligger bara snö och skog
 		for side: float in [-1.0, 1.0]:
 			if rng.randf() < 0.22: continue
 			var h := rng.randf_range(2.6, 7.5) * (0.8 if s > 940.0 else 1.0); var long := h * rng.randf_range(1.9, 3.2); var s0 := s + rng.randf_range(0.0, 24.0)
@@ -205,11 +209,11 @@ func _crags() -> void:
 			var rise := field.height(gx + side * 7.0, -gs) - field.height(gx, -gs)
 			if rise < 3.0: continue
 			h = minf(h, rise * 0.75)
-			var to := Vector3(-side, 0, -rng.randf_range(0.25, 0.75)).normalized(); var seed_ := rng.randf() * 9.0
+			var to := Vector3(-side, 0, -rng.randf_range(0.10, 0.45)).normalized(); var seed_ := rng.randf() * 9.0
 			var line := func(t: float) -> Array:
 				var q := s0 + t; var x := field.center(s0) + side * (field.half(s0) + out + t * to.z / -absf(to.x))
 				var g := field.height(x, -q); var f := t / long
-				return [Vector3(x, g + h * pow(maxf(sin(PI * f), 0.0), 0.55) * (0.86 + 0.14 * sin(t * 0.7 + seed_)), -q), minf(g, field.height(x + to.x * 2.5, -q + to.z * 2.5)) - 0.6]
+				return [Vector3(x, g + h * smoothstep(0.0, 0.62, f) * (1.0 - smoothstep(0.80, 1.0, f) * 0.85) * (0.86 + 0.14 * sin(t * 0.7 + seed_)), -q), minf(g, field.height(x + to.x * 2.5, -q + to.z * 2.5)) - 0.6]
 			if absf((line.call(long)[0] as Vector3).x) > 92.0: continue
 			if field.shapes.any(func(o: SnowField.Shape) -> bool: return (o is SnowField.Cliff or o is SnowField.Drift and side < 0.0 and o.l > 20.0) and o.s > s0 - 18.0 and o.s < s0 + long + 8.0): continue # inte in i en annan klippvägg
 			_blocks(line, 0.0, long, to, h, 0.0); _edges(line, 0.0, long, to, h)

@@ -19,6 +19,7 @@ func run() -> void:
 		"platser": await _spots()
 		"karta": _map()
 		"antal": _count()
+		"sol": _sunny(int(p[1]), int(p[2]), int(p[3]))
 		"del": await _parts(float(p[1]), float(p[2]))
 		"film": await _film(float(p[1]), float(p[2]))
 		"tid": await _time(int(p[1]))
@@ -52,6 +53,8 @@ const SPOTS := [
 	["klippan", Vector3(-4, 4, 902), Vector3(-10, 9, 862), 66.0], ["klippan2", Vector3(24, 6, 925), Vector3(-10, 8, 864), 55.0], ["skog", Vector3(-11, 2.6, 1064), Vector3(-17, 3, 1034), 62.0],
 	["glantan", Vector3(-3, 3, 1162), Vector3(-17, 3, 1134), 60.0], ["stugan", Vector3(12, 5, 1250), Vector3(-8, 4, 1218), 62.0], ["sista", Vector3(8, 4, 1322), Vector3(-13, 4, 1290), 60.0],
 	["kron", Vector3(-12, 9, 876), Vector3(-22, 14, 864), 60.0], ["kron2", Vector3(-3, 12, 872), Vector3(6, 13, 865), 60.0],
+	["lapp1", Vector3(-15, 3, 1008), Vector3(-17, 2, 1034), 60.0], ["lapp2", Vector3(-15, 3, 1104), Vector3(-16, 3, 1134), 60.0], ["lapp3", Vector3(-10, 4, 1252), Vector3(-13, 3, 1290), 60.0], ["lapp4", Vector3(-20, 3, 922), Vector3(-20, 2, 945), 60.0],
+	["kudde2", Vector3(-1, 4, 528), Vector3(-10, 1, 512), 60.0], ["lapp5", Vector3(-14, 3, 24), Vector3(-13, 1, 45), 60.0], ["lapp6", Vector3(-4, 3, 1062), Vector3(-17, 2, 1036), 60.0],
 	["sjon", Vector3(4, 7, 1340), Vector3(-4, 0, 1450), 62.0], ["is", Vector3(12, 2, 1400), Vector3(-10, 1, 1440), 62.0], ["start", Vector3(10, 4, -14), Vector3(-6, 0, 20), 62.0]]
 
 func _spots() -> void:
@@ -159,3 +162,13 @@ func _parts(s: float, u: float) -> void:
 		g.sort(); print("  utan %s: gpu %.2f anrop %d tri %dk" % [k, g[15], Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000.0])
 		for i in was.size(): sets[k][i].visible = was[i]
 	get_tree().paused = false
+
+
+## Var marken är solbelyst (#), i strykljus (+) eller i egen skugga (.): sol_<från>_<till>_<u i mitten>
+func _sunny(a: int, b: int, mid: int) -> void:
+	var f: SnowField = main.field; var sun := Atmosphere.sun_dir()
+	for s in range(a, b, 4):
+		var r := ""
+		for u in range(mid - 30, mid + 31, 2):
+			var x := f.center(s) + u; var d := absf(f.normal(x, -s).dot(sun)); r += "#" if d > 0.30 else ("+" if d > 0.2 else ".")
+		print("  s%d %s" % [s, r])

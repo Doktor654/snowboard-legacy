@@ -27,9 +27,9 @@ drifts = [{"id": "drivan", "s": 45.4, "u": -13, "l": 8, "r": 8, "up": 0.5, "back
           {"id": "storstupet", "s": 858.4, "u": -22.5, "l": 7, "r": 6.5, "up": 1.2, "back": 24, "kick": 2.6, "ramp": 13, "bow": 0.4},
           {"id": "rullen", "s": 945, "u": -20.5, "l": 8, "r": 7, "up": 1.0, "back": 18, "kick": 1.5, "ramp": 10},
           {"id": "skogsstupet", "s": 1034, "u": -17, "l": 7, "r": 7, "up": 2.4, "back": 27, "kick": 1.9, "ramp": 10},
-          {"id": "gläntan", "s": 1134, "u": -16, "l": 8, "r": 8, "up": 3.6, "back": 32, "kick": 2.5, "ramp": 13},
+          {"id": "gläntan", "s": 1134, "u": -16, "l": 11, "r": 9, "up": 3.6, "back": 32, "kick": 2.5, "ramp": 13},
           {"id": "vedboden", "s": 1215, "u": -21, "l": 40, "r": 8, "up": 3.0, "back": 30, "kick": 2.5, "ramp": 14},
-          {"id": "sista", "s": 1290, "u": -13, "l": 11, "r": 10, "up": 4.6, "back": 34, "kick": 3.4, "ramp": 16, "bow": 2.0}]
+          {"id": "sista", "s": 1290, "u": -13, "l": 18, "r": 15, "up": 4.6, "back": 34, "kick": 3.4, "ramp": 16, "bow": 2.0}]
 # stockar att åka på
 rails = [{"id": "stock_a", "kind": "box", "log": True, "s": 204, "x": -19, "len": 13, "h": 0.55},
          {"id": "stock_b", "kind": "box", "log": True, "s": 650, "x": -21, "len": 31, "h": 0.6},

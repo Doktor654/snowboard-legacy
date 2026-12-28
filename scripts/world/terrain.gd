@@ -170,7 +170,7 @@ func _axis_s(a: float, b: float, step: float) -> PackedFloat32Array:
 				list.append(v)
 	for o in field.shapes: # tätare rader där klippkanten slingrar sig
 		if o is SnowField.Drift:
-			var q := o as SnowField.Drift; var y := q.s - q.bow - 0.45
+			var q := o as SnowField.Drift; var y := q.s - q.bow * 2.5 - 0.45
 			while y < q.s + 0.5 + q.run_():
 				if y > a and y < b: list.append(y + 0.013)
 				y += 0.25

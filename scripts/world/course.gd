@@ -77,7 +77,7 @@ func _shapes() -> void:
 	for d: Dictionary in f.get("drifts", []):
 		var o := SnowField.Drift.new()
 		o.id = d.id; o.s = d.s; o.u = d.u; o.l = d.l; o.r = d.r; o.up = d.up; o.back = d.back; o.kick = d.kick; o.ramp = d.ramp
-		o.bow = d.get("bow", 1.2); o.soft = d.get("soft", minf(3.0 + (o.up + o.kick) * 0.6, minf(o.l, o.r) * 0.75)); o.s0 = o.s - o.back - o.bow - 0.5; o.s1 = o.s + 0.5 + o.run_()
+		o.bow = d.get("bow", 1.2); o.soft = d.get("soft", minf(3.0 + (o.up + o.kick) * 0.6, minf(o.l, o.r) * 0.75)); o.skew = d.get("skew", (0.55 + 0.45 * absf(sin(o.s * 2.3))) * (1.0 if sin(o.s * 1.7) > 0.0 else -1.0)); o.s0 = o.s - o.back - o.bow * 4.0 - 1.0; o.s1 = o.s + 0.6 + o.run_()
 		field.shapes.append(o)
 	if f.has("shore"):
 		var o := SnowField.Shore.new(); o.s0 = f.shore[0]; o.s1 = f.shore[1] + 200.0; o.top = f.shore[2]
