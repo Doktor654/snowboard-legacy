@@ -62,6 +62,7 @@ var _shoves: Array = [] ## Stötar som håller på: [fart, vridning, längd, tid
 var _rng := RandomNumberGenerator.new() ## Egen slump, så att en krasch inte ändrar något annat i spelet
 var luck := 0 ## Läggs till fröet, så att testerna kan prova samma krasch med annan slump
 var falling := false ## Kraschade högt uppe: klockorna och tomahawken börjar först när kroppen tar i något
+var _quiet := true ## Bålen har inte slagit i än: första gången hörs alltid, också i en långsam välta
 var gap := 0.0 ## Luft mellan snön och den lägsta delen
 var _down := 0.0 ## Tid sedan den tog i
 var _fell := 0.0 ## Så länge föll den. Tas av första smällen, som blir den hårdaste
@@ -213,7 +214,7 @@ func start(pose: Dictionary, vel: Vector3, spin: Vector3, trip: Vector3, wall :=
 		b.angular_velocity = spin
 		b.reset_physics_interpolation()
 	_remember()
-	_out = 0.5; _reach = 0.45; _whirl = 0.0; _since = 1.0; _shoves.clear(); _fell = 0.0
+	_out = 0.5; _reach = 0.45; _whirl = 0.0; _since = 1.0; _shoves.clear(); _fell = 0.0; _quiet = true
 	falling = wall.normal == Vector3.ZERO and _clear() > 0.5
 	_begin(vel, wall.normal == Vector3.ZERO and not falling)
 	_air(0.05 if falling else 0.6)
@@ -427,7 +428,7 @@ func _feel(dt: float) -> void:
 			round_ = (hard.shape_owner_get_owner(hard.shape_find_owner(q.shape)) as CollisionShape3D).shape is CylinderShape3D
 	var part := _part(n, dt)
 	if hard == null and down and _core.dot(n) * 0.85 > _load.dot(n) and not part in CORE: part = "chest"
-	if low > (_peak.power if _peak else maxf(t.slam_soft, (_mask if part in CORE else _mask_limb) * 1.6)):
+	if low > (_peak.power if _peak else maxf(t.slam_soft * (0.75 if _quiet and down else 1.0), (_mask if part in CORE else _mask_limb) * 1.6)):
 		var p: Vector3 = (body[part] as RigidBody3D).global_position
 		if hard == null: at = Vector3(p.x, field.height(p.x, p.z), p.z)
 		_wait = _wait if _peak else 0
@@ -482,7 +483,7 @@ func _slam(h: Dictionary) -> void:
 	h.size = minf(pow(maxf(inverse_lerp(t.slam_soft * 0.5, t.slam_hard, h.power), 0.0), 0.75), 1.25) * (0.55 if legs else 1.0)
 	_from_high(h)
 	_mask_limb = maxf(_mask_limb, h.power)
-	if not legs: _mask = maxf(_mask, h.power)
+	if not legs: _mask = maxf(_mask, h.power); _quiet = false
 	var n: Vector3 = h.n
 	if not legs:
 		if _kick.is_empty() or _kick.k < k: _kick = {"n": n, "up": minf(h.power * t.slam_bounce, 2.8) * smoothstep(0.05, 0.4, k), "k": k, "hard": h.hard != null, "wait": 0.10}
