@@ -6,7 +6,7 @@ extends Node3D
 const LIST := {
 	"hill": {"name": "The Hill", "file": "res://data/course.json", "back": "Back on the hill", "end": "Bottom of the hill", "layout": 2},
 	"street": {"name": "Slaskköping by Night", "file": "res://data/street.json", "back": "Back on the street", "end": "Down by the docks"},
-	"berget": {"name": "Berget", "file": "res://data/berget.json", "back": "Back on the mountain", "end": "Out on the lake"},
+	"berget": {"name": "Berget", "file": "res://data/berget.json", "back": "Back on the mountain", "end": "Out on the lake", "layout": 2},
 }
 var id := "hill"
 var data: Dictionary
