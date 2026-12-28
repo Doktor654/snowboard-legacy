@@ -180,23 +180,22 @@ func _drift(d: SnowField.Drift) -> void:
 ## Stenen under kudden sticker fram på framsidan
 func _pillow(p: SnowField.Pillow) -> void:
 	if p.h < 1.9: return
-	var m := _tile(p.s); var c := field.center(p.s) + p.u; var a := -0.98; var lip: Array[Vector3] = []; var high := rng.randf_range(0.54, 0.62)
-	while a < 0.9: # breda block tätt ihop under snölocket, samma sten som i klipporna, och en enda snökant över alla
-		var a1 := minf(a + rng.randf_range(0.32, 0.62), 0.98); if a1 > 0.8: a1 = 0.98
-		var out := rng.randf_range(0.18, 0.80); var tall := high + rng.randf_range(-0.12, 0.10); var tone := _stone().darkened(rng.randf() * 0.08)
-		var top: Array[Vector3] = []; var low: Array[Vector3] = []; var cut := [0.0, rng.randf_range(0.22, 0.42), rng.randf_range(0.58, 0.80), 1.0]
-		for i in 4:
-			for row in 2:
-				var q := lerpf(a, a1, lerpf(-0.02, 1.02, cut[i]) if row else lerpf(0.03, 0.97, cut[i])); var b := sin(q) * p.w * 0.95; var o := p.front * (cos(q) * 0.97 + 0.10)
-				var f := o * (1.0 if row else 0.86) + out + (0.20 if i in [1, 2] else 0.0); var foot := field.height(c + b, -(p.s + o + 0.5))
-				(low if row else top).append(Vector3(c + b, foot - 0.5 if row else foot + p.h * tall * maxf(cos(q * 1.36), 0.16), -(p.s + f)))
-		var to := Vector3(sin((a + a1) * 0.5) * 0.7, 0, -1).normalized()
-		for i in 3: _quad_to(m, low[i], low[i + 1], top[i + 1], top[i], to, tone.darkened([0.0, 0.10, 0.22][i]))
-		_quad_to(m, low[0] + Vector3.BACK * 1.2, low[0], top[0], top[0] + Vector3.BACK * 1.2, Vector3.LEFT, tone.lightened(0.05)); _quad_to(m, low[3], low[3] + Vector3.BACK * 1.2, top[3] + Vector3.BACK * 1.2, top[3], Vector3.RIGHT, tone.darkened(0.30))
-		for i in 3: _quad_to(m, top[i] + Vector3.BACK * 1.2, top[i], top[i + 1], top[i + 1] + Vector3.BACK * 1.2, Vector3.UP, tone)
-		lip.append(top[0].lerp(top[1], 0.5)); lip.append(top[2].lerp(top[3], 0.3)); a = a1
-	lip[0] = lip[0].lerp(lip[1], -0.4); lip[-1] = lip[-1].lerp(lip[-2], -0.4)
-	snow_.shelf(lip, 1.5, Vector3.FORWARD)
+	var m := _tile(p.s); const K := 9; var last: Array[Vector3] = []; var lip: Array[Vector3] = []
+	var keep := rng.state; rng.seed = hash(Vector2(p.s, p.u)) # hällarna längre bort flyttar sig inte när kuddarna ändras
+	for i in K + 1: # en bred kantig stenyta under snölocket, från sida till sida
+		var a := lerpf(-1.12, 1.12, float(i) / K); var out := p.front * (cos(a) * 0.97 + 0.10); var b := sin(a) * p.w * 0.95
+		var foot := field.height(field.center(p.s) + p.u + b, -(p.s + out + 0.5)); var h := p.h * (0.62 + rng.randf_range(-0.10, 0.12)) * cos(a * 0.92)
+		var x := field.center(p.s) + p.u + b; var col: Array[Vector3] = []
+		for j in 4:
+			var t := j / 3.0
+			col.append(Vector3(x + rng.randf_range(-0.2, 0.2), foot + lerpf(h, -0.5, t), -(p.s + out * lerpf(0.80, 1.0, t) + rng.randf_range(0.0, 0.35) + 0.12 * t)))
+		if last.size():
+			for j in 3: _face(m, last[j], col[j + 1], last[j + 1], _stone(), 0.9); _face(m, last[j], col[j], col[j + 1], _stone(), 0.9)
+		last = col
+		if i < K and col.slice(0, 3).any(func(q: Vector3) -> bool: return q.y > field.height(q.x, q.z) - 0.05): lip.append(col[0].lerp(col[1], 0.30)); continue
+		if lip.size() > 1: snow_.shelf(lip, 1.5, Vector3.FORWARD) # samma snökant som på klipporna, bara där stenen syns
+		lip = []
+	rng.state = keep
 
 
 ## Hällar i dalsidorna: långa bergväggar i skikt som vetter ner mot åket, med backens snö ovanpå. Alltid utanför kanterna.
