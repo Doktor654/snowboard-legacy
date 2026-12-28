@@ -2,13 +2,13 @@
 
 importer="wav"
 type="AudioStreamWAV"
-uid="uid://bykjuohvabk"
-path="res://.godot/imported/bail.wav-4447d16ac79262d7311020b1a37eee5b.sample"
+uid="uid://dom5t2u2svsqn"
+path="res://.godot/imported/slam_limb2.wav-168b87506bf64cb6b55e358d3cae998a.sample"
 
 [deps]
 
-source_file="res://assets/audio/bail.wav"
-dest_files=["res://.godot/imported/bail.wav-4447d16ac79262d7311020b1a37eee5b.sample"]
+source_file="res://assets/audio/slam_limb2.wav"
+dest_files=["res://.godot/imported/slam_limb2.wav-168b87506bf64cb6b55e358d3cae998a.sample"]
 
 [params]
 

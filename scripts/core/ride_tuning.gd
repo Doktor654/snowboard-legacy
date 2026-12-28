@@ -71,18 +71,43 @@ extends Resource
 @export_range(0.0, 1.0, 0.01) var flip_help := 0.85 ## Hjälper en släppt flip att hinna hela varv
 @export_range(0.0, 1.0, 0.01) var spin_help := 0.3 ## Samma för spins, mot närmaste halva varv
 @export_range(0.0, 0.9, 0.01) var flip_deadzone := 0.3
+@export_range(0.2, 3.0, 0.05) var loosen_time := 1.2 ## Så länge hänger lutningen från avstampet kvar som mest. Kortare hopp: till landningen
+@export_range(0.0, 0.8, 0.01) var loosen_from := 0.1 ## Del av flykten innan den börjar släppa
+@export_range(0.0, 1.0, 0.05) var loosen_pose := 0.6 ## Så mycket av kroppens hållning i svängen som följer med ut
+@export_range(3.0, 14.0, 0.5) var skid_out := 8.0 ## Hur snabbt brädan glider rätt efter en vriden landning, lägre = längre sladd
 
 @export_group("Landning")
 @export_range(0.0, 1.5, 0.01) var assist_time := 0.5
 @export_range(0.0, 1.0, 0.01) var assist_strength := 0.8
 @export_range(0.0, 90.0, 1.0) var assist_window_deg := 70.0
-@export_range(0.0, 120.0, 1.0) var keep_angle_deg := 60.0 ## Vriden bräda i avstampet hålls i luften så länge man inte snurrat mer än så här
+@export_range(0.0, 120.0, 1.0) var keep_angle_deg := 60.0 ## Landar man vriden blir det sladd och inte krasch, så länge man inte snurrat mer än så här
+@export_range(0.0, 90.0, 1.0) var coast_deg := 88.0 ## Släppt rotation som är kortare än så här får löpa klart, den vrids aldrig tillbaka mot rakt
 @export_range(1.0, 45.0, 1.0) var clean_deg := 20.0
 @export_range(20.0, 90.0, 1.0) var bail_deg := 55.0
 @export_range(0.0, 3.0, 0.05) var clean_boost := 0.6
 @export_range(0.0, 1.0, 0.01) var sloppy_keep := 0.72
 @export_range(0.5, 3.0, 0.05) var bail_time := 1.1
 @export_range(1.0, 25.0, 0.5) var hard_hit := 7.5 ## m/s rakt in i hinder som ger bail
+
+@export_group("Smällar") # När kroppen slår i under en bail. Styrkan är i m/s: så mycket fart hela kroppen tappar i smällen
+@export_range(0.0, 1.0, 0.01) var slam_trip := 0.42 ## Kanten hugger: så fort slungas kroppen över brädan, rad/s per m/s fart
+@export_range(0.2, 4.0, 0.1) var slam_soft := 1.2 ## Lättare än så märks inte
+@export_range(3.0, 20.0, 0.5) var slam_hard := 6.0 ## Så här hårt ger full smäll
+@export_range(0.0, 1.0, 0.01) var slam_bounce := 0.50 ## Studsen upp ur snön, andel av smällen
+@export_range(0.0, 1.0, 0.01) var slam_roll := 0.55 ## Så mycket av farten blir rullning efter en smäll, rad/s per m/s
+@export_range(0.0, 1.0, 0.01) var slam_loose := 0.8 ## Hur slapp kroppen blir precis efter en hård smäll
+@export_range(0.0, 0.8, 0.05) var slam_rest := 0.2 ## De värsta smällarna: så mycket längre ligger man kvar, sekunder
+@export_subgroup("Tomahawk") # Riktigt hög fart: hjular runt nerför backen, bräda-huvud-bräda-huvud, tills farten är slut
+@export_range(8.0, 40.0, 0.5) var toma_from := 19.5 ## Från den här farten längs snön, m/s
+@export_range(10.0, 45.0, 0.5) var toma_full := 25.0 ## Och här är den som längst
+@export_range(5.0, 16.0, 0.5) var toma_max := 12.5 ## Men aldrig snabbare än så, rad/s
+@export_range(0.5, 5.0, 0.1) var toma_pop := 3.2 ## Så hårt kastas kroppen upp när en ände gräver ner sig, m/s
+@export_range(0.0, 0.4, 0.01) var toma_brake := 0.15 ## Andel av farten som varje nedslag kostar
+@export_range(0.6, 0.98, 0.01) var toma_keep := 0.82 ## Andel av kraften som är kvar till nästa nedslag. Högre = fler varv
+@export_range(1.0, 4.0, 0.1) var toma_time := 2.9 ## Sedan får den inte hålla på längre, sekunder
+@export_subgroup("")
+@export_range(0.0, 1.0, 0.01) var slam_cam := 0.30 ## Kamerans duns, meter neråt (Settings → Juice)
+@export_range(0.0, 8.0, 0.5) var slam_cam_kick := 2.0 ## Och knycken åt smällens håll, grader
 
 @export_group("Grabs")
 @export_range(0.1, 0.95, 0.01) var grab_deadzone := 0.55

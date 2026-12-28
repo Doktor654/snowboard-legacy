@@ -37,7 +37,10 @@ func setup(r: Rival, t: Terrain) -> void:
 		p.emitting = false
 		add_child(p); _jet.append(p)
 	r.landed.connect(func(_q: int, impact: float) -> void: _kick = maxf(_kick, clampf(impact / 8.0, 0.0, 1.0)))
-	r.bailed.connect(func(_c: String) -> void: _kick = 1.0)
+	r.bailed.connect(func(_c: String) -> void: _kick = 0.5)
+	r.slammed.connect(func(h: Dictionary) -> void:
+		_kick = maxf(_kick, h.size)
+		get_tree().call_group("slam_sound", "other", h))
 	r.teleported.connect(func() -> void: _joint = {}; _last = Vector3.INF; _kick = 0.0)
 
 
