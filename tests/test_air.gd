@@ -66,14 +66,20 @@ func _jumps() -> void:
 	await ticks(8); button(JOY_BUTTON_A, false); await ticks(3)
 	check(rider.velocity.y > vy + 2.0, "coyote time ger pop efter kanten")
 	# bail -> igång inom 2 s
-	await at(300, -15, 12.0)
-	rider.do_bail("test")
-	var t0 := 0
-	while not (rider.state == RiderBody.State.GROUND and rider.recover <= 0.0) and t0 < 600:
-		t0 += 1
-		await ticks(1)
-	print("  bail till full kontroll: %.2f s" % (t0 / 120.0))
-	check(t0 < 240, "igång inom 2 sekunder")
+	var worst := 0; var each := []
+	for p: Vector2 in [Vector2(300, -15), Vector2(250, -15), Vector2(420, -15), Vector2(640, 0)]:
+		await at(p.x, p.y, 12.0)
+		await ticks(12) # kroppen kraschar där den ritades sist: låt den hinna hit först
+		var ground := rider.state == RiderBody.State.GROUND
+		rider.do_bail("test")
+		var t0 := 0
+		while not (rider.state == RiderBody.State.GROUND and rider.recover <= 0.0) and t0 < 600:
+			t0 += 1
+			await ticks(1)
+		each.append("%.2f%s" % [t0 / 120.0, "" if ground else " (luft)"])
+		if ground: worst = maxi(worst, t0)
+	print("  bail till full kontroll: %s s" % [each])
+	check(worst > 0 and worst < 240, "igång inom 2 sekunder")
 
 
 func _rotations() -> void:
