@@ -6,6 +6,7 @@ var h: TestHarness
 var way: Array[Vector2] = []
 var jumps: Array[float] = [] ## s där A släpps
 var tuck := false
+var calm := false ## Släpper spaken strax före avstampet, så att ingen uppvridning kommer med
 
 
 func _init(harness: TestHarness) -> void:
@@ -29,7 +30,7 @@ func drive() -> void:
 			h.left(clampf(-(g.balance * 2.5 + g.balance_v * 1.2), -1, 1))
 		RiderBody.State.GROUND:
 			var v := maxf(r.speed(), 4.0)
-			var look := clampf(v * 0.7, 5.0, 13.0)
+			var look := clampf(v * 0.7, 5.0, 20.0 if calm else 13.0) # i hög fart ser man längre fram, annars vobblar den
 			var want := RiderBody.dir_yaw(Vector3(target(-p.z + look) - p.x, 0, -look))
 			var e := angle_difference(r.heading, want)
 			h.left(clampf(-e * 2.6, -1, 1), -0.8 if (tuck and absf(e) < 0.15) or v < 6.0 else 0.0)
@@ -42,4 +43,5 @@ func drive() -> void:
 			jumps.pop_front()
 		elif s > jumps[0] - maxf(7.0, 0.62 * r.speed()):
 			h.button(JOY_BUTTON_A, true)
+			if calm and s > jumps[0] - 0.4 * r.speed(): h.left(0)
 	await h.ticks(1)

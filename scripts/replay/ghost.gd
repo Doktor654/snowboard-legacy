@@ -78,7 +78,7 @@ func _finished(r: Dictionary) -> void:
 	var p := path(session.course.id)
 	if p == "": return
 	_wait()
-	var t := tape; var x := {"course": session.course.id, "score": score, "time": total_time, "look": look}; var n := _names
+	var t := tape; var x := {"course": session.course.id, "score": score, "time": total_time, "look": look, "layout": _layout()}; var n := _names
 	_task = WorkerThreadPool.add_task(func() -> void: t.save(p, x, n))
 
 
@@ -97,9 +97,14 @@ func _load() -> void:
 	var d := RideTape.open(p, run.bones, _names)
 	if d.is_empty(): return
 	var x: Dictionary = d.extra
-	if str(x.get("course", "")) != session.course.id: return
+	if str(x.get("course", "")) != session.course.id or int(x.get("layout", 1)) != _layout(): return # backen har byggts om sedan dess
 	_use(d.tape, int(x.get("score", 0)), float(x.get("time", 0.0)), x.look if x.get("look") is Dictionary else {})
 	if Game.data.ghost: _dress()
+
+
+## Banans utgåva: ett spöke från en äldre skulle åka genom det som är nytt
+func _layout() -> int:
+	return int(session.course.data.get("layout", 1))
 
 
 func _use(t: RideTape, points: int, time: float, clothes: Dictionary) -> void:

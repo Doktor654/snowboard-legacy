@@ -30,7 +30,7 @@ Tangentbord: WASD, IJKL (höger spak), Q/E, U (RB), Space, F, T, R, Esc.
 
 - **The Hill:** backen med park och rails, långa räcken och två megahopp på slutet: Morfar och Gammelmorfar.
 - **Slaskköping by Night:** street i stan på natten.
-- **Berget:** 1 400 m opistat med djupsnö. Kuddar till vänster, ravin i mitten, lugnt till höger, sedan klippan, skogen och hoppet över stugan. I slutet av ravinen finns en hemlig snötunnel på höger sida.
+- **Berget:** 1 400 m opistat med djupsnö. Till vänster kommer det kanter, kuddar och stockar hela vägen ner, med två riktigt stora hopp (ungefär 270 och 1 290 m från start). Ravin i mitten, lugnt till höger, sedan klippan, skogen och hoppet över stugan. I slutet av ravinen finns en hemlig snötunnel på höger sida.
 
 ## Radio Skavsår 97,4
 

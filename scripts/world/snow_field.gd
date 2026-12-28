@@ -67,6 +67,45 @@ class Cliff extends Shape:
 		var k := clampf((s_ - edge(u_)) / r, 0.0, 1.0)
 		return -fall * (k if r < 3.0 else k * k * (3.0 - 2.0 * k))
 
+## Vinddriva eller klipphylla på ena sidan: en lång rygg som reser sig ur backen, en sista spark uppåt och så en skarp kant.
+## Allt ligger ovanpå backen, så den som åker bredvid märker inget. Räcker `l` ut förbi kanten växer den ut ur dalsidan.
+class Drift extends Shape:
+	var id := ""; var s: float; var u: float; var l: float; var r: float ## s = kanten i mitten, u = mitten, l och r = så långt åt sidorna
+	var up := 0.0; var back := 20.0 ## ryggens höjd och längd
+	var kick := 2.0; var ramp := 12.0 ## sparken: höjd och längd
+	var bow := 1.2; var soft := 4.0 ## så mycket böjer sig kanten bakåt i sidorna, och så breda är flankerna
+	var skew := 0.0 ## -1..1: vinden kom snett. Den ena axeln är längre, lägre och mer bakåtböjd än den andra. Mitten, där man åker, är orörd
+	func edge(u_: float) -> float:
+		var d := u_ - u; var b := clampf((absf(d) - 1.5) / maxf(r - 1.5, 1.0), 0.0, 1.4)
+		return s - bow * (1.25 + 0.75 * skew * signf(d)) * b * b + 0.55 * sin(u_ * 0.9 + s) * smoothstep(0.15, 0.7, b)
+	## Så långt ut når ryggen på den sidan. Läsidan är lång och låg, vindsidan kort och brant
+	func far(dir: float) -> float:
+		var lim := r if dir > 0.0 else l
+		return lim if lim > 20.0 else lim * (1.15 + 0.55 * skew * dir)
+	## 1 mitt på ryggen, 0 utanför: ett rundat, snett krön som flyter ut i backen, inte en plan platta
+	func side(u_: float) -> float:
+		var d := u_ - u; var q := absf(d); var dir := signf(d); var lim := far(dir)
+		if q >= lim: return 0.0
+		var wave := 0.05 * sin(q * 0.72 + s) * smoothstep(2.0, 5.0, q)
+		if lim > 20.0: return (1.0 - smoothstep(lim - soft, lim, q)) * (1.0 - smoothstep(2.5, 9.0, q) * 0.12 + wave)
+		var k := clampf((q - 1.8) / (lim - 1.8), 0.0, 1.0)
+		return clampf(1.0 - pow(k, 1.55 - 0.35 * skew * dir) + wave * (1.0 - k), 0.0, 1.0) * (1.0 - smoothstep(0.6, 1.0, k))
+	func run_() -> float: return 0.45
+	var fall: float: ## Så hög är kanten
+		get: return up + kick
+	func at(s_: float, u_: float) -> float:
+		var k := side(u_)
+		if k <= 0.0: return 0.0
+		var a := s_ - edge(u_)
+		if a > 0.0: return (up + kick) * k * (1.0 - minf(a / run_(), 1.0))
+		var t := maxf(1.0 + a / ramp, 0.0)
+		return k * (up * smoothstep(-back, 0.0, a) + kick * t * t)
+
+## Stranden på andra sidan sjön: marken reser sig
+class Shore extends Shape:
+	var top := 0.0
+	func at(s_: float, u_: float) -> float: return top * smoothstep(s0, s1 - 200.0, s_ - 7.0 + 7.0 * sin(u_ * 0.06))
+
 ## Hemliga tunneln: en gång från ravinens botten, under klippan och ut i skogen. `bottom` är golvets djup under den ursprungliga marken.
 class Cave extends Shape:
 	var way := PackedVector2Array(); var bottom := PackedVector2Array(); var w := 4.0
@@ -244,7 +283,7 @@ func heights(xs: PackedFloat32Array, s: float, dx := 0.0) -> PackedFloat32Array:
 func _wild(x: float, s: float, e: float) -> float:
 	var calm := (1.0 - smoothstep(ice.x - 60.0, ice.x, s)) * smoothstep(20.0, 80.0, s)
 	var y := swell * calm * (sin(s * 0.105 + x * 0.05) * sin(x * 0.085 - s * 0.021 + 1.0) + 0.45 * sin(s * 0.21 - x * 0.13))
-	if e > 0.0: y += smoothstep(4.0, 34.0, e) * 3.6 * (sin(s * 0.083 + x * 0.07) + 0.6 * sin(s * 0.19 - x * 0.11) + 1.0)
+	if e > 0.0: y += smoothstep(4.0, 34.0, e) * 3.6 * ((sin(s * 0.083 + x * 0.07) + 0.6 * sin(s * 0.19 - x * 0.11)) * lerpf(0.2, 1.0, 1.0 - smoothstep(ice.x - 90.0, ice.x - 20.0, s)) + 1.0) # vid sjön är sidorna släta, annars lyser enstaka knölar till i skuggan
 	return y
 
 

@@ -19,6 +19,7 @@ class Spot:
 var field: SnowField
 var spots: Array[Spot] = []
 var lips: Array[Vector3] = [] ## s, mitt i sidled, halv bredd (från vänster väg till där snörampen börjar)
+var launches: Array[Vector3] = [] ## Kanter där man flyger långt: snett över dem hamnar man uppe i dalsidan
 var blocks: Array[Vector4] = [] ## Hinder: från s, till s, mitt, halv bredd
 var megas: Array[Vector3] = [] ## Stora hopp: läpp, mitt i sidled, halv bredd (minus för de som inte är mega)
 var start_s := 0.0
@@ -60,6 +61,13 @@ func _init(c: Course, scenery: Node) -> void:
 			for e: float in [-1.0, 1.0]:
 				blocks.append(Vector4(k.s0 + k.ramp * 0.4, k.lip + 1.0, k.x + e * (k.width + k.side * 0.5), k.side * 0.5 + 0.2))
 				if k.title != "": blocks.append(Vector4(k.lip, k.lip + k.deck + 14.0, k.x + e * (k.land_width + 2.0), 1.6)) # megahoppens sidor är höga även efter läppen
+	for q in field.shapes: # drivorna i vänsterlinjen, och kuddarna
+		if q is SnowField.Pillow: launches.append(Vector3(q.s, field.center(q.s) + q.u, q.w))
+		if not q is SnowField.Drift: continue
+		var d := q as SnowField.Drift; var o := Spot.new()
+		o.kind = "kick"; o.id = d.id; o.s0 = d.s - d.ramp; o.lip = d.s; o.x = field.center(d.s) + d.u; o.w = d.r * 0.4
+		o.s1 = d.s + 34.0; o.hard = clampf((d.up + d.kick) / 9.0, 0.0, 1.0); o.straight = 22.0 # långt i luften: rakt på kanten
+		spots.append(o); lips.append(Vector3(d.s, o.x, d.r)); launches.append(lips[-1])
 	for d in field.drops:
 		lips.append(Vector3(d.s, field.center(d.s) - 3.0 if d.u0 < INF else field.center(d.s), 7.0 if d.u0 < INF else 30.0))
 	for r: Dictionary in c.data.rails:
@@ -92,6 +100,7 @@ func _init(c: Course, scenery: Node) -> void:
 		var a := i * 10.0 - SnowField.PRE
 		_near.append(blocks.filter(func(b: Vector4) -> bool: return b.y > a and b.x < a + 10.0))
 	spots.sort_custom(func(a: Spot, b: Spot) -> bool: return a.s0 < b.s0)
+	launches.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.x < b.x)
 	lips.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.x < b.x)
 
 
@@ -160,6 +169,14 @@ func lip_within(s: float, x: float, dist: float) -> bool:
 	for l in lips:
 		if l.x > s + dist: return false
 		if l.x > s - 0.5 and absf(x - l.y) < l.z + 1.0: return true
+	return false
+
+
+## På väg ut över en sådan kant?
+func launching(s: float, x: float, dist: float) -> bool:
+	for l in launches:
+		if l.x > s + dist: return false
+		if l.x > s - 0.5 and absf(x - l.y) < l.z + 3.0: return true
 	return false
 
 

@@ -197,6 +197,7 @@ func _ground(s: float, x: float, dt: float) -> void:
 	var look := clampf(v * LOOK_T, 5.0, 19.0)
 	var aim := line(s + look) + (0.0 if set_ else _dodge)
 	if _wall_go < INF: aim = _wall_go; look = minf(look, 11.0)
+	if map.launching(s, x, v * 0.8): aim = x + clampf(aim - x, -1.6, 1.6) # rakt på en stor kant
 	var c := b.field.center(s + look); var h := b.field.half(s + look) - 1.4
 	aim = map.through(s, x, s + look, clampf(aim, c - h, c + h))
 	if spot == null or spot.straight < 50.0: aim = map.over(s, x, v, look, aim)

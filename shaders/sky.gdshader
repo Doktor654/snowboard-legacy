@@ -83,14 +83,15 @@ void sky() {
 		float fi = float(i);
 		float hgt = peak(a, fi);
 		if (y < hgt && toon > 0.5) { // solsida och skuggsida med vass gräns ner från varje topp, och tusch längs kammen
-			float down = hgt - y; float w = 0.010 + down * 0.35;
-			float zig = (vn2(vec2(a * 46.0, y * 70.0 + fi * 9.0)) - 0.5) * down * 0.9;
+			float down = hgt - y; float near = min(down, 0.12); float w = 0.010 + near * 0.35; // långt under kammen (syns bara från en brant backe) ska skuggorna inte flyta ihop till mönster
+			float zig = (vn2(vec2(a * 46.0, y * 70.0 + fi * 9.0)) - 0.5) * near * 0.9;
 			float slope = peak(a + zig + w, fi) - peak(a + zig - w, fi);
 			float lit = smoothstep(-0.0008, 0.0008, slope * sign(LIGHT0_DIRECTION.x) * -1.0 + 0.10 * w);
 			vec3 m = mix(peak_shade, peak_lit, lit);
 			float rock = step(0.70 + down * 1.6, vn2(vec2(a * 74.0 + y * 30.0, y * 190.0)));
 			m = mix(m, mix(vec3(0.10, 0.15, 0.33), vec3(0.30, 0.33, 0.46), lit), rock * 0.75);
 			c = mix(m, haze, (0.50 - fi * 0.15 + smoothstep(0.08, -0.06, y) * 0.40) * haze_amount);
+			c = mix(c, haze, smoothstep(-0.10, -0.32, y) * 0.6);
 			float line = 0.0010 + 0.0012 * vn(a * 70.0);
 			c = mix(c, vec3(0.03, 0.05, 0.14), smoothstep(line + 0.0006, line, down) * (0.45 + fi * 0.2));
 		} else if (y < hgt) {

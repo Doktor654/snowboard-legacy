@@ -249,7 +249,7 @@ func _tend(r: Rival, dt: float) -> void:
 		elif r.done and laps and r.since_done > 0.3: _again(r) # tävlingen går på tid: ett åk till
 		return
 	var gap := s - me
-	r.brain.cap = maxf(player.speed() * 0.85, 9.0) if gap > 38.0 and not player.waiting else INF
+	r.brain.cap = maxf(player.speed() * remap(clampf(gap, 38.0, 90.0), 38.0, 90.0, 0.85, 0.55), 8.0) if gap > 38.0 and not player.waiting else INF # ju längre före, desto lugnare: på Berget vinner de mycket i luften
 	var gone := lost or r.stuck > 3.5 or gap < -42.0 or gap > (130.0 if player.speed() < 3.0 else 260.0) or (r.done and r.since_done > 3.0)
 	if gone and (not seen(r.global_position) or (r.since_done > 12.0 and absf(gap) > 90.0) or r.stuck > 9.0 or lost): _again(r)
 

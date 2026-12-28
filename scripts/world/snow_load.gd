@@ -110,8 +110,15 @@ func ledges(grid: Array[Array]) -> void:
 			else: i += 1
 
 
+## En hylla utanför klippväggens rutnät: punkterna längs kanten, hur djup hyllan är och åt vilket håll väggen vetter
+func shelf(pts: Array, deep: float, to: Vector3) -> void:
+	var grid: Array[Array] = []
+	for q: Vector3 in pts: grid.append([q - to * deep + Vector3.UP * (0.25 + deep * 0.5), q])
+	_ledge(grid, 0, pts.size() - 1, 1, _dice(pts[0]), to)
+
+
 ## Snö på en hylla: underkanten följer stenens kant från hörn till hörn, ovansidan lutar in mot väggen ovanför och är olika hög
-func _ledge(grid: Array[Array], i: int, n: int, j: int, rnd: RandomNumberGenerator) -> void:
+func _ledge(grid: Array[Array], i: int, n: int, j: int, rnd: RandomNumberGenerator, to := Vector3.FORWARD) -> void:
 	var steps := n * 3; var rows: Array[PackedVector3Array] = []; var high := _wave(rnd, n + 2); var deep := _wave(rnd, n + 1); var tall := rnd.randf_range(0.42, 0.72)
 	for prof: Array in [[1.0, -0.12, 0.0], [0.86, 0.22, 0.0], [0.52, 0.66, 0.0], [0.20, 0.96, 0.0], [0.0, 1.0, -0.03], [0.0, 0.86, -0.13], [0.0, -0.3, -0.13]]: # upp längs väggen, ut, ner
 		var row := PackedVector3Array()
@@ -119,20 +126,20 @@ func _ledge(grid: Array[Array], i: int, n: int, j: int, rnd: RandomNumberGenerat
 			var x := float(k) / 3.0; var a := mini(int(x), n - 1); var end := pow(clampf(minf(x, n - x) / 0.8, 0.0, 1.0), 0.6)
 			var q: Vector3 = (grid[i + a][j] as Vector3).lerp(grid[i + a + 1][j], x - a); var wall: Vector3 = (grid[i + a][j - 1] as Vector3).lerp(grid[i + a + 1][j - 1], x - a)
 			var h: float = tall * (0.45 + 0.85 * high.call(x / n * 0.9)) * end; var w: float = (0.26 + 0.30 * deep.call(x / n * 0.9)) * end
-			row.append(q.lerp(wall, h * prof[0]) + Vector3(0, prof[2] * end, -w * prof[1]))
+			row.append(q.lerp(wall, h * prof[0]) + Vector3.UP * prof[2] * end + to * w * prof[1])
 		rows.append(row)
 	_shell(_tile(_caps, grid[i][j].z), rows, null, false)
 
 
 ## Snön som hänger ut över klippans krön: rund framkant som buktar och hänger olika långt
-func cornice(field: SnowField, c: SnowField.Cliff, u0: float, u1: float) -> void:
+func cornice(field: SnowField, c: SnowField.Shape, u0: float, u1: float, reach := 0.0) -> void: # reach = så långt stenen under sticker ut
 	var rnd := _dice(Vector3(u0, 0, -c.s)); var x0 := field.center(c.s); var n := int((u1 - u0) / 0.75); if n < 2: return
 	var big := minf(c.fall / 6.0 + 0.35, 1.0); var out := _wave(rnd, maxi(3, n / 5)); var hang := _wave(rnd, maxi(3, n / 4)); var rows: Array[PackedVector3Array] = []
 	for prof: Array in [[-0.8, 0.02, 0.0], [-0.15, 0.03, 0.0], [0.45, -0.03, 0.05], [0.88, -0.22, 0.25], [1.0, -0.50, 0.55], [0.86, -0.62, 1.0], [0.35, -0.60, 0.95], [-0.25, -0.55, 0.5]]: # ut, ner, hur mycket hänget räknas
 		var row := PackedVector3Array()
 		for i in n + 1:
-			var t := float(i) / n; var u := lerpf(u0, u1, t); var x := x0 + u; var e := c.edge(u); var end := smoothstep(0.0, 0.06, minf(t, 1.0 - t))
-			var w: float = (0.70 + 0.70 * out.call(t)) * big * lerpf(0.4, 1.0, end); var top := field.height(x, -(e - 0.12)); var z: float = -(e - 0.05) - w * prof[0]
+			var t := float(i) / n; var u := lerpf(u0, u1, t); var x := x0 + u; var e: float = c.edge(u); var end := smoothstep(0.0, 0.06, minf(t, 1.0 - t))
+			var w: float = (0.70 + 0.70 * out.call(t)) * big * lerpf(0.4, 1.0, end); var top := field.height(x, -(e - 0.12)); var z: float = -(e - 0.05) - w * prof[0] - reach * clampf(prof[0] * 2.0, 0.0, 1.0)
 			row.append(Vector3(x, (maxf(top, field.height(x, z)) if prof[0] < 0.0 else top) + (prof[1] * 1.15 - 0.75 * hang.call(t) * prof[2]) * big, z))
 		rows.append(row)
 	_shell(_tile(_caps, -c.s), rows, null, false)

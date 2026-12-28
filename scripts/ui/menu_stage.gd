@@ -14,7 +14,7 @@ const SPOTS := {
 const WIN := {
 	"street": {"s": 300.0, "x": -2.0, "h": 1.10, "yaw": -4.0, "pitch": 5.6, "fov": 44.0, "at": Vector2(-0.70, 2.15), "turn": 0.10, "key": 0.35},
 	"hill": {"s": 60.0, "x": 4.0, "h": 1.10, "yaw": 35.0, "pitch": 5.6, "fov": 44.0, "at": Vector2(-0.70, 2.15), "turn": 0.10, "key": 1.7},
-	"berget": {"s": 1300.0, "x": 0.0, "h": 1.10, "yaw": 0.0, "pitch": 5.6, "fov": 44.0, "at": Vector2(-0.70, 2.15), "turn": 0.10, "key": 1.7},
+	"berget": {"s": 1356.0, "x": 0.0, "h": 1.10, "yaw": 0.0, "pitch": 5.6, "fov": 44.0, "at": Vector2(-0.70, 2.15), "turn": 0.10, "key": 1.7},
 }
 ## Närbilder i garderoben: höjd på åkaren, avstånd
 const FRAMES := {"full": Vector2(0.98, 2.55), "head": Vector2(1.50, 1.05), "waist": Vector2(0.92, 1.45), "board": Vector2(0.92, 2.35), "feet": Vector2(0.42, 1.0)}

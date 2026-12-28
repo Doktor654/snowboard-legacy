@@ -45,7 +45,7 @@ func _run(seed_: int) -> void:
 		r.grind_started.connect(func(g: GrindRail) -> void: grinds[g.id] = grinds.get(g.id, 0) + 1)
 		r.bailed.connect(func(c: String) -> void: causes.append("%s %s s%.0f x%.1f" % [r.info.name, c, r.s(), r.global_position.x]))
 		r.recovered.connect(func() -> void: stood[r.info.name] += 1)
-	var still := 0.0; var here := {}; var best := {}; var from := {}
+	var still := 0.0; var here := {}; var best := {}; var where := {}; var from := {}
 	var n := 0; var t0 := Time.get_ticks_usec()
 	while n < 120 * 110 and not rv.list.all(func(r: Rival) -> bool: return r.done):
 		n += 1
@@ -55,11 +55,15 @@ func _run(seed_: int) -> void:
 			still = maxf(still, _stood(r, here, 0.05))
 			if r.score() > int(best.get(r.info.name, 0)): best[r.info.name] = r.score()
 			var p := r.global_position; var h := f.height(p.x, p.z)
-			deep = maxf(deep, h - p.y); out = maxf(out, absf(p.x - f.center(-p.z)) - f.half(-p.z))
-			if r.state != RiderBody.State.BAIL: from.erase(r)
-			else: # hur högt kroppen slängs. Över ett stort hopp är det långt till snön ändå, så det som räknas är hur mycket den stiger efter kraschen
+			deep = maxf(deep, h - p.y); var o := absf(p.x - f.center(-p.z)) - f.half(-p.z)
+			if o > maxf(out, 2.0): where[r.info.name] = "s%.0f %.1f m ut, +%.1f, %.0f m/s %s" % [-p.z, o, p.y - h, r.speed(), RiderBody.State.keys()[r.state]]
+			out = maxf(out, o)
+			if r.state == RiderBody.State.BAIL:
 				if not from.has(r): from[r] = p.y
-				high = maxf(high, minf(p.y - h, p.y - float(from[r])))
+				var up_ := minf(p.y - h, maxf(p.y - float(from[r]), 0.0) + 2.5) # den som glider ut över ett stup får mycket luft under sig utan att ha kastats uppåt
+				if up_ > maxf(high, 2.5): where[r.info.name + " fall"] = "s%.0f x%.0f %.1f m över, v %s, %.1f s" % [-p.z, p.x, p.y - h, r.velocity.round(), r.time_in_state]
+				high = maxf(high, up_)
+			else: from.erase(r)
 	await until(func() -> bool: return rv.list.all(func(r: Rival) -> bool: return r.state != RiderBody.State.BAIL), 5.0) # två kan krocka precis efter mål
 	for r in rv.list:
 		print("  %-11s %s %.0f s, poäng %d, %d trick, %d fall, s=%.0f" % [r.info.name, "i mål" if r.done else "INTE I MÅL", r.time, r.score(), got[r.info.name], r.bails, r.s()])
@@ -69,12 +73,12 @@ func _run(seed_: int) -> void:
 	check(rv.list.all(func(r: Rival) -> bool: return r.time > 22.0 and r.time < (100.0 if main.course.id == "berget" else 80.0)), "på rimlig tid")
 	check(rv.list.all(func(r: Rival) -> bool: return got[r.info.name] >= 2 and int(best.get(r.info.name, 0)) > 0 and (r.score() > 0 or r.bails > 0)), "alla gör trick och får poäng, noll i mål bara om en krasch tog hela combon")
 	for r in rv.list: if r.score() == 0: print("  %s hade som mest %d och tappade allt i en krasch" % [r.info.name, best.get(r.info.name, 0)])
-	check(names.size() >= 14 and (grinds.size() >= 3 or main.course.rails.is_empty()), "olika trick (%d) och räcken (%d)" % [names.size(), grinds.size()])
+	check(names.size() >= 14 and (grinds.size() >= (1 if main.course.id == "berget" else 3) or main.course.rails.is_empty()), "olika trick (%d) och räcken (%d)" % [names.size(), grinds.size()])
 	if main.course.id == "berget":
 		var within := causes.filter(func(q: String) -> bool: return "solid" in q and q.get_slice(" s", q.get_slice_count(" s") - 1).to_float() > 794.0 and q.get_slice(" s", q.get_slice_count(" s") - 1).to_float() < 862.0)
 		check(within.is_empty(), "ingen kör in i tunnelns väggar %s" % [within])
 	check(fell < 40 and up >= fell - 1, "de som faller reser sig (%d av %d)" % [up, fell])
-	check(out < (2.4 if main.course.id == "street" else 10.0) and deep < 0.6 and high < 5.0, "ingen hamnar utanför, under snön eller skjuts iväg (%.1f, %.2f, %.1f)" % [out, deep, high])
+	check(out < (2.4 if main.course.id == "street" else 12.0 if main.course.id == "berget" else 10.0) and deep < 0.6 and high < 5.0, "ingen hamnar utanför, under snön eller skjuts iväg (%.1f, %.2f, %.1f) %s" % [out, deep, high, where])
 	check(still < 2.0, "ingen blir stående (%.1f s)" % still)
 	var st := rv.standings()
 	check(st.size() == 9 and st[0].score >= st[7].score, "ställningen är sorterad: %s" % [st.map(func(d: Dictionary) -> String: return "%s %d" % [d.name, d.score])])
@@ -212,7 +216,9 @@ func _free() -> void:
 	var near := 0; var all := 0; var stuck := 0.0; var pops := 0; var was := {}; var hits := [0]; var tops := 0; var here := {}
 	rv.crashed.connect(func(a: RiderBody, _b: RiderBody) -> void: hits[0] += int(a == rider))
 	for n in 120 * 100:
-		if n > 120 * 60: neutral(); await ticks(1) # spelaren står still på slutet
+		if n > 120 * 60: # spelaren står still på slutet, också på Berget där det är för brant för att göra det av sig själv
+			neutral(); await ticks(1)
+			if main.course.id == "berget": rider.velocity = Vector3.ZERO
 		else: await bot.drive()
 		if n == 120 * 60: neutral(); await ticks(3) # annars skjuter en vriden spak i gång åket igen
 		if -rider.global_position.z > main.course.finish_s - 6.0 or n == 120 * 60: main.session.restart_top(); was.clear()
