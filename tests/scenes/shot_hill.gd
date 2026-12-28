@@ -34,8 +34,8 @@ func _mega_look() -> void:
 
 
 func _all() -> void:
-	for a: Array in [["r_mitten", Vector3(4, 4, 272), Vector3(-1, 0, 305)], ["r_long", Vector3(-6, 4, 584), Vector3(1, 0, 625)], ["r_ormen", Vector3(5, 6, 880), Vector3(0, 0, 925)], ["r_trossen", Vector3(11, 5, 700), Vector3(17, 0, 745)],
-			["r_mormor", Vector3(-12, 5, 990), Vector3(-18, 0, 1035)], ["stora", Vector3(-1, 6, 384), Vector3(-6, 0, 430)], ["mal", Vector3(4, 6, 1140), Vector3(0, 2, 1185)], ["uppifran", Vector3(30, 60, 640), Vector3(0, 0, 780)]]:
+	for a: Array in [["r_mitten", Vector3(4, 4, 272), Vector3(-1, 0, 305)], ["r_long", Vector3(-6, 4, 584), Vector3(1, 0, 625)], ["r_ormen", Vector3(5, 6, 890), Vector3(0, 0, 935)], ["r_trossen", Vector3(11, 5, 708), Vector3(17, 0, 753)],
+			["r_mormor", Vector3(-12, 5, 1016), Vector3(-18, 0, 1060)], ["stora", Vector3(-1, 6, 384), Vector3(-6, 0, 430)], ["mal", Vector3(4, 6, 1180), Vector3(0, 2, 1225)], ["uppifran", Vector3(30, 60, 640), Vector3(0, 0, 780)]]:
 		await at(a[1].z, a[1].x); await look(a[0], a[1], a[2], 65)
 
 
