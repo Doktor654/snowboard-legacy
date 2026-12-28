@@ -138,11 +138,15 @@ func _spring() -> void:
 		await get_tree().physics_frame
 		far = maxf(far, cam.global_position.distance_to(old.global_position)); roll = maxf(roll, absf(rad_to_deg(cam.global_rotation.z)))
 	check(far < t.cam_juice_cap * 1.6 and roll < t.cam_juice_roll_cap + 0.5, "taken håller även på Max (%.2f m, %.1f grader)" % [far, roll])
-	# en krasch har kvar sin gamla skakning och ger ingen duns
-	Game.data.juice = 1; await at(330, 3, 12.0); await secs(0.3); rider.do_bail("test"); rider.landed.emit(RiderBody.Landing.BAIL, 14.0)
-	var most := 0.0; var same: bool = cam._shake == old._shake and cam._shake > 1.0
-	for i in 120: await get_tree().physics_frame; most = maxf(most, absf(j.dip.x))
-	check(most < 0.001 and same, "krasch: bara den gamla skakningen")
+	# en krasch dunsar när kroppen slår i, inte när den börjar. Av är som förr
+	var most: Array[float] = []
+	for m in 3:
+		Game.data.juice = m; await at(330, 3, 14.0); await secs(0.6); rider.do_bail("test"); rider.landed.emit(RiderBody.Landing.BAIL, 14.0)
+		if m == 0: check(cam._shake == old._shake and cam._shake > 1.0, "krasch med Av: bara den gamla skakningen")
+		var peak := 0.0
+		for i in 120: await get_tree().physics_frame; peak = maxf(peak, j.dip.length())
+		most.append(peak)
+	check(most[0] < 0.001 and most[1] > 0.01 and most[2] > most[1], "krasch: duns per smäll (av %.3f, normal %.3f, max %.3f)" % most)
 
 
 # ------------------------------------------------------------------ hela åk
@@ -264,7 +268,8 @@ func _hard() -> void:
 			var out := [0.0, 0.0]
 			for j in 2:
 				var c := pair[j]
-				for q: Vector3 in [p, p + Vector3.UP * 1.75]:
+				var rag := rider.ragdoll # i en krasch finns inget huvud rakt ovanför brädan: då mäts det riktiga
+				for q: Vector3 in [p, p + Vector3.UP * 1.75] if not (rag and rag.active) else [(rag.body.hips as RigidBody3D).global_position, (rag.body.head as RigidBody3D).global_position]:
 					var z := _seen(c, q); var e := maxf(absf(z.x), absf(z.y))
 					out[j] = maxf(out[j], e)
 					if rider.state != RiderBody.State.BAIL and e > edge[j]:

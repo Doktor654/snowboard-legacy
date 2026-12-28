@@ -28,8 +28,9 @@ var rider: RiderBody
 var terrain: Terrain
 var vis: RiderVisual
 var _jet := {} ## Löpande sprut, lagernamn -> GPUParticles3D
-var _bursts: Array[Dictionary] = [] ## Två uppsättningar, så att en ny puff inte raderar den förra
+var _bursts: Array[Dictionary] = [] ## Två uppsättningar, så att en ny puff inte raderar den förra, och två till för kroppens smällar
 var _burst_i := 0
+var _slam_i := 2
 var _burst_t := 0.0
 var _spark: GPUParticles3D
 var _flakes: GPUParticles3D
@@ -59,7 +60,7 @@ func setup(r: RiderBody, t: Terrain, v: RiderVisual) -> void:
 		gt.width = 64; gt.height = 64
 		_soft = gt
 	_deep = t.field.deep if t and t.field else 0.0
-	for i in 2:
+	for i in 4:
 		_bursts.append({})
 	for k: String in ["haze", "fine", "lump"]:
 		_jet[k] = _layer(k, false)
@@ -76,7 +77,8 @@ func setup(r: RiderBody, t: Terrain, v: RiderVisual) -> void:
 	fm.initial_velocity_min = 0.2; fm.initial_velocity_max = 0.8
 	_flakes.amount_ratio = 1.0
 	r.landed.connect(_on_land)
-	r.bailed.connect(func(_c: String) -> void: _puff(1.0))
+	r.bailed.connect(func(_c: String) -> void: _puff(clampf(r.bail_from.length() / 40.0, 0.1, 0.45))) # kanten hugger, resten kommer med slam()
+	r.slammed.connect(slam)
 	r.reverted.connect(func() -> void: _puff(0.35))
 	r.teleported.connect(func() -> void: _joint = {}; _last = Vector3.INF; _burst_t = 0.0)
 
@@ -271,10 +273,10 @@ func _process(dt: float) -> void:
 			wake = lerpf(wake, 0.5, press); up *= lerpf(1.0, 0.6, press); throw = throw * lerpf(1.0, 0.55, press) + 0.5 * press
 		_feed(_jet, p + edge, reach, tail, n, carry, m, Vector2(0.15, 0.7 + throw), Vector2(0.2, up), wake)
 	elif rider.state == RiderBody.State.BAIL and p.y < rider.field.height(p.x, p.z) + 0.6:
-		amt = clampf(spd / 14.0, 0.0, 0.7); haze = amt * 0.7; lumps = amt * 0.8
+		amt = clampf(spd / 22.0, 0.0, 0.5); haze = amt * 0.25; lumps = amt * 0.8 # glidet mellan smällarna: tunt, så att kroppen syns
 		var n := rider.field.normal(p.x, p.z)
 		var g := Vector3(p.x, rider.field.height(p.x, p.z), p.z)
-		_feed(_jet, g, Vector3(0.4, 0, 0), Vector2(-1, 1), n, v * 0.45, Vector3.RIGHT, Vector2(0.2, spd * 0.22 + 0.5), Vector2(0.3, spd * 0.20 + 0.8), 0.5)
+		_feed(_jet, g, Vector3(0.4, 0, 0), Vector2(-1, 1), n, v * 0.45, Vector3.RIGHT, Vector2(1.2, spd * 0.22 + 1.5), Vector2(0.3, spd * 0.20 + 0.8), 0.5)
 	# mängden följer mjukt så att sprutet växer fram och dör ut i stället för att slås av och på
 	_amt = lerpf(_amt, amt, 1.0 - exp(-(22.0 if amt > _amt else 14.0) * dt))
 	_rate(_jet.fine, _amt * (0.4 + 0.6 * thin) if amt > 0.0 else 0.0)
@@ -286,7 +288,8 @@ func _process(dt: float) -> void:
 			_path(_bursts[_burst_i][k], p, _last)
 	if cam:
 		for k: String in LAYERS:
-			for q: GPUParticles3D in [_jet[k], _bursts[0][k], _bursts[1][k]]:
+			for i in 5:
+				var q: GPUParticles3D = _jet[k] if i == 4 else _bursts[i][k]
 				((q.draw_pass_1 as QuadMesh).material as ShaderMaterial).set_shader_parameter("seen_from", v * 0.8)
 	_last = p
 	var gr := rider.state == RiderBody.State.GRIND and rider.grind.rail != null and rider.grind.rail.kind == GrindRail.Kind.RAIL
@@ -326,8 +329,8 @@ func _feed(set_: Dictionary, at: Vector3, axis: Vector3, along: Vector2, n: Vect
 		m.set_shader_parameter("both", both)
 
 
-func _on_land(_q: int, impact: float) -> void:
-	if impact > 2.0:
+func _on_land(q: int, impact: float) -> void:
+	if impact > 2.0 and q != RiderBody.Landing.BAIL: # i en bail sprutar varje smäll för sig
 		_dent = clampf(impact / 9.0, 0.2, 1.0)
 		_puff(clampf(impact / 10.0, 0.2, 1.0))
 
@@ -347,3 +350,27 @@ func _puff(a: float) -> void:
 		p.amount_ratio = lerpf(0.25, 1.0, a) * (thin if k == "haze" else 0.4 + 0.6 * thin)
 		p.seed += 7
 		p.restart()
+
+
+## Kroppen slår i: snön sprutar precis där, åt sidorna och med farten, och det blir en grop
+func slam(h: Dictionary) -> void:
+	var a: float = clampf(h.size, 0.0, 1.0)
+	if a < 0.08: return
+	var at: Vector3 = h.at; var n: Vector3 = rider.field.normal(at.x, at.z); var v: Vector3 = h.v
+	var hard: bool = h.hard != null
+	if hard: at.y = rider.field.height(at.x, at.z); v = (h.n as Vector3) * 2.0 # stammen skakar av sig, inget moln genom väggen
+	var way := v - n * v.dot(n)
+	way = way.normalized() if way.length() > 0.5 else _axis().slide(n).normalized()
+	_slam_i = 5 - _slam_i
+	_feed(_bursts[_slam_i], at, way * lerpf(0.2, 0.5, a), Vector2(-1, 1), n, v * 0.62, way.cross(n), Vector2(1.6 + 1.6 * a, 2.2 + 5.4 * a), Vector2(0.6, 1.0 + 4.2 * a), 0.5) # ut åt sidorna: kroppen ska synas i mitten
+	for k: String in _bursts[_slam_i]:
+		var p: GPUParticles3D = _bursts[_slam_i][k]
+		_path(p, at, at)
+		p.amount_ratio = lerpf(0.10, 1.0, a) * (0.35 * thin if k == "haze" else 0.4 + 0.6 * thin) * (0.5 if hard else 1.0)
+		p.seed += 7
+		p.restart()
+	if hard or a < 0.25 or h.way == "limbs": return
+	var g := {"pos": at - way * (0.2 + 0.3 * a), "side": way.cross(n), "half": 0.08, "depth": 0.0, "edge": 0.0, "churn": 1.0, "along": 0.0}
+	var m := g.duplicate(); m.pos = at; m.half = 0.16 + 0.22 * a; m.depth = 0.5 + 0.5 * a; m.along = 0.4
+	var e := g.duplicate(); e.pos = at + way * (0.3 + 0.5 * a); e.along = 1.0
+	terrain.paint(g, m); terrain.paint(m, e)

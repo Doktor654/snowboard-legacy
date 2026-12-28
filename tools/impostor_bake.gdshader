@@ -7,6 +7,9 @@ uniform vec3 tint : source_color = vec3(1.0);
 uniform float frost = 0.25;
 uniform float strands = 0.0;
 uniform float needle = 0.0;
+uniform float snowy = 0.0; // 1 = snökuddarna
+uniform float level = 0.0; // snönivån som bakas
+#include "res://shaders/treeload.gdshaderinc"
 uniform int mode = 0;
 varying vec3 wn;
 varying vec3 wp;
@@ -20,6 +23,7 @@ float vn3(vec3 p) {
 vec3 to_linear(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }
 
 void vertex() {
+	if (snowy > 0.5) VERTEX = tree_melt(VERTEX, UV, level);
 	wn = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
@@ -28,6 +32,8 @@ void fragment() {
 	if (mode == 1) {
 		vec3 n = normalize(NORMAL);
 		ALBEDO = to_linear(vec3(n.xy * 0.5 + 0.5, needle));
+	} else if (snowy > 0.5) {
+		ALBEDO = snow_albedo(wn.y, COLOR.r);
 	} else {
 		vec3 c = texture(tex, UV).rgb * tint;
 		if (strands > 0.0) {
