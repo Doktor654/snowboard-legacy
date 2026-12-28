@@ -216,7 +216,9 @@ func _free() -> void:
 	var near := 0; var all := 0; var stuck := 0.0; var pops := 0; var was := {}; var hits := [0]; var tops := 0; var here := {}
 	rv.crashed.connect(func(a: RiderBody, _b: RiderBody) -> void: hits[0] += int(a == rider))
 	for n in 120 * 100:
-		if n > 120 * 60: neutral(); await ticks(1) # spelaren står still på slutet
+		if n > 120 * 60: # spelaren står still på slutet, också på Berget där det är för brant för att göra det av sig själv
+			neutral(); await ticks(1)
+			if main.course.id == "berget": rider.velocity = Vector3.ZERO
 		else: await bot.drive()
 		if -rider.global_position.z > main.course.finish_s - 6.0 or n == 120 * 60: main.session.restart_top(); was.clear()
 		if n % 12: continue
