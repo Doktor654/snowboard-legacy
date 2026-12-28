@@ -249,7 +249,7 @@ func _outcrops() -> void:
 		if _full.any(func(q: Vector3) -> bool: return Vector2(q.x - p.x, q.y - s).length() < q.z + big): continue
 		rock(p, Vector3(big * rng.randf_range(0.9, 1.4), big * rng.randf_range(0.7, 1.3), big * rng.randf_range(0.9, 1.3))); _full.append(Vector3(p.x, s, big + 1.0))
 		if out < 11.0: solid(p - Vector3.UP, Vector3(big * 1.5, big * 2.0 + 1.0, big * 1.5))
-	for a: Array in [[-26.5, 598, 1.4], [23.5, 742, 1.5]]: # några ensamma stenar bredvid ravinen, aldrig i en linje
+	for a: Array in [[23.5, 742, 1.5]]: # en ensam sten bredvid ravinen, aldrig i en linje
 		var p := spot(a[0], a[1]); var r: float = a[2]
 		rock(p + Vector3.UP * 0.1, Vector3(r, r * 0.95, r)); solid(p - Vector3.UP * 0.5, Vector3(r * 1.5, r * 1.2 + 0.5, r * 1.5)); _full.append(Vector3(p.x, a[1], r + 1.5))
 
@@ -476,11 +476,18 @@ func _woods() -> void:
 		taken[cell].append(Vector2(x, s))
 		var mix := hash(Vector2i(int(floorf(x / TREE_CELL)), int(floorf(-s / TREE_CELL)))) % 10; var kind := "tree_a" if mix < 5 else ("tree_b" if mix < 8 else "tree_c") # en sort per ruta: hälften så många ritanrop
 		var sc := rng.randf_range(0.75, 1.3); var p := Vector3(x, field.height(x, -s) - 0.35, -s)
-		trees.append([kind, Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(sc, sc * rng.randf_range(0.9, 1.15), sc)), p)])
+		var xf := Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(sc, sc * rng.randf_range(0.9, 1.15), sc)), p)
+		if under_lip(s, u): continue # efter slumpen: skogen i övrigt står kvar
+		trees.append([kind, xf])
 		if out < 22.0:
 			var cs := CollisionShape3D.new(); cs.shape = cyl
 			body.add_child(cs); cs.position = p + Vector3.UP * 2.5
 	plant(trees)
+
+
+## Nedanför de breda kanterna ovanför skogen kan man hoppa var som helst: där är hela vänstersidan fri
+func under_lip(s: float, u: float) -> bool:
+	return u < 0.0 and u > -44.0 and field.shapes.any(func(o: SnowField.Shape) -> bool: return o is SnowField.Drift and o.l > 20.0 and o.s < 900.0 and s > o.s - 6.0 and s < o.s + 70.0)
 
 
 # ---------------------------------------------------------------- stugan

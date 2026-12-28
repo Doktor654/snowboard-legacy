@@ -118,7 +118,9 @@ func _free() -> void:
 		if l[0] == "stugan": continue # där står stugan, det är meningen
 		var d := 9.0
 		while d < 62.0 and l[1] + d < main.course.finish_s - 6.0:
-			for e: float in [-2.6, 0.0, 2.6]:
+			var wide: bool = l[1] < 900.0 and f.shapes.any(func(o: SnowField.Shape) -> bool: return o is SnowField.Drift and o.id == l[0] and o.l > 20.0) # bred kant: folk hoppar var som helst längs den
+			for k in range(0, 13):
+				var e := lerpf(-38.0 - (l[2] - f.center(l[1])) if wide and d < 50.0 else -2.6, 2.6, k / 12.0) # längst flygtur från en bred kant: 47 m
 				var p := Vector3(l[2] + e, 0, -(l[1] + d)); p.y = f.height(p.x, p.z) + 2.2
 				var q := PhysicsShapeQueryParameters3D.new(); q.shape = ball; q.transform.origin = p; q.collision_mask = 2
 				if space.intersect_shape(q, 1).size(): hits.append("%s +%.0f u%.0f" % [l[0], d, e])

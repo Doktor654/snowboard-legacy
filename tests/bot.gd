@@ -30,7 +30,7 @@ func drive() -> void:
 			h.left(clampf(-(g.balance * 2.5 + g.balance_v * 1.2), -1, 1))
 		RiderBody.State.GROUND:
 			var v := maxf(r.speed(), 4.0)
-			var look := clampf(v * 0.7, 5.0, 13.0)
+			var look := clampf(v * 0.7, 5.0, 20.0 if calm else 13.0) # i hög fart ser man längre fram, annars vobblar den
 			var want := RiderBody.dir_yaw(Vector3(target(-p.z + look) - p.x, 0, -look))
 			var e := angle_difference(r.heading, want)
 			h.left(clampf(-e * 2.6, -1, 1), -0.8 if (tuck and absf(e) < 0.15) or v < 6.0 else 0.0)
