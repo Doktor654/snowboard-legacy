@@ -1,6 +1,6 @@
 extends TestHarness
 ## Snön på granar och stenar: --shot sno:hill, sno:berget, sno:street. --tag=namn sätter namn på bilderna,
-## --picture=classic byter look, --cartoon=0 stänger av tecknat, --load=0.5 ändrar snömängden.
+## --picture=classic byter look, --cartoon=0 stänger av tecknat, --load=0, 1 eller 2 ger alla granar lite, lagom eller mycket.
 
 var tag := "ny"
 var hour := ""
@@ -9,7 +9,7 @@ func before() -> void:
 	main.course_id = part.get_slice("_", 0)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--tag="): tag = a.trim_prefix("--tag=")
-		elif a.begins_with("--load="): SnowLoad.force = float(a.trim_prefix("--load="))
+		elif a.begins_with("--load="): SnowLoad.force = int(a.trim_prefix("--load="))
 
 
 func run() -> void:
@@ -44,6 +44,7 @@ func hill() -> void:
 func hill_val() -> void:
 	main.vis.visible = false
 	var tr := _tree(66.0, -20.0)
+	await look("tatt", tr + Vector3(4.6, 2.0, -5.2), tr + Vector3(0.4, 2.3, 0.0), 55.0)
 	await look("val", tr + Vector3(9.5, 2.4, -11.0), tr + Vector3(-1.4, 4.4, 5.0), 58.0)
 
 
@@ -58,6 +59,9 @@ func berget() -> void:
 	await look("b_klippa2", Vector3(-8, 2.5, 890), Vector3(-10, 9, 864), 70.0)
 	await look("b_kudde", Vector3(-2, 2.0, 70), Vector3(-9, 2, 48), 60.0)
 	await look("b_block", Vector3(f.center(610.0) - 14.0, 2.2, 612.0), Vector3(f.center(596.0) - 23.5, 0.8, 596.0), 45.0)
+	await look("b_sten", Vector3(f.center(604.0) - 19.5, 1.7, 602.5), Vector3(f.center(596.0) - 23.5, 0.7, 596.0), 45.0)
+	await look("b_vagg", Vector3(-2, 2.0, 878), Vector3(-7, 6, 866), 65.0)
+	await look("b_kant", Vector3(2, 2.5, 852), Vector3(-6, 0.0, 866), 65.0)
 	await look("b_as", Vector3(f.center(200.0), 5.0, 190.0), Vector3(f.center(240.0) + f.half(240.0) + 20.0, 3.0, 240.0), 50.0)
 
 
@@ -78,5 +82,5 @@ func _tree(s: float, u: float) -> Vector3:
 
 func _rock() -> Vector3:
 	for n in main.scenery.get_children():
-		if n is MeshInstance3D and n.mesh in [main.scenery.meshes["rock_0"], main.scenery.meshes["rock_1"]] and -n.position.z > 60.0: return Vector3(n.position.x, 0, -n.position.z)
+		if n is MeshInstance3D and n.mesh in [main.scenery.meshes["rock_0"], main.scenery.meshes["rock_1"]] and -n.position.z > 60.0 and n.position.x < main.field.center(-n.position.z): return Vector3(n.position.x, 0, -n.position.z)
 	return Vector3.ZERO

@@ -11,7 +11,7 @@ func _ready() -> void:
 
 
 func _run() -> void:
-	var meshes := {}; SnowLoad.trees(meshes, "hill")
+	var meshes := {}; SnowLoad.trees(meshes)
 	var cell := Scenery.IMPOSTOR_CELL
 	var vp := SubViewport.new()
 	vp.size = cell * SS; vp.transparent_bg = true; vp.own_world_3d = true

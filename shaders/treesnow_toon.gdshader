@@ -6,7 +6,6 @@ void fragment() {
 	ALBEDO = snow_albedo(up, COLOR.r); METALLIC = 0.0;
 	ROUGHNESS = 0.70; // märket som säger åt tuschen att det är en gran, inte marksnö (0.95)
 }
-void light() { // samma solsida och skuggsida som prop_toon
-	float s = smoothstep(0.02, 0.09, dot(NORMAL, LIGHT)) * smoothstep(0.35, 0.55, ATTENUATION);
-	DIFFUSE_LIGHT += s * 0.85 * LIGHT_COLOR / PI;
+void light() {
+	DIFFUSE_LIGHT += snow_light(dot(NORMAL, LIGHT), ATTENUATION) * 0.85 * LIGHT_COLOR / PI;
 }

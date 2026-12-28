@@ -13,6 +13,7 @@ var course: Course
 var field: SnowField
 var meshes := {}
 var rng := RandomNumberGenerator.new()
+var snow_ := SnowLoad.new() ## Snön på stenarna
 var ink: MeshInstance3D ## Hoppens tuschlinjer, syns bara i tecknat läge
 
 
@@ -23,7 +24,7 @@ static func material(n: String) -> Material:
 	var s: Dictionary = { # textur, färg, råhet, metall, frost, variation
 		"needle": ["", "33452f", 1.0, 0.0, 0.0, 0.5], "snowcap": ["", "d6dce8", 0.95, 0.0, 0.0, 0.06], "bark": ["bark", "ffffff", 1.0, 0.0, 0.2, 0.0],
 		"rust": ["rust", "ffffff", 0.7, 0.35, 0.05, 0.0], "steel": ["steel", "b9bcc4", 0.45, 0.6, 0.2, 0.0], "paint": ["paint", "6f8a86", 0.7, 0.1, 0.2, 0.0],
-		"plywood": ["plywood", "e6dccb", 0.95, 0.0, 0.12, 0.0], "hdpe": ["", "d9b23a", 0.35, 0.0, 0.0, 0.0], "rock": ["rock", "ffffff", 1.0, 0.0, 0.8, 0.2],
+		"plywood": ["plywood", "e6dccb", 0.95, 0.0, 0.12, 0.0], "hdpe": ["", "d9b23a", 0.35, 0.0, 0.0, 0.0], "rock": ["rock", "ffffff", 1.0, 0.0, 0.15, 0.2],
 		"container": ["paint", "a8442c", 0.7, 0.1, 0.1, 0.0], "container_frame": ["paint", "8a3423", 0.7, 0.1, 0.1, 0.0], "speaker": ["", "1c1b1d", 0.9, 0.0, 0.3, 0.0],
 		"window": ["", "ffb95e", 0.4, 0.0, 0.0, 0.0], "bamboo": ["", "c9a45c", 0.8, 0.0, 0.0, 0.0], "gate": ["", "e2541f", 0.7, 0.0, 0.0, 0.0],
 		"banner": ["banner", "ffffff", 0.9, 0.0, 0.0, 0.0],
@@ -63,7 +64,7 @@ static func set_toon(on: bool) -> void:
 			_mats[n].shader = load("res://shaders/impostor_toon.gdshader" if on else "res://shaders/impostor.gdshader")
 			continue
 		if n == "snowcap_tree": _mats[n].shader = SnowLoad.tree_shader(on); continue
-		if n.begins_with("town") or n in ["snowfall", "water", "cave_top", "cave"]:
+		if n.begins_with("town") or n in ["snowfall", "water", "cave_top", "cave", "rocksnow"]:
 			_mats[n].set_shader_parameter("toon", 1.0 if on else 0.0)
 			continue
 		_mats[n].shader = load("res://shaders/prop_toon.gdshader" if on else "res://shaders/prop.gdshader")
@@ -109,26 +110,26 @@ static func _impostor() -> ArrayMesh:
 ## Planterar granar. trees = [[sort, Transform3D], ...]. Varje ruta får riktiga granar nära och en impostor per gran
 ## längre bort; Godot tonar mellan dem per ruta (visibility range).
 func plant(trees: Array) -> void:
-	SnowLoad.trees(meshes, course.id)
+	SnowLoad.trees(meshes); SnowLoad.deal(trees, course.id)
 	for k: String in TREE_KINDS:
 		var mesh: Mesh = meshes[k]
 		for i in mesh.get_surface_count():
 			var n := mesh.surface_get_material(i).resource_name.trim_suffix("_tree")
 			if n in TREE_MATS: mesh.surface_set_material(i, material(n + "_tree"))
 	add_child(TreeEye.new())
-	var near := {}; var far := {}
+	var near := {}; var far := {}; var load_ := {}
 	for t: Array in trees:
 		var p: Vector3 = (t[1] as Transform3D).origin
 		var c := Vector2i(int(floor(p.x / TREE_CELL)), int(floor(p.z / TREE_CELL)))
 		var key := "%s|%d|%d" % [t[0], c.x, c.y]
-		if not near.has(key): near[key] = []
-		near[key].append(t[1])
+		if not near.has(key): near[key] = []; load_[key] = []
+		near[key].append(t[1]); load_[key].append(t[2])
 		if not far.has(c): far[c] = []
 		far[c].append(t)
 	for key: String in near:
-		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D
+		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true
 		mm.mesh = meshes[key.get_slice("|", 0)]; mm.instance_count = near[key].size()
-		for i in near[key].size(): mm.set_instance_transform(i, near[key][i])
+		for i in near[key].size(): mm.set_instance_transform(i, near[key][i]); mm.set_instance_custom_data(i, Color(load_[key][i], 0, 0, 0))
 		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm
 		mi.add_to_group("tree_near"); mi.set_meta("trees", near[key]) # filmaren håller kameran borta från dem
 		add_child(mi)
@@ -140,7 +141,7 @@ func plant(trees: Array) -> void:
 		for i in far[c].size():
 			var k: String = far[c][i][0]; var b: Vector3 = boxes[k]
 			mm.set_instance_transform(i, far[c][i][1])
-			mm.set_instance_custom_data(i, Color(TREE_KINDS.find(k), b.x, b.y, b.z))
+			mm.set_instance_custom_data(i, Color(TREE_KINDS.find(k) + TREE_KINDS.size() * int(far[c][i][2]), b.x, b.y, b.z))
 		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm
 		mi.add_to_group("tree_far")
 		add_child(mi)
@@ -393,6 +394,8 @@ func _forest() -> void:
 		var u := field.half_width + rng.randf_range(3.5, 13.0)
 		var r := put("rock_%d" % (i % 2), field.center(s) + side * u, s, rng.randf() * TAU, rng.randf_range(0.6, 1.5), 0.2)
 		solid(r.position - Vector3.UP * 0.3, Vector3(1.6, 1.0, 1.5) * r.scale.x, r.rotation.y)
+		snow_.model(meshes["rock_snow_%d" % (i % 2)], r.transform); snow_.drift(field, r.position, Vector3(1.22, 0.9, 1.0) * r.scale.x, r.basis.orthonormalized())
+	snow_.commit(self)
 	var gm := MultiMesh.new() # pistkäppar längs kanterna
 	gm.transform_format = MultiMesh.TRANSFORM_3D
 	gm.mesh = meshes["gate_pole"]

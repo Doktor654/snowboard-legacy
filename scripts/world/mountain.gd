@@ -27,7 +27,7 @@ func build(c: Course) -> void:
 	_heli()
 	_flags()
 	for k: int in _tiles: (_tiles[k] as TownMesh).commit(self, Street.town_material("town"), true)
-	_tiles = {}
+	_tiles = {}; snow_.commit(self)
 	_no_ink()
 
 
@@ -58,7 +58,7 @@ func _stone() -> Color:
 
 
 ## Kantig sten. r = halva måtten
-func rock(p: Vector3, r: Vector3, cap := 0.55) -> void:
+func rock(p: Vector3, r: Vector3, cap := 9.0) -> void: # cap 9 = inga vita ytor, snön är en egen kudde
 	var m := _tile(-p.z); const K := 7; const L := 4
 	var turn := Basis(Vector3.UP, rng.randf() * TAU)
 	var ring: Array[Array] = []
@@ -75,6 +75,7 @@ func rock(p: Vector3, r: Vector3, cap := 0.55) -> void:
 			if j == 0: _face(m, a0, b0, b1, col, cap)
 			elif j % 2 == 1: _face(m, a0, b0, a1, col, cap); _face(m, a1, b0, b1, col, cap)
 			else: _face(m, a0, b0, b1, col, cap); _face(m, a0, b1, a1, col, cap)
+	snow_.cap(ring, p, r); snow_.drift(field, p, r, turn)
 
 
 ## Klippväggen: kantiga block från krönet och ner, snö på hyllorna och en rundad snökant överst
@@ -85,7 +86,7 @@ func _cliff(c: SnowField.Cliff) -> void:
 		if o is SnowField.Cave and c.s > o.s0 and c.s < o.s1: end = minf(end, (o as SnowField.Cave).mid(c.s) - o.w - 1.6)
 	const STEP := 1.5
 	var levels := maxi(3, int(c.fall / 1.7))
-	var last: Array[Vector3] = []; var lip: Array[Vector3] = []; var wide: Array[float] = []; var foot: Array[Vector3] = []; var fr: Array[float] = []
+	var last: Array[Vector3] = []; var lip: Array[Vector3] = []; var wide: Array[float] = []; var foot: Array[Vector3] = []; var fr: Array[float] = []; var grid: Array[Array] = []; var u0 := u
 	while u < end + STEP:
 		var e := c.edge(u); var x := field.center(c.s) + u
 		var top := field.height(x, -(e - 0.12)); var bot := field.height(x, -(e + c.run_at(u) + 0.8)) - 2.0
@@ -99,15 +100,15 @@ func _cliff(c: SnowField.Cliff) -> void:
 			var m := _tile(c.s)
 			for j in levels:
 				var shade := _stone()
-				_face(m, last[j], col[j + 1], last[j + 1], shade, 0.5); _face(m, last[j], col[j], col[j + 1], shade if rng.randf() < 0.5 else _stone(), 0.5)
-		last = col
+				_face(m, last[j], col[j + 1], last[j + 1], shade, 0.8); _face(m, last[j], col[j], col[j + 1], shade if rng.randf() < 0.5 else _stone(), 0.8)
+		last = col; grid.append(col)
 		var r := rng.randf_range(0.42, 0.72) * minf(c.fall / 6.0 + 0.35, 1.0)
 		lip.append(Vector3(x, top - r * 0.66, -(e - 0.05))); wide.append(r)
 		var f := rng.randf_range(0.9, 1.7) * minf(c.fall / 8.0 + 0.3, 1.0)
 		var fs := e + 0.6 + 1.6 * minf(c.fall / 7.0, 1.0)
 		foot.append(Vector3(x, minf(field.height(x, -fs), field.height(x, -(fs + f * 0.7))) - f * 0.30, -fs)); fr.append(f)
 		u += STEP
-	_tile(c.s).ridge(lip, wide, Color.WHITE, SNOW)
+	snow_.cornice(field, c, u0, u - STEP); snow_.ledges(grid)
 	_tile(c.s).ridge(foot, fr, Color.WHITE, SNOW)
 
 
