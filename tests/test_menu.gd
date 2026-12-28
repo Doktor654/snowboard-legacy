@@ -23,6 +23,9 @@ func run() -> void:
 	if part == "street": # nattens ljus och tåget finns bara här
 		await untouched(m)
 		return
+	if part in ["banor", "banor_kb"]:
+		await courses(part == "banor_kb")
+		return
 	await at(120, 0, 10.0); await secs(0.5)
 	await tap(JOY_BUTTON_START)
 	check(get_tree().paused and focus() == "Keep riding", "Start pausar (%s)" % focus())
@@ -56,6 +59,7 @@ func run() -> void:
 	await untouched(m)
 	await keys(m)
 	await fits(m)
+	await tape(m)
 	await pads(m)
 	await finished(m)
 
@@ -294,15 +298,38 @@ func keys(m: Menu) -> void:
 	check(get_tree().paused and focus() == "Settings", "Esc därifrån går också ett steg i taget (%s)" % focus())
 	m.close()
 
-## Alla rader får plats i tre bildformat, även när den längsta är vald, och musen når dem
+const RIDING: Array[String] = ["Keep riding", "Back to the top", "Go to marker", "Locker", "Settings", "Main menu", "Quit"] ## pausens rader
+const TAPED: Array[String] = ["Keep riding", "Back to the top", "Roll the tape", "Go to marker", "Locker", "Settings", "Main menu", "Quit"] ## med ett trick på band
+const DONE: Array[String] = ["Back to the top", "Go to marker", "Locker", "Settings", "Main menu", "Quit"] ## i mål
+
+func texts(m: Menu) -> Array[String]:
+	var l: Array[String] = []
+	for r: PaintRow in m._list.get_children(): l.append(r.text)
+	return l
+
+## Med ett trick på band: filmen ligger under Back to the top, och undersidorna hittar tillbaka till sin rad
+func tape(m: Menu) -> void:
+	main.film.clip = {"name": "Method", "points": 900}
+	m.open_pause(); await wait(0.1)
+	check(texts(m) == TAPED, "raderna med ett trick på band %s" % [texts(m)])
+	for i in 2: await tap(JOY_BUTTON_DPAD_DOWN)
+	check(focus() == "Roll the tape", "två steg ner till filmen (%s)" % focus())
+	for i in 2: await tap(JOY_BUTTON_DPAD_DOWN)
+	await tap(JOY_BUTTON_A); await calm(m.front); await tap(JOY_BUTTON_B); await calm(m.front)
+	check(focus() == "Locker" and texts(m) == TAPED, "garderoben går tillbaka till sin rad (%s)" % focus())
+	await tap(JOY_BUTTON_DPAD_DOWN); await tap(JOY_BUTTON_A); await wait(0.1); await tap(JOY_BUTTON_B); await wait(0.1)
+	check(focus() == "Settings", "och inställningarna till sin (%s)" % focus())
+	m.close(); main.film.clip = {}
+
+## Alla rader får plats i fyra bildformat, även när den längsta är vald, och musen når dem
 func fits(m: Menu) -> void:
-	var names: Array[String] = ["Keep riding", "Back to the top", "Go to marker", "Locker", "Settings", "To Slaskköping", "To Berget", "Main menu", "Quit"]
 	var before_ := get_window().size
-	for size_: Vector2i in [Vector2i(1920, 1080), Vector2i(1680, 1050), Vector2i(2560, 1080)]:
+	for size_: Vector2i in [Vector2i(1920, 1080), Vector2i(1280, 720), Vector2i(1680, 1050), Vector2i(2560, 1080)]:
 		get_window().size = size_; await wait(0.1)
-		m.open_pause(5); await wait(0.6)
+		main.film.clip = {"name": "Method", "points": 900} # den längsta listan
+		m.open_pause(1); await wait(0.6)
 		var l := m._list; var bar := m._root.size.y - 62.0
-		check(l.get_children().map(func(r: PaintRow) -> String: return r.text) == names, "raderna i ordning")
+		check(texts(m) == TAPED and focus() == "Back to the top", "raderna i ordning, den bredaste vald (%s)" % focus())
 		var wide := 0.0
 		for r: PaintRow in l.get_children(): wide = maxf(wide, r._big.size.x)
 		check(l.position.y > m.front._title.position.y + m.front._title.size.y and l.position.y + l.get_combined_minimum_size().y < bar and l.position.x + wide < m._page.position.x and m._page.position.y + m._page.size.y < bar and m._page.position.x + m._page.size.x < m._root.size.x,
@@ -310,8 +337,9 @@ func fits(m: Menu) -> void:
 		m.front.visit("settings"); await wait(0.4)
 		check(l.position.y + l.get_combined_minimum_size().y * l.scale.y < bar and l.position.x + l.size.x * l.scale.x < m._page.position.x and m._page.position.y + m._page.size.y < bar, "inställningarna får plats (%.0f av %.0f)" % [l.position.y + l.size.y * l.scale.y, bar])
 		m._back(); await wait(0.05); m.close()
-	get_window().size = before_; await wait(0.1)
+	get_window().size = before_; main.film.clip = {}; await wait(0.1)
 	m.open_pause(); await wait(0.6)
+	check(texts(m) == RIDING, "raderna utan trick på band %s" % [texts(m)])
 	var c := (m._list.get_child(4) as Control).get_global_rect().get_center()
 	mouse(c, Vector2(3, 0)); await wait(0.4)
 	check(focus() == "Settings", "musen väljer rad i pausen (%s)" % focus())
@@ -335,8 +363,10 @@ func pads(m: Menu) -> void:
 	m.close()
 
 func finished(m: Menu) -> void:
+	main.film.clip = {"name": "Method", "points": 900} # filmen visas aldrig i mål
 	main.session.time = 52.3; main.session._finish()
 	await wait(2.0)
+	check(texts(m) == DONE, "raderna i mål %s" % [texts(m)]); main.film.clip = {}
 	check(focus() == "Back to the top" and title(m) == "Bottom of the hill", "resultatet visas (%s)" % title(m))
 	await tap(JOY_BUTTON_DPAD_DOWN); await tap(JOY_BUTTON_DPAD_DOWN); await tap(JOY_BUTTON_A); await calm(m.front)
 	check(m._sub == "locker" and m.front._title.text == "LOCKER" and not m._page.visible, "garderoben från resultatet")
@@ -480,7 +510,7 @@ func front(m: Menu) -> void:
 	check(rider.waiting and rider.state == RiderBody.State.GROUND and main.comic.scenery.process_mode == PROCESS_MODE_INHERIT and not f.wipe.visible, "åkaren väntar på toppen")
 	# pausen -> huvudmenyn
 	await at(200, 0, 12.0); await secs(0.4); await tap(JOY_BUTTON_START)
-	for i in 7: await tap(JOY_BUTTON_DPAD_DOWN)
+	for i in 5: await tap(JOY_BUTTON_DPAD_DOWN)
 	check(focus() == "Main menu", "pausen har raden Main menu (%s)" % focus())
 	await tap(JOY_BUTTON_A); await calm(f); await wait(0.9)
 	check(f.on and get_tree().paused and focus() == "RIDE" and -rider.global_position.z < 20.0 and is_instance_valid(f.stage), "pausen leder till huvudmenyn och åket är slut")
@@ -520,3 +550,41 @@ func other(m: Menu, id: String, dir: JoyButton) -> Menu:
 	var n: Menu = main.menu
 	check(main.course.id == id and not n.front.on and FrontMenu.arrive == "" and rider.waiting and main.hud.visible and not n.front.wipe.visible, "framme: %s, redo att åka" % id)
 	return n
+
+
+# ------------------------------------------------------------------ banbytet (menu:banor och menu:banor_kb)
+
+## Pausen byter inte bana längre: från varje bana ska huvudmenyn nå alla tre, med kontroll och med tangentbord
+func courses(kb: bool) -> void:
+	var ids: Array = Course.LIST.keys(); var at_ := "hill"; var been: Array[String] = []
+	var go := func(b: JoyButton, k: Key) -> void:
+		if kb: await key(k)
+		else: await tap(b)
+	for to: String in ["hill", "street", "street", "berget", "berget", "hill", "berget", "street", "hill"]: # alla nio par
+		var m: Menu = main.menu; var f := m.front; var hit := [0]
+		f.reload = func() -> void: hit[0] += 1
+		await at(120, main.field.center(120.0), 8.0); await secs(0.3)
+		await go.call(JOY_BUTTON_START, KEY_ESCAPE); await wait(0.1)
+		var clean := texts(m) == RIDING
+		for i in 5: await go.call(JOY_BUTTON_DPAD_DOWN, KEY_DOWN)
+		clean = clean and focus() == "Main menu"
+		await go.call(JOY_BUTTON_A, KEY_ENTER); await calm(f); await wait(0.5)
+		clean = clean and f.on and focus() == "RIDE"
+		await go.call(JOY_BUTTON_A, KEY_ENTER); await calm(f); await wait(0.1)
+		clean = clean and f.page == "pick" and (get_viewport().gui_get_focus_owner() as Poster).id == at_
+		var d := ids.find(to) - ids.find(at_)
+		for i in absi(d):
+			await go.call(JOY_BUTTON_DPAD_RIGHT if d > 0 else JOY_BUTTON_DPAD_LEFT, KEY_RIGHT if d > 0 else KEY_LEFT)
+		clean = clean and (get_viewport().gui_get_focus_owner() as Poster).id == to
+		await go.call(JOY_BUTTON_A, KEY_ENTER)
+		if to != at_:
+			await until(func() -> bool: return hit[0] > 0, 6.0)
+			clean = clean and hit[0] == 1 and Game.data.course == to and FrontMenu.arrive == "ride"
+			main.queue_free(); await get_tree().process_frame; await get_tree().process_frame
+			main = load("res://scenes/main.tscn").instantiate(); main.course_id = to; add_child(main); rider = main.rider
+			await get_tree().physics_frame
+		else: await calm(f)
+		await wait(1.0)
+		check(clean and main.course.id == to and not main.menu.front.on and not get_tree().paused and rider.waiting, "%s -> %s från pausen via Main menu" % [at_, to])
+		been.append(at_ + to); at_ = to
+	check(been.size() == 9 and ids.size() == 3, "alla par av banor är provade")
