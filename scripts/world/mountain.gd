@@ -44,7 +44,7 @@ func _process(dt: float) -> void:
 
 
 func _tile(s: float) -> TownMesh:
-	var k := int(floor(s / 60.0))
+	var k := int(floor(s / 120.0))
 	if not _tiles.has(k): _tiles[k] = TownMesh.new()
 	return _tiles[k]
 
@@ -444,7 +444,7 @@ func _woods() -> void:
 		var s := rng.randf_range(250.0, field.length + 112.0)
 		var u := rng.randf_range(-92.0, 92.0); var half_ := field.half(s); var out := absf(u) - half_
 		var want := 0.0 # hur tät skogen är här
-		if out > 3.0: want = lerpf(lerpf(0.03, 0.10, smoothstep(215.0, 400.0, s)), 0.66, smoothstep(560.0, 960.0, s))
+		if out > 3.0: want = lerpf(lerpf(0.05, 0.20, smoothstep(250.0, 400.0, s)), 0.66, smoothstep(560.0, 960.0, s))
 		if s > 948.0 and s < 1165.0 and out <= 3.0:
 			want = 0.62 * smoothstep(948.0, 975.0, s) * (1.0 - smoothstep(1140.0, 1165.0, s))
 			for l in lanes(s):
@@ -456,6 +456,7 @@ func _woods() -> void:
 		if absf(s - cabin - 8.0) < 26.0 and absf(u + 4.0) < 16.0: continue
 		var x := field.center(s) + u
 		if absf(x) > 97.0: continue
+		if s < 600.0 and hash(Vector2i(int(floorf(x / TREE_CELL)) + 7, int(floorf(-s / TREE_CELL)))) % 100 > lerpf(38.0, 100.0, smoothstep(420.0, 600.0, s)): continue # högt upp i små dungar, inte en och en
 		var near := false; var gap := 2.7 if out <= 3.0 else 2.2
 		var cell := Vector2i(int(floor(x / 3.0)), int(floor(s / 3.0)))
 		for a in 3:
@@ -466,7 +467,7 @@ func _woods() -> void:
 		if fly.any(func(q: Vector3) -> bool: return s > q.x - 24.0 and s < q.x + q.z and absf(x - q.y) < 5.0): continue
 		if not taken.has(cell): taken[cell] = []
 		taken[cell].append(Vector2(x, s))
-		var kind: String = "tree_a" if rng.randf() < 0.5 else ("tree_b" if rng.randf() < 0.6 else "tree_c")
+		var mix := hash(Vector2i(int(floorf(x / TREE_CELL)), int(floorf(-s / TREE_CELL)))) % 10; var kind := "tree_a" if mix < 5 else ("tree_b" if mix < 8 else "tree_c") # en sort per ruta: hälften så många ritanrop
 		var sc := rng.randf_range(0.75, 1.3); var p := Vector3(x, field.height(x, -s) - 0.35, -s)
 		trees.append([kind, Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(sc, sc * rng.randf_range(0.9, 1.15), sc)), p)])
 		if out < 22.0:

@@ -102,6 +102,7 @@ func _film(a: float, b: float) -> void:
 	bot.jumps.sort()
 	if a < 10.0: rider.place(main.course.start_pos(), 0.0)
 	else: await at(a, Mountain.left_line(a), 17.0)
+	rider.bailed.connect(func(w: String) -> void: print("  föll: %s s%.0f snurr %.0f volt %.0f grepp %s fart %s näsa %s" % [w, -rider.global_position.z, rad_to_deg(rider.spin), rad_to_deg(rider.flip), rider.grab, rider.velocity, -Basis(rider.cur_q).z]))
 	var list := [[360, Vector2(-1, 0)], [180, Vector2(0, 1)], [540, Vector2(1, 0)], [360, Vector2(0, -1)], [720, Vector2(-1, 0)], [180, Vector2(1, 0)]]
 	var k := int(a / 100.0); var flying := false; var want := 0.0; var dir := 1.0; var left_ := 0.0; var hold := Vector2.ZERO; var t := 0.0
 	while -rider.global_position.z < b and t < 60.0:
@@ -109,11 +110,12 @@ func _film(a: float, b: float) -> void:
 		if rider.state == RiderBody.State.AIR:
 			if not flying and rider.air_time > 0.05 and rider.land_eta < 6.0 and rider.land_eta > 0.9:
 				flying = true; var q: Array = list[k % list.size()]; k += 1; dir = -dir
-				want = deg_to_rad(q[0] if rider.land_eta > 1.7 else (360 if rider.land_eta > 1.3 else 180)); hold = q[1]
+				want = deg_to_rad(q[0] if rider.land_eta > 1.9 else (360 if rider.land_eta > 1.4 else 180)); hold = q[1]
+			left(0) # annars följer nedhukningen med och blir en volt
 			if flying:
 				var ahead := absf(rider.spin) + absf(rider.spin_rate) * 0.28
 				left(dir if ahead < want else 0.0)
-				if rider.air_time > 0.22 and rider.land_eta > 0.42: right(hold.x, hold.y)
+				if rider.air_time > 0.22 and rider.land_eta > 0.62: right(hold.x, hold.y)
 				else: right(0, 0)
 			await ticks(1)
 		else:
