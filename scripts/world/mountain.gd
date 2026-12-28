@@ -211,6 +211,7 @@ func _crags() -> void:
 				var g := field.height(x, -q); var f := t / long
 				return [Vector3(x, g + h * pow(maxf(sin(PI * f), 0.0), 0.55) * (0.86 + 0.14 * sin(t * 0.7 + seed_)), -q), minf(g, field.height(x + to.x * 2.5, -q + to.z * 2.5)) - 0.6]
 			if absf((line.call(long)[0] as Vector3).x) > 92.0: continue
+			if field.shapes.any(func(o: SnowField.Shape) -> bool: return (o is SnowField.Cliff or o is SnowField.Drift and side < 0.0 and o.l > 20.0) and o.s > s0 - 18.0 and o.s < s0 + long + 8.0): continue # inte in i en annan klippvägg
 			_blocks(line, 0.0, long, to, h, 0.0); _edges(line, 0.0, long, to, h)
 			var crest := []; for i in 5: crest.append((line.call(long * i / 4.0)[0] as Vector3) + to * 0.15)
 			snow_.shelf(crest, 0.9, to)
@@ -439,6 +440,7 @@ func _woods() -> void:
 	for o in field.shapes:
 		if o is SnowField.Drift: fly.append(Vector3(o.s, field.center(o.s) + o.u, 80.0))
 	for r in course.rails: fly.append(Vector3(-r.points[-1].z, r.points[-1].x, 38.0)) # och av från stockarna
+	rng.seed = 41 # skogen står kvar även om stenarna ändras
 	for i in 6400:
 		var s := rng.randf_range(250.0, field.length + 112.0)
 		var u := rng.randf_range(-92.0, 92.0); var half_ := field.half(s); var out := absf(u) - half_
