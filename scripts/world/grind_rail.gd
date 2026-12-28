@@ -10,14 +10,18 @@ var half_width := 0.05
 var id := ""
 var length := 0.0
 var _cum := PackedFloat32Array()
+var _z := Vector2.ZERO ## Lägsta och högsta z, från nederänden till starten
+var _many := false ## Många korta bitar rakt nedför: då letas biten upp i stället för att alla gås igenom
 
 
 func setup(pts: PackedVector3Array, k: Kind, half_w: float, rail_id: String) -> void:
 	points = pts; kind = k; half_width = half_w; id = rail_id
-	_cum.clear(); length = 0.0
+	_cum.clear(); length = 0.0; _z = Vector2(pts[0].z, pts[0].z); _many = pts.size() > 8
 	for i in pts.size():
 		if i > 0:
 			length += pts[i].distance_to(pts[i - 1])
+			if pts[i].z >= pts[i - 1].z: _many = false
+		_z = Vector2(minf(_z.x, pts[i].z), maxf(_z.y, pts[i].z))
 		_cum.append(length)
 
 
@@ -33,6 +37,7 @@ func tangent(d: float) -> Vector3:
 
 
 func _seg(d: float) -> int:
+	if _many: return clampi(_cum.bsearch(d, false) - 1, 0, points.size() - 2)
 	for i in range(1, points.size() - 1):
 		if d < _cum[i]:
 			return i - 1
@@ -43,7 +48,15 @@ func _seg(d: float) -> int:
 func closest(p: Vector3) -> float:
 	var best := 0.0
 	var bd := INF
-	for i in points.size() - 1:
+	var from := 0; var to := points.size() - 1
+	if _many:
+		var lo := 0; var hi := to - 1
+		while lo < hi:
+			var m := (lo + hi + 1) / 2
+			if p.z <= points[m].z: lo = m
+			else: hi = m - 1
+		from = maxi(lo - 1, 0); to = mini(lo + 2, to)
+	for i in range(from, to):
 		var a := points[i]; var b := points[i + 1]
 		var ab := Vector2(b.x - a.x, b.z - a.z)
 		var u := clampf(Vector2(p.x - a.x, p.z - a.z).dot(ab) / ab.length_squared(), 0.0, 1.0)
@@ -56,7 +69,7 @@ func closest(p: Vector3) -> float:
 
 
 func can_snap(p: Vector3, v: Vector3, side: float, up: float) -> bool:
-	if absf(p.z - points[0].z) > length + 3.0:
+	if absf(p.z - points[0].z) > length + 3.0 or (_many and p.z > _z.y + 3.0):
 		return false
 	var d := closest(p)
 	var dir := signf(v.dot(tangent(d)))
@@ -74,7 +87,7 @@ func can_snap(p: Vector3, v: Vector3, side: float, up: float) -> bool:
 ## Hjälp i sidled, bara om man redan är på väg att landa nära railen. Räknar ut var man
 ## hamnar i railens höjd och rättar det felet. Den som korsar ett rail på snedden lämnas i fred.
 func magnet(p: Vector3, v: Vector3, g: float, reach: float, max_acc: float) -> Vector3:
-	if absf(p.z - points[0].z) > length + 12.0:
+	if absf(p.z - points[0].z) > length + 12.0 or (_many and p.z > _z.y + 30.0):
 		return Vector3.ZERO
 	var d := closest(p)
 	var tg := tangent(d)

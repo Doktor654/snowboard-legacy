@@ -49,7 +49,8 @@ func setup(m: Node3D, r: RideRecorder) -> void:
 
 static func path(course: String) -> String:
 	if folder == "" and Game.testing: return ""
-	return (folder if folder else "user://") + "ghost_%s.bin" % course
+	var l: int = Course.LIST.get(course, {}).get("layout", 1) # ombyggd bana: ny fil, den gamla får ligga orörd
+	return (folder if folder else "user://") + "ghost_%s%s.bin" % [course, "" if l == 1 else "_%d" % l]
 
 
 func enable(_on: bool) -> void:

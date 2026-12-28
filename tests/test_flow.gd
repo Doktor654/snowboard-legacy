@@ -70,10 +70,10 @@ func run() -> void:
 		left(0, 1); await secs(0.5); left(0, -1); await secs(0.8); left(0)
 		button(JOY_BUTTON_B, true); await ticks(8); button(JOY_BUTTON_B, false); await secs(0.6)
 		for g: Vector2 in [Vector2(1, 0), Vector2(-0.7, -0.7)]:
-			await at(372, -8, 17.0)
+			await at(stora.s0 - 30.0, stora.x, 17.0)
 			button(JOY_BUTTON_A, true); left(0.25)
-			await until(func() -> bool: return -rider.global_position.z > 390.0, 4); left(0)
-			await until(func() -> bool: return -rider.global_position.z > 415.4, 4); left(1); await ticks(2)
+			await until(func() -> bool: return -rider.global_position.z > stora.s0 - 12.0, 4); left(0)
+			await until(func() -> bool: return -rider.global_position.z > stora.lip - 0.6, 4); left(1); await ticks(2)
 			button(JOY_BUTTON_A, false); await secs(0.3); right(g.x, g.y); await secs(0.8); left(0); right(0)
 			await until(func() -> bool: return rider.state == RiderBody.State.GROUND, 4); await secs(0.8)
 	print("  ben, ändring i vridfart per bild (grader/s): ", top(_worst, 14))

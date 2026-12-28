@@ -21,7 +21,7 @@ func run() -> void:
 	if runs("robe"): await _bathrobe()
 	if runs("rygg"): await _back()
 	match part:
-		"cam": await _cams([[374, -8, 21.0, -411.0], [548, 0, 13.0, -9999.0], [120, -9, 14.0, -9999.0]])
+		"cam": await _cams([[376, -9, 21.0, -416.0], [566, 0, 13.0, -9999.0], [120, -9, 14.0, -9999.0]])
 		"s_cam": await _cams([[358, -2.5, 17.0, -385.5], [400, 6, 13.0, -9999.0], [165, 6, 11.0, -9999.0]])
 		"b_cam": await _cams([[1180, -4, 24.0, -1214.0], [735, -1, 15.0, -9999.0], [1000, -20, 16.0, -9999.0], [240, -6, 18.0, -9999.0], [1080, 14, 15.0, -9999.0]])
 	Ghost.folder = ""
@@ -42,7 +42,7 @@ func _tape() -> void:
 	var rec: RideRecorder = main.recorder; var ring := rec.ring; var size := ring.bytes()
 	print("  ringen: %d bilder, %d ben, %.2f MB" % [ring.limit, ring.bones, size / 1048576.0])
 	check(size < 3 * 1048576, "ringen tar under 3 MB")
-	await _hop(374, -8, 21.0, -411.0); await secs(16.0)
+	await _hop(stora.s0 - 28.0, stora.x, 21.0, 5.0 - stora.lip); await secs(16.0)
 	check(ring.bytes() == size and ring.count == ring.limit, "minnet växer inte, ringen är full (%d)" % ring.count)
 	check(ring.last() - ring.first() > 15.0, "ringen räcker %.1f s" % (ring.last() - ring.first()))
 	var ok := true
@@ -104,7 +104,7 @@ func _film() -> void:
 	var film: Film = main.film
 	await at(80, 0, 8.0); main.menu.open_pause()
 	check(_row() == null, "utan trick finns ingen rad i pausen"); main.menu.close()
-	await _hop(374, -8, 21.0, -411.0); await until(func() -> bool: return not film.clip.is_empty(), 2.5)
+	await _hop(stora.s0 - 28.0, stora.x, 21.0, 5.0 - stora.lip); await until(func() -> bool: return not film.clip.is_empty(), 2.5)
 	check(film.clip.get("points", 0) >= Film.BIG_AIR, "stort trick hamnar på band (%s %d)" % [film.clip.get("name", "-"), film.clip.get("points", 0)])
 	await _tap(JOY_BUTTON_DPAD_LEFT)
 	check(not film.on and not get_tree().paused, "filmen startar aldrig av sig själv")
@@ -124,7 +124,7 @@ func _film() -> void:
 	# samma åk med och utan film ska sluta på samma plats
 	var ends: Array = []
 	for watch: bool in [false, true]:
-		await _hop(374, -8, 21.0, -411.0); await secs(1.5)
+		await _hop(stora.s0 - 28.0, stora.x, 21.0, 5.0 - stora.lip); await secs(1.5)
 		if watch:
 			film.start()
 			for i in 90: await get_tree().process_frame
@@ -225,7 +225,7 @@ func _bathrobe() -> void:
 	Game.data.look = Looks.DEFAULT.duplicate(); v.apply_look(Game.data.look)
 	check(not RideTape.open(file, g.run.bones, g._names).is_empty(), "samma spöke går att läsa efter ombyte")
 	Game.data.look = Looks.DEFAULT.merged({"jacket": _robe()}, true); v.apply_look(Game.data.look)
-	await _hop(374, -8, 21.0, -411.0); await secs(1.5); var f: Film = main.film; check(f.has_tape(), "det finns film"); f.start(); await secs(1.0)
+	await _hop(stora.s0 - 28.0, stora.x, 21.0, 5.0 - stora.lip); await secs(1.5); var f: Film = main.film; check(f.has_tape(), "det finns film"); f.start(); await secs(1.0)
 	var a := v.skel.get_bone_pose_rotation(v._b["kjol_0_0"]); await secs(1.0)
 	check(f.on and not a.is_equal_approx(v.skel.get_bone_pose_rotation(v._b["kjol_0_0"])), "skörten rör sig i filmen"); f.stop(); await secs(0.3)
 	Game.data.look = Looks.DEFAULT.duplicate()
@@ -245,7 +245,7 @@ func _back() -> void:
 		var ink := (p.item.material_override as ShaderMaterial).next_pass as ShaderMaterial if p else null
 		check(g.vis.visible and p != null and ink != null and absf((ink.get_shader_parameter("fade") as float) - g.vis.fade) < 0.01, "spöket bär %s i spökets färg" % Looks.ITEMS.back[i].mesh)
 		check(p.global_position.distance_to(g.vis.skel.global_transform * g.vis.skel.get_bone_global_pose(g.vis._b["chest"]).origin) < 0.6, "och den sitter på ryggen")
-	await _hop(374, -8, 21.0, -411.0); await secs(1.5); var f: Film = main.film; check(f.has_tape(), "det finns film"); f.start(); await secs(0.7)
+	await _hop(stora.s0 - 28.0, stora.x, 21.0, 5.0 - stora.lip); await secs(1.5); var f: Film = main.film; check(f.has_tape(), "det finns film"); f.start(); await secs(0.7)
 	var seen := {}; var far := 0.0
 	for k in 30:
 		await secs(0.05); seen[b.item.transform.origin.snapped(Vector3.ONE * 0.0002)] = true

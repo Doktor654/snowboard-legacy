@@ -42,7 +42,7 @@ func run() -> void:
 		var c: RobeCloth = main.vis.robe
 		await at(60, -6, 17.0); await secs(0.4); await ride("carve", c, 1.6, func(t: float) -> void: left(1.0 if fmod(t, 1.0) < 0.5 else -1.0))
 		left(0); await at(60, -6, 17.0); await secs(0.2); button(JOY_BUTTON_RIGHT_SHOULDER, true); await ride("eurocarve", c, 1.0, func(_t: float) -> void: left(1.0)); button(JOY_BUTTON_RIGHT_SHOULDER, false); left(0)
-		await at(388, -8, 19.0); await until(func() -> bool: return rider.state == RiderBody.State.AIR, 6.0); right(1, 0); await ride("grab", c, 0.9, func(_t: float) -> void: pass); right(0, 0)
+		await at(stora.s0 - 14.0, stora.x, 19.0); await until(func() -> bool: return rider.state == RiderBody.State.AIR, 6.0); right(1, 0); await ride("grab", c, 0.9, func(_t: float) -> void: pass); right(0, 0)
 		await at(330, 3, 17.0); rider.do_bail("Test"); await ride("bail", c, 1.6, func(_t: float) -> void: pass, false)
 	# vad kostar det?
 	var c: RobeCloth = main.vis.robe; var t0 := Time.get_ticks_usec()

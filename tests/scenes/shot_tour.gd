@@ -6,7 +6,7 @@ func run() -> void:
 	await secs(0.3)
 	await shot("t_start")
 	var bot := RideBot.new(self); bot.way.assign(C.LEFT)
-	for a: Array in [[95.0, "t_warm"], [212.0, "t_small"], [404.5, "t_big"]]:
+	for a: Array in [[95.0, "t_warm"], [212.0, "t_small"], [406.0, "t_big"]]:
 		while -rider.global_position.z < a[0]: await bot.drive()
 		await shot(a[1])
 	right(-0.7, -0.7)

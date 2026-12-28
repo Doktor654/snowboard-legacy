@@ -10,10 +10,10 @@ const LIST: Array[Dictionary] = [
 	{"id": "warm", "name": "Warmed Up", "text": "Clean 360 off the small jump", "s": 198, "x": -13},
 	{"id": "rusty", "name": "Rusty", "text": "50-50 the whole first rail", "s": 248, "x": 11},
 	{"id": "sideways", "name": "Sideways", "text": "Boardslide a box and land it clean", "s": 294, "x": -14},
-	{"id": "send", "name": "Send It", "text": "720 with a grab off the big jump", "s": 384, "x": -14},
-	{"id": "method", "name": "Method Acting", "text": "Tweak a method for one second off the big jump", "s": 390, "x": -1},
-	{"id": "backwards", "name": "Backwards Day", "text": "Land a trick in switch, then chain another", "s": 478, "x": 1},
-	{"id": "longway", "name": "The Long Way", "text": "One combo from the big jump to the end of the long rail", "s": 556, "x": 5},
+	{"id": "send", "name": "Send It", "text": "720 with a grab off the big jump", "s": 384, "x": -16},
+	{"id": "method", "name": "Method Acting", "text": "Tweak a method for one second off the big jump", "s": 390, "x": 2},
+	{"id": "backwards", "name": "Backwards Day", "text": "Land a trick in switch, then chain another", "s": 486, "x": 3.2},
+	{"id": "longway", "name": "The Long Way", "text": "One combo from the big jump to the end of the long rail", "s": 574, "x": 5},
 ]
 
 var tracker: TrickTracker

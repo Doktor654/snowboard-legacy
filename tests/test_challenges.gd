@@ -64,7 +64,7 @@ func _chain_part() -> void:
 	bot = RideBot.new(self); bot.way.assign(Course_.LEFT)
 	var rev := false
 	var n := 0
-	while -rider.global_position.z < 612 and n < 120 * 20:
+	while -rider.global_position.z < langa + 62.0 and n < 120 * 25:
 		n += 1
 		if S.tracker.combo_left < 0.35 and rider.state == RiderBody.State.GROUND and not rev:
 			rev = true; button(JOY_BUTTON_B, true)

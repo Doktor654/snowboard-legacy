@@ -2,8 +2,9 @@ class_name Course
 extends Node3D
 ## Läser data/course.json och bygger bana, rails och hinder.
 
+## layout: nytt nummer när banan byggts om så att gamla spöken inte längre passar, se Ghost.path
 const LIST := {
-	"hill": {"name": "The Hill", "file": "res://data/course.json", "back": "Back on the hill", "end": "Bottom of the hill"},
+	"hill": {"name": "The Hill", "file": "res://data/course.json", "back": "Back on the hill", "end": "Bottom of the hill", "layout": 2},
 	"street": {"name": "Slaskköping by Night", "file": "res://data/street.json", "back": "Back on the street", "end": "Down by the docks"},
 	"berget": {"name": "Berget", "file": "res://data/berget.json", "back": "Back on the mountain", "end": "Out on the lake"},
 }
@@ -41,7 +42,8 @@ func load_field() -> SnowField:
 		slope.append(Vector2(p[0], p[1]))
 	field.setup(slope, data.length)
 	for k: Dictionary in data.kickers:
-		kicker_by_id[k.id] = field.add_kicker(k.s, k.x + field.center(k.s + k.ramp), k.ramp, k.h, k.deck, k.land, k.w, k.get("ratio", 0.62))
+		kicker_by_id[k.id] = field.add_kicker(k.s, k.x + field.center(k.s + k.ramp), k.ramp, k.h, k.deck, k.land, k.w, k.get("ratio", 0.62), k.get("side", 1.6))
+		kicker_by_id[k.id].title = k.get("name", "")
 	for r: Dictionary in data.rails: # en liten snöramp upp till varje rail
 		if r.has("pts"):
 			r.s = r.pts[0][0]; r.h = r.pts[0][1]
@@ -89,6 +91,11 @@ func build_rails() -> void:
 				pts.append(Vector3(x, field.ground(x, p[0]) + float(p[1]), -float(p[0])))
 			_rail(r, pts)
 			continue
+		if r.get("follow", false): # följer backen, och svänger om det finns en kurva: [[meter längs, meter i sidled], ...]
+			for i in int(r.len) + 1:
+				pts.append(Vector3(x + _bend(r.get("curve", []), i), field.base(r.s + i) + float(r.h), -float(r.s) - i))
+			_rail(r, pts)
+			continue
 		var y0 := field.base(r.s) + float(r.h)
 		var s1: float = r.s + r.len
 		var y1 := field.base(s1) + float(r.h)
@@ -99,6 +106,12 @@ func build_rails() -> void:
 			pts.append(Vector3(x, lerpf(y0, y1, 0.666) + 0.22, -r.s - 2.0 * d))
 		pts.append(Vector3(x, y1, -s1))
 		_rail(r, pts)
+
+
+func _bend(c: Array, d: float) -> float:
+	for i in range(1, c.size()):
+		if d <= c[i][0]: return lerpf(c[i - 1][1], c[i][1], smoothstep(c[i - 1][0], c[i][0], d))
+	return c[-1][1] if c.size() else 0.0
 
 
 func _rail(r: Dictionary, pts: PackedVector3Array) -> void:

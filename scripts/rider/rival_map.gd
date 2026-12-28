@@ -52,6 +52,7 @@ func _init(c: Course, scenery: Node) -> void:
 		if k.height > 0.8: # sidan av ett hopp är ingen bra väg
 			for e: float in [-1.0, 1.0]:
 				blocks.append(Vector4(k.s0 + k.ramp * 0.4, k.lip + 1.0, k.x + e * (k.width + k.side * 0.5), k.side * 0.5 + 0.2))
+				if k.title != "": blocks.append(Vector4(k.lip, k.lip + k.deck + 14.0, k.x + e * (k.land_width + 2.0), 1.6)) # megahoppens sidor är höga även efter läppen
 	for d in field.drops:
 		lips.append(Vector3(d.s, field.center(d.s) - 3.0 if d.u0 < INF else field.center(d.s), 7.0 if d.u0 < INF else 30.0))
 	for r: Dictionary in c.data.rails:
@@ -67,7 +68,12 @@ func _init(c: Course, scenery: Node) -> void:
 			for d in field.drops:
 				if d.s < a and d.s > a - 16.0: o.hop = d.s; o.from_edge = true; o.s0 = d.s - 4.0
 		spots.append(o)
-		blocks.append(Vector4(a - 0.8, b + 0.8, o.x, 0.95 if g.kind == GrindRail.Kind.BOX else 0.75))
+		var wide := 0.95 if g.kind == GrindRail.Kind.BOX else 0.75
+		if g.points.size() < 9: blocks.append(Vector4(a - 0.8, b + 0.8, o.x, wide))
+		else: # ett räcke som svänger: en ruta per åtta meter
+			for i in range(0, g.points.size() - 1, 8):
+				var p := g.points[i]; var q := g.points[mini(i + 8, g.points.size() - 1)]
+				blocks.append(Vector4(-p.z - 0.8, -q.z + 0.8, (p.x + q.x) * 0.5, wide + absf(p.x - q.x) * 0.5))
 	for q: CollisionShape3D in scenery.find_children("*", "CollisionShape3D", true, false): # allt hårt som står i vägen
 		if not (q.get_parent() is StaticBody3D): continue
 		var box := q.global_transform * q.shape.get_debug_mesh().get_aabb()

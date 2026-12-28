@@ -199,10 +199,11 @@ func build(c: Course) -> void:
 	_lift()
 	_spots()
 	_signs()
+	MegaLook.new().build(self)
 
 
 func _rails() -> void:
-	var root: Node3D = (load("res://assets/models/rails.glb") as PackedScene).instantiate()
+	var root: Node3D = (load("res://assets/models/hill_rails.glb") as PackedScene).instantiate()
 	var i := 0
 	for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D"):
 		dress(mi.mesh)
@@ -363,10 +364,10 @@ func _forest() -> void:
 	add_child(body)
 	var cyl := CylinderShape3D.new()
 	cyl.radius = 0.32; cyl.height = 6.0
-	for i in 2600:
+	for i in int(3.0 * (field.length + 105.0)):
 		var s := rng.randf_range(-45.0, field.length + 60.0)
 		var side := -1.0 if rng.randf() < 0.5 else 1.0
-		var u := field.half_width + 5.5 + pow(rng.randf(), 1.25) * 68.0
+		var u := field.half(s) + 5.5 + pow(rng.randf(), 1.25) * 68.0
 		if side > 0.0 and absf(u - 31.0) < 4.5: # liftgata
 			continue
 		var x := field.center(s) + side * u
@@ -378,16 +379,16 @@ func _forest() -> void:
 		var sc := rng.randf_range(0.72, 1.25)
 		var p := Vector3(x, field.height(x, -s) - 0.1, -s)
 		trees.append([kind, Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(sc, sc * rng.randf_range(0.9, 1.15), sc)), p)])
-		if u < field.half_width + 34.0:
+		if u < field.half(s) + 34.0:
 			var cs := CollisionShape3D.new()
 			cs.shape = cyl
 			body.add_child(cs)
 			cs.position = p + Vector3.UP * 2.5
 	plant(trees)
-	for i in 26:
-		var s := rng.randf_range(20.0, 700.0)
+	for i in int(course.finish_s / 27.0):
+		var s := rng.randf_range(20.0, course.finish_s - 6.0)
 		var side := -1.0 if rng.randf() < 0.5 else 1.0
-		var u := field.half_width + rng.randf_range(3.5, 13.0)
+		var u := field.half(s) + rng.randf_range(3.5, 13.0)
 		var r := put("rock_%d" % (i % 2), field.center(s) + side * u, s, rng.randf() * TAU, rng.randf_range(0.6, 1.5), 0.2)
 		solid(r.position - Vector3.UP * 0.3, Vector3(1.6, 1.0, 1.5) * r.scale.x, r.rotation.y)
 	var gm := MultiMesh.new() # pistkäppar längs kanterna
@@ -395,9 +396,9 @@ func _forest() -> void:
 	gm.mesh = meshes["gate_pole"]
 	var list: Array[Transform3D] = []
 	var gs := 24.0
-	while gs < 700.0:
+	while gs < course.finish_s - 6.0:
 		for side: float in [-1.0, 1.0]:
-			var x := field.center(gs) + side * (field.half_width + 0.6)
+			var x := field.center(gs) + side * (field.half(gs) + 0.6)
 			list.append(Transform3D(Basis(Vector3.RIGHT, rng.randf_range(-0.1, 0.1)), Vector3(x, field.height(x, -gs), -gs)))
 		gs += 16.0
 	gm.instance_count = list.size()
@@ -410,7 +411,7 @@ func _forest() -> void:
 
 func _lift() -> void:
 	var tops: Array[Vector3] = []
-	for i in 12:
+	for i in int((field.length + 104.0) / 74.0):
 		var s := -30.0 + i * 74.0
 		var p := put("lift_pole", 31.0, s)
 		solid(p.position, Vector3(0.7, 9, 0.7))
@@ -477,14 +478,16 @@ func _spots() -> void:
 	_container(-18.5, 236, 0.12, "2f6f73", [["graf_1", 1, 0.6, 3.6], ["sticker_3", 1, -2.1, 0.9]])
 	_container(17.5, 282, -0.08, "a8442c", [["graf_0", -1, -0.4, 4.0], ["graf_6", -1, 2.2, 1.1]])
 	_container(17.8, 330, 0.2, "c99a35", [["graf_5", -1, 0.0, 3.8]])
-	_container(-18.6, 452, -0.1, "5b5f66", [["graf_3", 1, 0.3, 4.2]])
-	_container(18.0, 512, 0.05, "2f6f73", [["graf_4", -1, 0.4, 4.2], ["sticker_0", -1, -2.2, 1.0]])
-	_container(-17.5, 548, 0.1, "a8442c", [["graf_5", 1, -0.5, 3.6], ["graf_6", 1, 2.1, 1.3]])
-	_container(-17.9, 556.5, -0.12, "3b4a6b", [["graf_0", 1, 0.2, 4.0]])
-	_container(16.8, 600, -0.15, "8b2f45", [["graf_1", -1, 0.0, 4.0]])
-	for a: Array in [["speaker", 15.6, 505, 1.3], ["speaker", 15.9, 506.6, 1.7], ["speaker", -14.6, 541, -1.5], ["pallets", 14.6, 288, 0.3], ["pallets", -15.2, 243, 0.9],
-			["pallets", -15.4, 461, 0.2], ["barrel", -15.6, 245.5, 0.0], ["barrel", -14.9, 246.3, 0.0], ["barrel", 15.0, 338, 0.0], ["barrel", 14.4, 516, 0.0], ["barrel", 15.2, 516.6, 0.0],
-			["tires", 14.7, 327, 0.0], ["tires", -14.4, 549, 0.0], ["tires", -11.5, 8.0, 0.0], ["barrel", -10.6, 6.0, 0.0], ["pallets", 11.0, 4.0, 0.4]]:
+	_container(-20.4, 458, -0.1, "5b5f66", [["graf_3", 1, 0.3, 4.2]])
+	_container(18.0, 530, 0.05, "2f6f73", [["graf_4", -1, 0.4, 4.2], ["sticker_0", -1, -2.2, 1.0]])
+	_container(-17.5, 562, 0.1, "a8442c", [["graf_5", 1, -0.5, 3.6], ["graf_6", 1, 2.1, 1.3]])
+	_container(-17.9, 570.5, -0.12, "3b4a6b", [["graf_0", 1, 0.2, 4.0]])
+	_container(17.4, 588, -0.15, "8b2f45", [["graf_1", -1, 0.0, 4.0]])
+	_container(18.4, 868, 0.1, "2f6f73", [["graf_3", -1, 0.0, 4.0]])
+	_container(-18.4, 846, -0.1, "c99a35", [["graf_2", 1, 0.0, 3.6]])
+	for a: Array in [["speaker", 15.6, 521, 1.3], ["speaker", 15.9, 522.6, 1.7], ["speaker", -14.6, 552, -1.5], ["pallets", 14.6, 288, 0.3], ["pallets", -15.2, 243, 0.9],
+			["pallets", -19.8, 466, 0.2], ["barrel", -15.6, 245.5, 0.0], ["barrel", -14.9, 246.3, 0.0], ["barrel", 15.0, 338, 0.0], ["barrel", 14.4, 516, 0.0], ["barrel", 15.2, 516.6, 0.0],
+			["tires", 14.7, 327, 0.0], ["tires", -14.4, 565, 0.0], ["tires", -11.5, 8.0, 0.0], ["barrel", -10.6, 6.0, 0.0], ["pallets", 11.0, 4.0, 0.4]]:
 		var m := put(a[0], a[1], a[2], a[3])
 		var ab := m.mesh.get_aabb().size
 		solid(m.position, Vector3(ab.x, ab.y, ab.z) * 0.9, a[3])

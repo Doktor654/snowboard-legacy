@@ -121,7 +121,7 @@ func ride() -> void:
 	check(off < 0.001, "samma åkning med och utan sak (%.4f m)" % off)
 	for i in [1, 7, 11, 12]:
 		vis.apply_look(Looks.DEFAULT.merged({"back": i}, true)); var b := vis.skel.get_node("BackItem") as BackItem
-		await at(385, -8, 22.0); var most := 0.0; var least := 9.0; var sane := true
+		await at(stora.s0 - 17.0, stora.x, 22.0); var most := 0.0; var least := 9.0; var sane := true
 		for k in 500:
 			if k == 150: left(0, 1)
 			await get_tree().physics_frame; most = maxf(most, b._out); least = minf(least, b._out); sane = sane and b.item.transform.is_finite()

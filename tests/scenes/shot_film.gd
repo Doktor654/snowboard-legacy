@@ -19,11 +19,11 @@ func run() -> void:
 	rider.landed.connect(func(q: int, i: float) -> void: print("  landade %d %.1f vid %s luft %.2f snurr %.1f" % [q, i, rider.global_position, rider.air_time, rider.spin]))
 	match part:
 		"meny":
-			await _jump(388, -8, -411.0, 21.0, Vector2(1, 0), 1.75, Vector2(1, 0))
+			await _jump(stora.s0 - 14.0, stora.x, 5.0 - stora.lip, 21.0, Vector2(1, 0), 1.75, Vector2(1, 0))
 			main.menu.open_pause(2); await secs(1.0); await shot("film_meny"); return
-		"hopp": await _jump(388, -8, -411.0, 21.0, Vector2(1, 0), 1.75, Vector2(1, 0))
-		"flip": await _jump(388, -8, -411.0, 21.0, Vector2(0, 1), 0.9, Vector2(-1, 0))
-		"rail": await _rail(562, 0, 13.0)
+		"hopp": await _jump(stora.s0 - 14.0, stora.x, 5.0 - stora.lip, 21.0, Vector2(1, 0), 1.75, Vector2(1, 0))
+		"flip": await _jump(stora.s0 - 14.0, stora.x, 5.0 - stora.lip, 21.0, Vector2(0, 1), 0.9, Vector2(-1, 0))
+		"rail": await _rail(langa - 16.0, 0, 13.0)
 		"gata": await _jump(372, -2.5, -385.5, 17.0, Vector2(-1, 0), 1.2, Vector2(0, 1))
 		"gatrail": await _town()
 		"berg": await _jump(1194, -4, -1214.0, 24.0, Vector2(-1, 0), 1.5, Vector2(0, -1))

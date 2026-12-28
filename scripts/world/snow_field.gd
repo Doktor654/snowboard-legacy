@@ -8,6 +8,7 @@ class Kicker:
 	var deck: float; var deck_h: float; var land: float
 	var width: float; var land_width: float; var side: float
 	var lip: float; var end: float; var reach: float
+	var title := "" ## Bara megahoppen har ett namn
 	var ride_on := false ## Planar ut före läppen: man glider upp på railet
 
 ## Ett språng neråt tvärs över banan: takkant, kaj eller trappa. Med `ease` finns en snöramp på höger sida.

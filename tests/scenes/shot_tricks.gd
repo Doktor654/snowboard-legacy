@@ -11,7 +11,7 @@ func run() -> void:
 	match part:
 		"flip":
 			for w: Array in [["rodeo", Vector2(-0.75, 0.75), 3.6], ["misty", Vector2(0.75, -0.75), 3.6], ["mctwist", Vector2(0.75, -0.75), 7.4]]:
-				await at(388, -8, 22.0); button(JOY_BUTTON_A, true); await until(func() -> bool: return rider.global_position.z < -411.0 or rider.state == RiderBody.State.AIR, 6); button(JOY_BUTTON_A, false)
+				await at(stora.s0 - 14.0, stora.x, 22.0); button(JOY_BUTTON_A, true); await until(func() -> bool: return rider.global_position.z < 5.0 - stora.lip or rider.state == RiderBody.State.AIR, 6); button(JOY_BUTTON_A, false)
 				await until(func() -> bool: return rider.state == RiderBody.State.AIR, 2); left(w[1].x, w[1].y); print("  ", w[0])
 				for i in 5:
 					for k in 26:
@@ -31,27 +31,27 @@ func run() -> void:
 				rider.place(Vector3(6.0, 0, -300.0), 0.0); rider.waiting = false; rider.global_position = r.at(1.0) + Vector3(-0.5, 0.25, 0); rider.velocity = Vector3(1.6, -0.5, -12.0)
 				rider._take_off(rider.velocity); rider.air_yaw = PI * 0.5; rider.cur_q = rider._air_q(); rider.air_time = 0.3; print("  ", w[0])
 				await until(func() -> bool: return rider.state == RiderBody.State.GRIND, 0.5); await _ride(0.4, w[1]); await _one(w[0], Vector3(1.9, 1.1, -3.4)); await _ride(9.0, 0.0); await _land()
-			await at(566, 0, 13.0); await until(func() -> bool: return rider.state == RiderBody.State.GRIND, 2.5); await _ride(0.3, 0.0); trig(JOY_AXIS_TRIGGER_RIGHT, 1); await ticks(4); trig(JOY_AXIS_TRIGGER_RIGHT, 0); await _ride(0.5, 0.0); await _one("boardslide", Vector3(1.9, 1.1, -3.4))
+			await at(langa - 12.0, 0, 13.0); await until(func() -> bool: return rider.state == RiderBody.State.GRIND, 2.5); await _ride(0.3, 0.0); trig(JOY_AXIS_TRIGGER_RIGHT, 1); await ticks(4); trig(JOY_AXIS_TRIGGER_RIGHT, 0); await _ride(0.5, 0.0); await _one("boardslide", Vector3(1.9, 1.1, -3.4))
 		"ut":
 			for w: Array in [["ut270", 1.0], ["pretzel", -1.0]]:
-				await at(566, 0, 13.0); await until(func() -> bool: return rider.state == RiderBody.State.GRIND, 2.5); print("  ", w[0])
+				await at(langa - 12.0, 0, 13.0); await until(func() -> bool: return rider.state == RiderBody.State.GRIND, 2.5); print("  ", w[0])
 				trig(JOY_AXIS_TRIGGER_RIGHT, 1); await ticks(4); trig(JOY_AXIS_TRIGGER_RIGHT, 0); await _ride(0.5, 0.0); await _one(w[0] + "_1", Vector3(2.6, 1.2, -4.0))
 				button(JOY_BUTTON_A, true); await _ride(0.4, 0.0); button(JOY_BUTTON_A, false); left(w[1])
 				for i in 3: await secs(0.12); await _one("%s_%d" % [w[0], i + 2], Vector3(2.6, 1.2, -4.0))
 				left(0); await _land()
 			var r: GrindRail = main.course.rail_by_id["long"]
-			await at(566, 0, 13.0); button(JOY_BUTTON_A, true); await until(func() -> bool: return rider.global_position.z < r.points[0].z + 2.2 or rider.state != RiderBody.State.GROUND, 4.0); button(JOY_BUTTON_A, false); print("  in270")
+			await at(langa - 12.0, 0, 13.0); button(JOY_BUTTON_A, true); await until(func() -> bool: return rider.global_position.z < r.points[0].z + 2.2 or rider.state != RiderBody.State.GROUND, 4.0); button(JOY_BUTTON_A, false); print("  in270")
 			trig(JOY_AXIS_TRIGGER_RIGHT, 1); left(1); await secs(0.2); await _one("in270_1", Vector3(2.6, 1.2, -4.0)); await secs(0.13); left(0); await secs(0.1); await _one("in270_2", Vector3(2.6, 1.2, -4.0)); await secs(0.2); await _one("in270_3", Vector3(2.6, 1.2, -4.0))
 			await until(func() -> bool: return rider.state == RiderBody.State.GRIND, 1.0); trig(JOY_AXIS_TRIGGER_RIGHT, 0); await _ride(0.25, 0.0); await _one("in270_4", Vector3(2.6, 1.2, -4.0))
 		"grepp":
 			var dirs := {"rocket": Vector2(0, -1), "dracula": Vector2(0, 1), "truck": Vector2(-1, 0), "crail": Vector2(1, 0), "nuclear": Vector2(-0.7, -0.7), "japan": Vector2(0.7, -0.7), "roast": Vector2(-0.7, 0.7)}
 			for n: String in dirs:
-				await at(388, -8, 19.0); await until(func() -> bool: return rider.state == RiderBody.State.AIR and rider.global_position.z < -414.0, 6)
+				await at(stora.s0 - 14.0, stora.x, 19.0); await until(func() -> bool: return rider.state == RiderBody.State.AIR and rider.global_position.z < 2.0 - stora.lip, 6)
 				button(JOY_BUTTON_RIGHT_SHOULDER, true); right(dirs[n].x, dirs[n].y); await secs(0.62)
 				await _snap(n, Vector3(3.6, -0.5, -1.7)); button(JOY_BUTTON_RIGHT_SHOULDER, false); right(0, 0)
 		"rail":
 			for w: Array in [["nosepress", false, -1.0], ["fiveo", false, 1.0], ["noseslide", true, -1.0], ["tailslide", true, 1.0]]:
-				await at(566, 0, 13.0); await until(func() -> bool: return rider.state == RiderBody.State.GRIND, 2.5)
+				await at(langa - 12.0, 0, 13.0); await until(func() -> bool: return rider.state == RiderBody.State.GRIND, 2.5)
 				if w[1]: trig(JOY_AXIS_TRIGGER_RIGHT, 1); await ticks(4); trig(JOY_AXIS_TRIGGER_RIGHT, 0)
 				for i in 95:
 					var g := rider.grind; left(clampf(-(g.balance * 2.5 + g.balance_v * 1.2), -1, 1), w[2]); await ticks(1)
@@ -65,7 +65,7 @@ func run() -> void:
 
 
 func _kick(up: float) -> void:
-	await at(388, -8, 19.0); await until(func() -> bool: return rider.state == RiderBody.State.AIR and rider.global_position.z < -414.0, 6)
+	await at(stora.s0 - 14.0, stora.x, 19.0); await until(func() -> bool: return rider.state == RiderBody.State.AIR and rider.global_position.z < 2.0 - stora.lip, 6)
 	if up > 0.0: rider.velocity.y = up
 
 

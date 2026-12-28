@@ -42,9 +42,9 @@ func _air() -> void:
 
 
 func _jump(up := true) -> void:
-	await at(388, -8, 19.0)
+	await at(stora.s0 - 14.0, stora.x, 19.0)
 	names.clear(); list.clear(); bail = false
-	await until(func() -> bool: return rider.state == RiderBody.State.AIR and rider.global_position.z < -414.0, 6)
+	await until(func() -> bool: return rider.state == RiderBody.State.AIR and rider.global_position.z < 2.0 - stora.lip, 6)
 	await secs(0.12 if up else 0.02)
 
 
@@ -87,7 +87,7 @@ func _rail() -> void:
 
 
 func _onto() -> void:
-	await at(566.0, 0.0, 13.0) # snörampen upp på det långa räcket
+	await at(langa - 12.0, 0, 13.0) # snörampen upp på det långa räcket
 	names.clear(); bail = false
 	await until(func() -> bool: return rider.state == RiderBody.State.GRIND, 2.5)
 
@@ -107,8 +107,8 @@ func _off() -> void:
 ## Snurrarna från avstamp till landning, bara med knapparna
 func _real() -> void:
 	for w: Array in [["Rodeo 360", Vector2(-0.75, 0.75), 0.6], ["Misty 360", Vector2(0.75, -0.75), 0.6], ["McTwist 540", Vector2(0.75, -0.75), 1.15]]:
-		await at(388, -8, 19.0); names.clear(); bail = false; button(JOY_BUTTON_A, true)
-		await until(func() -> bool: return rider.global_position.z < -411.0 or rider.state == RiderBody.State.AIR, 6); button(JOY_BUTTON_A, false)
+		await at(stora.s0 - 14.0, stora.x, 19.0); names.clear(); bail = false; button(JOY_BUTTON_A, true)
+		await until(func() -> bool: return rider.global_position.z < 5.0 - stora.lip or rider.state == RiderBody.State.AIR, 6); button(JOY_BUTTON_A, false)
 		await until(func() -> bool: return rider.state == RiderBody.State.AIR, 2); left(w[1].x, w[1].y); await secs(w[2]); left(0); await _down()
 		check(names == [w[0]] and not bail, "%s med spaken (%s)" % [w[0], names])
 	for w: Array in [["270 Out", 1.0], ["Pretzel 270", -1.0]]: # RT vrider åt höger, sedan samma håll eller tvärtom
@@ -117,10 +117,10 @@ func _real() -> void:
 		check(w[0] in names and not bail, "%s ut från räcket (%s)" % [w[0], names])
 	var r: GrindRail = main.course.rail_by_id["long"]
 	for rt in [true, false]: # RT på väg in siktar på tvären, utan RT är allt som förut
-		await at(566, 0, 13.0); names.clear(); bail = false; button(JOY_BUTTON_A, true)
+		await at(langa - 12.0, 0, 13.0); names.clear(); bail = false; button(JOY_BUTTON_A, true)
 		await until(func() -> bool: return rider.global_position.z < r.points[0].z + 2.2 or rider.state != RiderBody.State.GROUND, 4.0); button(JOY_BUTTON_A, false)
 		if rt: trig(JOY_AXIS_TRIGGER_RIGHT, 1)
-		left(1); await secs(0.35); left(0); await _down(); trig(JOY_AXIS_TRIGGER_RIGHT, 0)
+		left(1); await secs(0.35 if rt else 0.4); left(0); await _down(); trig(JOY_AXIS_TRIGGER_RIGHT, 0) # 0.35 låg precis på gränsen mellan 180 och 360
 		check(rider.state == RiderBody.State.GRIND and rider.grind.is_slide() == rt and names == ["270 On" if rt else "360"], "%s in på räcket (%s)" % ["270 med RT" if rt else "360 utan RT", names]); await _off()
 	for w: Array in [["Boardslide", 1.0], ["Lipslide", -1.0]]: # från vänster sida: mot räcket eller bort från det
 		rider.place(Vector3(r.at(6.0).x - 1.6, 0, r.at(6.0).z + 13.0), 0.0); rider.waiting = false; await ticks(3)

@@ -89,7 +89,7 @@ func ingame(p: String, i: int) -> void:
 		"grab":
 			var g := {"nose": Vector2(0, -1), "tail": Vector2(0, 1), "melon": Vector2(-1, 0), "indy": Vector2(1, 0)}
 			for n: String in g:
-				await at(388, -8, 19.0); await until(func() -> bool: return rider.state == RiderBody.State.AIR and rider.global_position.z < -414.0, 6)
+				await at(stora.s0 - 14.0, stora.x, 19.0); await until(func() -> bool: return rider.state == RiderBody.State.AIR and rider.global_position.z < 2.0 - stora.lip, 6)
 				right(g[n].x, g[n].y); await secs(0.55); await take(n, Vector3(3.6, 0.2, -2.4)); right(0, 0)
 		"euro":
 			for x: float in [1.0, -1.0]:

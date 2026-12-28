@@ -11,6 +11,13 @@ var log_lines: Array[String] = []
 var pad := 0 ## Handkontrollen som testet låtsas vara
 
 
+## Stora hoppet och starten på långa räcket på The Hill, så att testen följer med när banan byggs om
+var stora: SnowField.Kicker:
+	get: return main.course.kicker_by_id["big"]
+var langa: float:
+	get: return -main.course.rail_by_id["long"].points[0].z
+
+
 ## Flyttar spelets handkontroll till ett eget nummer, så att en riktig kontroll inte stör fönsterkörningar
 func own_pad() -> void:
 	pad = 7

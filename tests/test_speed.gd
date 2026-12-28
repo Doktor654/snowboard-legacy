@@ -11,6 +11,7 @@ func run() -> void:
 	await at(main.course.start_s, main.field.center(main.course.start_s))
 	var t := 0.0; var marks := PackedStringArray(); var top := 0.0; var t10 := -1.0; var t15 := -1.0; var sum := 0.0; var n := 0
 	left(0.0, -1.0); await ticks(6)
+	rider.bailed.connect(func(c: String) -> void: print("  fall: %s s%.0f x%.1f luft %.1f fart %.0f" % [c, -rider.global_position.z, rider.global_position.x, rider.air_time, rider.bail_from.length()]))
 	while -rider.global_position.z < main.course.finish_s and t < 100.0:
 		await get_tree().physics_frame
 		t += 1.0 / 120.0; n += 1

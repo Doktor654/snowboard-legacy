@@ -1,11 +1,13 @@
 extends TestHarness
 
-const LEFT: Array[Vector2] = [Vector2(0, 0), Vector2(42, 0), Vector2(88, 11), Vector2(142, -9), Vector2(186, -8), Vector2(236, -8), Vector2(256, -9.4), Vector2(280, -9.5), Vector2(300, -9.5), Vector2(322, -9.5), Vector2(338, -9), Vector2(394, -8), Vector2(470, -8), Vector2(484, -7), Vector2(502, -7), Vector2(519, -4), Vector2(536, -4), Vector2(557, -0.4), Vector2(566, 0), Vector2(609, 0), Vector2(622, -9), Vector2(706, -4), Vector2(800, 0)]
-const RIGHT: Array[Vector2] = [Vector2(0, 0), Vector2(42, 0), Vector2(88, 11), Vector2(142, -3), Vector2(186, 6), Vector2(206, 8), Vector2(226, 8), Vector2(250, 7), Vector2(274, 7), Vector2(293, 8.5), Vector2(318, 8.5), Vector2(338, 6), Vector2(360, 6), Vector2(388, 9), Vector2(445, 9), Vector2(486, 8), Vector2(508, 8), Vector2(529, 9), Vector2(546, 9), Vector2(565, 0.0), Vector2(600, 0), Vector2(624, 9), Vector2(706, 4), Vector2(800, 0)]
+## vänster = stora hoppet, långa räcket, båda megahoppen och Ormen. höger = räckena och Trossen. utanfor = runt megahoppen på vänster sida
+const LEFT: Array[Vector2] = [Vector2(0, 0), Vector2(42, 0), Vector2(88, 11), Vector2(142, -9), Vector2(186, -8), Vector2(236, -8), Vector2(256, -9.4), Vector2(280, -9.5), Vector2(300, -9.5), Vector2(325, -9.5), Vector2(338, -9), Vector2(394, -9), Vector2(478, -8.5), Vector2(492, -7), Vector2(514, -7), Vector2(530, -4), Vector2(550, -4), Vector2(578, -0.2), Vector2(588, 0), Vector2(652, 1.6), Vector2(688, 0), Vector2(860, 0), Vector2(884, 0), Vector2(950, 0), Vector2(978, 0), Vector2(1179, 0), Vector2(1300, 0)]
+const RIGHT: Array[Vector2] = [Vector2(0, 0), Vector2(42, 0), Vector2(88, 11), Vector2(142, -3), Vector2(186, 6), Vector2(206, 8), Vector2(226, 8), Vector2(250, 7), Vector2(274, 7), Vector2(291, 8.5), Vector2(321, 8.5), Vector2(336, 6), Vector2(362, 6), Vector2(388, 10), Vector2(470, 10), Vector2(496, 8), Vector2(526, 8), Vector2(540, 9), Vector2(560, 9), Vector2(600, 11), Vector2(660, 12), Vector2(692, 16), Vector2(790, 16), Vector2(870, 12), Vector2(886, 11), Vector2(966, 11), Vector2(979, 15), Vector2(990, 17.5), Vector2(1130, 16), Vector2(1179, 3), Vector2(1300, 0)]
+const SIDE: Array[Vector2] = [Vector2(0, 0), Vector2(42, 0), Vector2(88, 11), Vector2(142, -9), Vector2(186, -3), Vector2(240, -1.5), Vector2(276, -1), Vector2(324, -1), Vector2(350, -3), Vector2(394, -9), Vector2(480, -9), Vector2(520, -9.5), Vector2(596, -12), Vector2(655, -13), Vector2(680, -16.5), Vector2(704, -16.5), Vector2(850, -14), Vector2(884, -11), Vector2(964, -11), Vector2(985, -17.5), Vector2(1068, -17.5), Vector2(1135, -14), Vector2(1179, -3), Vector2(1300, 0)]
 
 func run() -> void:
 	check(steps(main.field) < 0.03, "inga trappsteg på hoppens sidor (%.2f m)" % steps(main.field))
-	for line: Array in [["vänster", LEFT, "left"], ["höger", RIGHT, "right"]]:
+	for line: Array in [["vänster", LEFT, "left"], ["höger", RIGHT, "right"], ["utanför", SIDE, "side"]]:
 		if not runs(line[2]): continue
 		var bails: Array = []; var grinds: Array = []; var airs: Array = []
 		var c1 := func(c: String) -> void: bails.append("%s s=%.0f" % [c, -rider.global_position.z])
@@ -16,7 +18,7 @@ func run() -> void:
 		var bot := RideBot.new(self)
 		bot.way.assign(line[1])
 		var n := 0; var top := 0.0; var marks: Array = []
-		while -rider.global_position.z < 706 and n < 120 * 90:
+		while -rider.global_position.z < main.course.finish_s and n < 120 * 90:
 			n += 1
 			await bot.drive()
 			top = maxf(top, rider.speed())
