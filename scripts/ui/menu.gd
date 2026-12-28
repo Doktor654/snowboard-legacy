@@ -265,7 +265,6 @@ func close() -> void:
 	Game.save()
 
 
-const TO := {"hill": "To the hill", "street": "To Slaskköping", "berget": "To Berget"} ## Byta bana direkt från pausen
 const ABOUT := {"street": "Downtown after dark. Yellow means ride it.", "berget": "Deep snow and no groomer. Something is hiding under the big cliff."}
 
 
@@ -285,13 +284,10 @@ func open_pause(focus := 0) -> void:
 	if race: items.append(["restart", "Restart contest", func() -> void: front.enter_contest()])
 	else:
 		if session.done: items.clear()
-		items.append_array([["top", "Back to the top", func() -> void: close(); session.restart_top()], ["marker", "Go to marker", func() -> void: close(); session.go_marker()],
-			["locker", "Locker", func() -> void: front.visit("locker")]])
-		if film and film.has_tape(): items.insert(1, ["film", "Roll the tape", func() -> void: close(); film.start()])
+		items.append(["top", "Back to the top", func() -> void: close(); session.restart_top()])
+		if film and film.has_tape(): items.append(["film", "Roll the tape", func() -> void: close(); film.start()])
+		items.append_array([["marker", "Go to marker", func() -> void: close(); session.go_marker()], ["locker", "Locker", func() -> void: front.visit("locker")]])
 	items.append(["settings", "Settings", func() -> void: front.visit("settings")])
-	if not race:
-		for id: String in Course.LIST:
-			if id != session.course.id: items.append(["switch", TO[id], front.travel.bind(id)])
 	items.append_array([["main", "Main menu", to_front], ["quit", "Quit", _quit]])
 	var tall := PaintRow.TALL + PaintRow.LOW * (items.size() - 1); var gaps := 6.0 * (items.size() - 1)
 	var k := minf(ROW, (_root.size.y - 62.0 - 262.0 - 24.0 - gaps) / tall) # fler rader än vanligt blir lite mindre

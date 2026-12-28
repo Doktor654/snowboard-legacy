@@ -1,6 +1,6 @@
 extends TestHarness
 ## Pausen och dess sidor: --shot paus:street eller paus:hill. Efter banan: _mal = resultatet, _tavla = pausen i en tävling,
-## _front = samma sidor från huvudmenyn, _10 och _21 = 16:10 och 21:9.
+## _front = samma sidor från huvudmenyn, _band = pausen med ett trick på band. Sist: _10, _21 och _720 = 16:10, 21:9 och 1280x720.
 
 func before() -> void:
 	main.course_id = part.get_slice("_", 0)
@@ -20,7 +20,7 @@ func calm(f: FrontMenu) -> void:
 func run() -> void:
 	process_mode = PROCESS_MODE_ALWAYS
 	var how := part.get_slice("_", 1) if "_" in part else ""
-	DisplayServer.window_set_size({"10": Vector2i(1680, 1050), "21": Vector2i(1920, 823)}.get(how, Vector2i(1920, 1080))); main.panel.visible = false
+	DisplayServer.window_set_size({"10": Vector2i(1680, 1050), "21": Vector2i(1920, 823), "720": Vector2i(1280, 720)}.get(part.get_slice("_", part.get_slice_count("_") - 1), Vector2i(1920, 1080))); main.panel.visible = false
 	var m: Menu = main.menu; var f := m.front; var hill: bool = main.course.id == "hill"
 	m.set_process_input(false); m.set_process_unhandled_input(false)
 	Game.data.best_score = 24850; Game.data.best_score_street = 18200; Game.data.best_combo = 6400; Game.data.best_combo_street = 3150
@@ -46,7 +46,9 @@ func run() -> void:
 			m.back(); f.choose("challenges"); await pic("challenges", 1.3)
 			return
 	await at(300, main.field.center(300.0) + 2.0, 12.0); await secs(0.8)
+	if how == "band": main.film.clip = {"name": "Method", "points": 900}
 	m.open_pause(); await pic("paus", 1.0)
+	if how == "band": return
 	(m._list.get_child(5) as Control).grab_focus(); await pic("rad", 1.0)
 	m.row = 3; f.visit("locker"); await calm(f); await pic("locker", 1.3)
 	if how == "":

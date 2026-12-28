@@ -145,6 +145,7 @@ func _film() -> void:
 	get_tree().paused = true; film.start(); check(not film.on, "ingen film i pausmenyn"); get_tree().paused = false
 	await _tap(JOY_BUTTON_START); await secs(0.3)
 	check(main.menu._open and _row() != null, "pausen har raden Roll the tape")
+	check(main.menu._list.get_children().map(func(r: PaintRow) -> String: return r.id) == ["ride", "top", "film", "marker", "locker", "settings", "main", "quit"], "direkt under Back to the top")
 	_row().grab_focus(); var spot := rider.global_position; await _tap(JOY_BUTTON_A)
 	check(film.on and not main.menu._open, "raden spelar upp filmen")
 	for i in 30: await get_tree().process_frame
