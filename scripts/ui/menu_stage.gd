@@ -98,7 +98,7 @@ func splash() -> void:
 
 ## Lugnt snöfall. Gatan har sitt eget.
 func _snow(fwd: Vector3) -> void:
-	if Atmosphere.night: return
+	if Atmosphere.city: return
 	_flakes = GPUParticles3D.new()
 	_flakes.amount = 260; _flakes.lifetime = 9.0; _flakes.preprocess = 9.0; _flakes.fixed_fps = 0; _flakes.interpolate = false
 	_flakes.visibility_aabb = AABB(Vector3(-12, -8, -12), Vector3(24, 16, 24))

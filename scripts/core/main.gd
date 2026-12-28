@@ -11,6 +11,7 @@ var course: Course
 var test_slope := false
 var course_id := "" ## Tom = den bana spelaren valt
 var vis: RiderVisual
+var lamp: Headlamp
 var atmo: Atmosphere
 var menu: Menu
 var hud: Hud
@@ -45,6 +46,8 @@ func _ready() -> void:
 	vis = RiderVisual.new()
 	vis.rider = rider
 	add_child(vis)
+	lamp = Headlamp.new()
+	lamp.setup(vis)
 	var fx := SnowFx.new()
 	add_child(fx)
 	fx.setup(rider, terrain, vis)
@@ -93,7 +96,8 @@ func _ready() -> void:
 		fps = FpsLabel.new()
 		add_child(fps)
 		menu.fps = fps
-		menu.look_changed.connect(func() -> void: vis.apply_look(Game.data.look))
+		menu.look_changed.connect(func() -> void: vis.apply_look(Game.data.look); lamp.fit())
+		menu.lamp = lamp
 		var flag := MarkerFlag.new()
 		add_child(flag)
 		session.marker_changed.connect(flag.place)
@@ -126,7 +130,7 @@ func _build_course() -> void:
 	course.id = course_id if course_id else str(Game.data.course)
 	if not Course.LIST.has(course.id): course.id = "hill"
 	add_child(course)
-	Atmosphere.night = course.id == "street"
+	Atmosphere.choose(course.id)
 	field = course.load_field()
 	course.build_rails()
 	rails = course.rails

@@ -8,6 +8,7 @@ signal look_changed
 var session: Session
 var sound: Sound
 var atmo: Atmosphere
+var lamp: Headlamp
 var graffiti: Graffiti
 var comic: Comic
 var fps: FpsLabel
@@ -97,7 +98,9 @@ func _step(d: Vector2i, repeated: bool) -> void:
 	var f := get_viewport().gui_get_focus_owner()
 	if front.busy or f == null or not _root.is_ancestor_of(f):
 		return
-	if d.y:
+	if d.y and front.page == "pick":
+		if not repeated: front.pick_hour(d.y)
+	elif d.y:
 		var n := f.find_valid_focus_neighbor(SIDE_TOP if d.y < 0 else SIDE_BOTTOM)
 		if n: n.grab_focus()
 	elif front.page in ["pick", "result"]:
@@ -344,7 +347,7 @@ func _overview() -> void:
 	_page.body.add_child(g)
 	for a: Array in [["Left stick", "Turn, spin, flip, balance"], ["{A}", "Hold and let go to ollie"], ["Stick up / down", "Tuck / brake"], ["{B}", "Revert to switch"],
 			["Right stick in air", "Grab, let go to land"], ["{RT} / {LT} on snow", "Butter: nose / tail, stick spins"], ["{LT} / {RT}", "Tweak a grab, turn on a rail"], ["{Back} / {Y}", "Set / back to marker"],
-			["Right stick on snow", "Look around"], ["{RB} + right stick", "Harder grabs"], ["{RB} in a turn", "Lay it down in the snow"], ["{RB} + brake", "Slash"], ["{RB} over a pipe edge", "Handplant"], ["Stick up / down on rail", "Nose or tail"], ["{Start} / F1", "Pause / tuning panel"]]:
+			["Right stick on snow", "Look around"], ["{RB} + right stick", "Harder grabs"], ["{RB} in a turn", "Lay it down in the snow"], ["{RB} + brake", "Slash"], ["{RB} over a pipe edge", "Handplant"], ["Stick up / down on rail", "Nose or tail"], ["{Start} / F1", "Pause / tuning panel"], ["D-pad left / H", "Headlamp on and off"]]:
 		var p := PanelContainer.new(); p.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		var st := Style.box(Style.INK, Style.INK, 0, 9, 10); st.content_margin_top = 1; st.content_margin_bottom = 2
 		p.add_theme_stylebox_override("panel", st); p.add_child(Pad.label(a[0], 21, Style.PAPER))
@@ -440,7 +443,8 @@ func _settings() -> void:
 	_list.add_child(_opt("Music", func() -> String: return "%d" % roundi(Game.data.music * 10), func(d: int) -> void: Game.data.music = clampf(Game.data.music + d * 0.1, 0, 1); sound.apply_volumes()))
 	_list.add_child(_opt("Sounds", func() -> String: return "%d" % roundi(Game.data.sfx * 10), func(d: int) -> void: Game.data.sfx = clampf(Game.data.sfx + d * 0.1, 0, 1); sound.apply_volumes()))
 	_list.add_child(_opt("Rumble", func() -> String: return "On" if Game.data.rumble else "Off", func(_d: int) -> void: Game.data.rumble = not Game.data.rumble; Game.rumble(0.5, 0.5, 0.2)))
-	_list.add_child(_opt("Graphics", func() -> String: return Atmosphere.QUALITY[Game.data.quality].name, func(d: int) -> void: Game.data.quality = posmod(Game.data.quality + d, Atmosphere.QUALITY.size()); atmo.set_quality(Game.data.quality)))
+	_list.add_child(_opt("Graphics", func() -> String: return Atmosphere.QUALITY[Game.data.quality].name, func(d: int) -> void: Game.data.quality = posmod(Game.data.quality + d, Atmosphere.QUALITY.size()); atmo.set_quality(Game.data.quality); lamp.fit()))
+	_list.add_child(_opt("Headlamp", func() -> String: return "On" if Game.data.lamp else "Off", func(_d: int) -> void: lamp.toggle()))
 	_list.add_child(_opt("Show FPS", func() -> String: return "On" if Game.data.show_fps else "Off", func(_d: int) -> void: Game.data.show_fps = not Game.data.show_fps; fps.enable(Game.data.show_fps)))
 	_list.add_child(_opt("Look", func() -> String: return Atmosphere.look_name(Game.data.picture), func(d: int) -> void: Game.data.picture = Atmosphere.step_look(Game.data.picture, d); atmo.set_look(Game.data.picture)))
 	_list.add_child(_opt("Grain", func() -> String: return "%d" % roundi(Game.data.grain * 10), func(d: int) -> void: Game.data.grain = clampf(Game.data.grain + d * 0.1, 0, 1.5); atmo.set_grain(Game.data.grain)))

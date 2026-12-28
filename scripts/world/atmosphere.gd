@@ -32,6 +32,31 @@ const NIGHT := {
 	"sky_cloud": Vector3(0.105, 0.060, 0.24), "sky_clouds": 0.75, "sky_peak_lit": Vector3(0.10, 0.07, 0.25), "sky_peak_shade": Vector3(0.050, 0.026, 0.14), "sky_night": 1.0,
 	"post_dark": Vector3(0.02, 0.0, 0.10), "post_light": Vector3(1.0, 0.98, 0.98), "post_vignette": 0.20,
 }
+## Tid på dygnet, väljs med banan. Läggs ovanpå den valda looken. "day" är spelet som det alltid sett ut.
+## at = solens (eller månens) vinkel, rim = kantljuset, raster = prickarna i snöns skuggor
+const HOURS := {
+	"morning": {"name": "Morning", "at": Vector3(-15, -138, 0), "rim": Vector3(1.35, 0.62, 0.48), "raster": Vector3(0.16, 0.18, 0.40), "look": {
+		"sun": Color("ffb488"), "sun_energy": 1.85, "env_ambient_light_color": Color("7f9ff0"), "env_ambient_light_energy": 0.72,
+		"env_fog_light_color": Color("d8b8e8"), "env_fog_light_energy": 0.95, "env_fog_depth_begin": 40.0, "env_fog_depth_end": 640.0, "env_fog_depth_curve": 1.3, "env_fog_density": 0.90, "env_fog_sun_scatter": 0.10,
+		"sky_zenith": Color(0.22, 0.42, 0.82), "sky_mid": Color(0.66, 0.66, 0.94), "sky_horizon": Color(1.0, 0.70, 0.62), "sky_haze": Color(0.88, 0.72, 0.90), "sky_haze_amount": 0.8,
+		"sky_sun_glow": Vector3(1.0, 0.55, 0.42), "sky_cloud": Vector3(1.0, 0.74, 0.70), "sky_clouds": 0.7, "sky_peak_lit": Vector3(1.0, 0.72, 0.66), "sky_peak_shade": Vector3(0.32, 0.34, 0.70),
+		"sky_sun_size": 0.034, "sky_sun_color": Vector3(1.0, 0.86, 0.66)}},
+	"day": {"name": "Day", "at": SUN, "look": {}},
+	"sunset": {"name": "Sunset", "at": Vector3(-12, 163, 0), "rim": Vector3(1.6, 0.52, 0.10), "raster": Vector3(0.20, 0.10, 0.36), "look": {
+		"sun": Color("ffa24a"), "sun_energy": 2.0, "env_ambient_light_color": Color("6a68d0"), "env_ambient_light_energy": 0.62,
+		"env_fog_light_color": Color("d07a8c"), "env_fog_light_energy": 0.90, "env_fog_depth_begin": 50.0, "env_fog_depth_end": 620.0, "env_fog_depth_curve": 1.3, "env_fog_density": 0.90, "env_fog_sun_scatter": 0.10,
+		"env_glow_intensity": 0.7, "sky_zenith": Color(0.16, 0.14, 0.46), "sky_mid": Color(0.80, 0.30, 0.46), "sky_horizon": Color(1.0, 0.56, 0.16), "sky_haze": Color(0.86, 0.42, 0.44), "sky_haze_amount": 0.85,
+		"sky_sun_glow": Vector3(1.0, 0.42, 0.10), "sky_cloud": Vector3(1.0, 0.42, 0.34), "sky_clouds": 0.85, "sky_peak_lit": Vector3(1.0, 0.44, 0.28), "sky_peak_shade": Vector3(0.24, 0.10, 0.36),
+		"sky_sun_size": 0.052, "sky_sun_color": Vector3(1.0, 0.74, 0.26)}},
+	"night": {"name": "Night", "at": MOON_WILD, "rim": Vector3(0.45, 0.85, 1.45), "raster": Vector3(0.035, 0.05, 0.16), "look": {
+		"sun": Color("9fc0ff"), "sun_energy": 0.27, "env_ambient_light_color": Color("3f5cc4"), "env_ambient_light_energy": 0.20,
+		"env_fog_light_color": Color("22386f"), "env_fog_light_energy": 0.80, "env_fog_depth_begin": 50.0, "env_fog_depth_end": 560.0, "env_fog_depth_curve": 1.2, "env_fog_density": 0.88, "env_fog_sun_scatter": 0.0,
+		"env_glow_intensity": 0.75, "env_glow_bloom": 0.02, "env_glow_hdr_threshold": 1.0,
+		"sky_zenith": Color(0.020, 0.045, 0.16), "sky_mid": Color(0.055, 0.13, 0.34), "sky_horizon": Color(0.14, 0.34, 0.56), "sky_haze": Color(0.10, 0.20, 0.44), "sky_haze_amount": 0.7,
+		"sky_cloud": Vector3(0.045, 0.085, 0.22), "sky_clouds": 0.6, "sky_peak_lit": Vector3(0.11, 0.18, 0.40), "sky_peak_shade": Vector3(0.022, 0.042, 0.15), "sky_night": 1.0, "sky_wild": 1.0,
+		"post_dark": Vector3(0.0, 0.01, 0.08), "post_light": Vector3(0.96, 0.99, 1.0), "post_vignette": 0.22}},
+}
+const MOON_WILD := Vector3(-16, 158, 0)
 const DEFAULT := "punchy"
 const LOOKS := {
 	"punchy": { # spelomslag från tidigt 2000-tal: varm sol, knallblå skuggor
@@ -65,7 +90,9 @@ const LOOKS := {
 	},
 }
 
-static var night := false ## Sätts av banan innan världen byggs
+static var night := false ## Mörkt: lampor och egna ljus tänds. Sätts innan världen byggs, se choose
+static var hour := "day" ## Nyckel i HOURS. Gatan är alltid natt och har sin egen
+static var city := false
 var sun: DirectionalLight3D
 var env: Environment
 var sky: ShaderMaterial
@@ -78,16 +105,32 @@ var numb := 0.0
 ## Riktningen mot solen, för snöns egna skuggor
 ## Ljuset åkaren formas av
 static func key_dir() -> Vector3:
-	return Basis.from_euler((KEY if night else SUN) * PI / 180.0).z
+	return Basis.from_euler((KEY if night else sun_at()) * PI / 180.0).z
 
 
 static func sun_dir() -> Vector3:
-	return Basis.from_euler((MOON if night else SUN) * PI / 180.0).z
+	return Basis.from_euler(sun_at() * PI / 180.0).z
+
+
+static func sun_at() -> Vector3:
+	return MOON if city else HOURS[hour].at
+
+
+## Vilken tid banan har. Gatan går inte att ändra.
+static func hour_of(course: String) -> String:
+	if course == "street": return "night"
+	var h := str((Game.data.hours as Dictionary).get(course, "day")) if Game.data.hours is Dictionary else "day"
+	return h if HOURS.has(h) else "day"
+
+
+## Anropas innan banan byggs
+static func choose(course: String) -> void:
+	hour = hour_of(course); city = course == "street"; night = hour == "night"
 
 
 func _ready() -> void:
 	sun = DirectionalLight3D.new()
-	sun.rotation_degrees = MOON if night else SUN
+	sun.rotation_degrees = sun_at()
 	sun.light_angular_distance = 0.0 # halvskuggor blir korniga och hoppar mellan skuggkartorna
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 150.0
@@ -99,7 +142,7 @@ func _ready() -> void:
 	add_child(sun)
 	if night:
 		var k := DirectionalLight3D.new()
-		k.rotation_degrees = KEY; k.light_color = Color("ffe2c4"); k.light_energy = 1.2; k.light_cull_mask = 1; k.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
+		k.rotation_degrees = KEY; k.light_color = Color("ffe2c4") if city else Color("c4d8ff"); k.light_energy = 1.2 if city else 0.75; k.light_cull_mask = 1; k.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
 		add_child(k)
 	env = Environment.new()
 	var s := Sky.new()
@@ -184,7 +227,8 @@ func _fit_scale() -> void:
 ## Byter utseende direkt. Okänt namn (gammal eller ändrad sparfil) ger standardlooken.
 func set_look(id: String) -> void:
 	var l: Dictionary = BASE.merged(LOOKS.get(id, LOOKS[DEFAULT]), true)
-	apply(l.merged(NIGHT, true) if night else l)
+	apply(l.merged(NIGHT if city else HOURS[hour].look, true))
+	if night and not city: sky.set_shader_parameter("moon_dir", sun_dir())
 
 
 func apply(l: Dictionary) -> void:

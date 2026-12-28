@@ -12,7 +12,15 @@ const BIG := 0.94
 const SMALL := 0.74
 const DIR := "res://assets/textures/menu/"
 
+signal changed_hour(p: Poster)
+
+const HOUR_COL := {"morning": Color("ff9db0"), "day": Tagg.YEL, "sunset": Color("ff7a2e"), "night": Color("8fb4ff")}
+
 var id := ""
+var hour := "day" ## tiden som är vald på affischen, sparas när man åker
+var _photo: TextureRect
+var _chip: Control
+var _chip_t := 9.0
 var rest := Vector2.ZERO ## mittpunkten på väggen
 var _spray: TextureRect
 var _star: TextureRect
@@ -42,6 +50,7 @@ func _init(id_: String) -> void:
 	_card.draw.connect(_draw_card)
 	var p := _pic(_card, "post_" + id, Rect2(22, 22, SIZE.x - 44, 438))
 	p.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; p.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	_photo = p
 	var frame := _plain(_card); frame.draw.connect(func() -> void: frame.draw_rect(Rect2(22, 22, SIZE.x - 44, 438), Style.INK, false, 8.0))
 	_name = Tagg.new(info[0], 112, info[2], 0.0, false, 3)
 	_name.scale = Vector2.ONE * minf(1.0, (SIZE.x - 70.0) / _name.size.x)
@@ -52,6 +61,13 @@ func _init(id_: String) -> void:
 	for i in 2: # tejp i hörnen
 		var t := _pic(_card, "tape_%d" % (0 if id == "hill" or i == 0 else 1), Rect2(Vector2(-58 if i == 0 else SIZE.x - 142, -36), Vector2(200, 80)))
 		t.pivot_offset = Vector2(100, 40); t.rotation = deg_to_rad(-36.0 if i == 0 else 35.0)
+	if has_hours():
+		_chip = Control.new(); _card.add_child(_chip); _chip.position = Vector2(44, 360); _chip.size = Vector2(330, 78); _chip.pivot_offset = Vector2(165, 39)
+		_chip.mouse_default_cursor_shape = CURSOR_POINTING_HAND
+		_chip.draw.connect(_draw_chip)
+		_chip.gui_input.connect(func(e: InputEvent) -> void:
+			if e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_WHEEL_DOWN, MOUSE_BUTTON_WHEEL_UP]:
+				_chip.accept_event(); step_hour(-1 if e.button_index == MOUSE_BUTTON_WHEEL_UP else 1))
 	_star = _pic(self, "star", Rect2(SIZE.x - 98, -84, 170, 170))
 	_star.pivot_offset = Vector2(85, 85)
 	_spray.visible = false; _star.visible = false; _runs.visible = false
@@ -78,6 +94,52 @@ func _centered(l: Label, y: float) -> Label:
 	l.position = Vector2(0, y); l.size = Vector2(SIZE.x, 40)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	return l
+
+
+## Slaskköping är alltid natt
+func has_hours() -> bool:
+	return id != "street"
+
+
+func show_hour(h: String) -> void:
+	if not has_hours(): return
+	hour = h
+	var n := DIR + "post_%s_%s.png" % [id, h]
+	_photo.texture = load(n if ResourceLoader.exists(n) else DIR + "post_%s.png" % id)
+	_chip.queue_redraw()
+
+
+func _gui_input(e: InputEvent) -> void: # piltangenterna, kontrollen går genom MenuNav
+	for k: Array in [["ui_up", -1], ["ui_down", 1]]:
+		if e.is_action_pressed(k[0]): step_hour(k[1]); accept_event()
+
+
+func step_hour(d: int) -> void:
+	if not has_hours(): return
+	var k := Atmosphere.HOURS.keys()
+	show_hour(k[posmod(k.find(hour) + d, k.size())])
+	_chip_t = 0.0
+	changed_hour.emit(self)
+
+
+## Sol eller måne, namnet och pilar upp och ner
+func _draw_chip() -> void:
+	var c: Color = HOUR_COL[hour]; var m := Vector2(46, 39)
+	_chip.draw_style_box(Style.box(Tagg.NAVY, Style.INK, 5, 20, 0), Rect2(Vector2.ZERO, _chip.size))
+	if hour == "night":
+		_chip.draw_circle(m, 19, c, true, -1, true); _chip.draw_circle(m + Vector2(9, -6), 16, Tagg.NAVY, true, -1, true)
+	else:
+		var low := hour != "day"; var r := 14.0
+		for i in 8:
+			var v := Vector2.from_angle(TAU * i / 8.0)
+			if not low or v.y < 0.1: _chip.draw_line(m + v * 19 + Vector2(0, 8 if low else 0), m + v * 27 + Vector2(0, 8 if low else 0), c, 5, true)
+		_chip.draw_circle(m + Vector2(0, 8 if low else 0), r, c, true, -1, true)
+		if low:
+			_chip.draw_rect(Rect2(m + Vector2(-28, 10), Vector2(56, 14)), Tagg.NAVY); _chip.draw_line(m + Vector2(-26, 12), m + Vector2(26, 12), c, 5, true)
+	_chip.draw_string(Style.fat(), Vector2(86, 54), str(Atmosphere.HOURS[hour].name).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, 190, 44, Style.PAPER)
+	for s: float in [-1.0, 1.0]:
+		var a := Vector2(298, 39 + s * 13)
+		_chip.draw_colored_polygon(PackedVector2Array([a + Vector2(-15, 0), a + Vector2(15, 0), a + Vector2(0, s * 15)]), c)
 
 
 func best(points: int) -> void:
@@ -139,6 +201,8 @@ func punch() -> void:
 
 func _process(dt: float) -> void:
 	position = rest - SIZE * 0.5
+	if _chip and _chip_t < 0.3:
+		_chip_t += dt; _chip.scale = Vector2.ONE * (1.0 + 0.16 * sin(minf(_chip_t / 0.3, 1.0) * PI))
 	if _runs.visible:
 		_t += dt; _runs.queue_redraw()
 

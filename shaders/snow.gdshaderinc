@@ -36,6 +36,7 @@ varying vec4 facet; // glittrets lutning i vyrymd, styrka i w
 varying float raster; // ljusfläckarna mellan prickarna i skuggan
 varying float dotr; // avstånd till närmaste rasterprick, och hur mjuk kanten ska vara
 varying float dota;
+uniform float lamp_calm = 0.0; // 1 = prickarna i lampljus suddas ut där de är mindre än bildpunkterna, i stället för att flimra
 uniform vec3 raster_color = vec3(0.10, 0.20, 0.42);
 varying float shade; // skugga från spårens egna kanter
 
@@ -155,6 +156,7 @@ void fragment() {
 		vec2 rg = mat2(vec2(0.7071, 0.7071), vec2(-0.7071, 0.7071)) * wp.xz / (0.055 * exp2(floor(log2(max(dist, 2.0) / 3.0))));
 		float ra = clamp(dist * 0.022, 0.06, 0.5);
 		dotr = length(fract(rg) - 0.5); dota = mix(ra, 1.0, smoothstep(30.0, 50.0, dist));
+		if (lamp_calm > 0.0) { vec2 fw = fwidth(rg); dota = max(dota, smoothstep(0.12, 0.42, max(fw.x, fw.y))); }
 		raster = smoothstep(-ra, ra, length(fract(rg) - 0.5) - 0.40) * (1.0 - smoothstep(18.0, 50.0, dist)) * toon;
 	}
 

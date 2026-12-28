@@ -131,6 +131,8 @@ func _build_pick() -> void:
 		p.gui_input.connect(menu.hover.bind(p))
 		p.pressed.connect(func() -> void:
 			if not busy: drop_in(p.id))
+		p.changed_hour.connect(func(_p: Poster) -> void: menu.sound.play("slap", 0.6, 1.3))
+		p.focus_entered.connect(func() -> void: if page == "pick": _pick_bar())
 		_pick.add_child(p); posters.append(p)
 	_chain(posters, SIDE_LEFT, SIDE_RIGHT)
 	_pick.move_child(_head, -1) # rubriken ska alltid gå att läsa
@@ -361,14 +363,12 @@ func show_pick() -> void:
 	_rules.visible = mode == "contest"
 	if mode == "contest": menu.rivals.warm(RivalCrew.LIST.size()) # kläderna läses medan man väljer bana
 	for p in posters:
+		p.show_hour(Atmosphere.hour_of(p.id))
 		if mode != "contest": p.best(best_of(p.id))
 	_levels.visible = mode == "contest"
-	var bar := [["A", "Enter", "Drop in", Tagg.LIME, Callable()], ["B", "Esc", "Back", Color("ff5a4a"), menu.back]]
 	if mode == "contest":
 		_levels.show_level(); _finishes(); _rules.text = _rule()
-		bar.append(["LB", "Q", "Easier", Tagg.CYAN, func() -> void: pick_level(Contest.level() - 1)])
-		bar.append(["RB", "E", "Harder", Tagg.HOT, func() -> void: pick_level(Contest.level() + 1)])
-	_fill_bar(bar)
+	_pick_bar()
 	for n: String in ["Rat", "Gnag"]:
 		var c: Control = _pick.get_node(n); c.modulate.a = 0.0
 		create_tween().tween_property(c, "modulate:a", 1.0, 0.12).set_delay(0.42)
@@ -383,6 +383,23 @@ func show_pick() -> void:
 	if page != "pick": return
 	_main.visible = false; _grad.visible = false
 	busy = false
+
+
+func _pick_bar() -> void:
+	var bar := [["A", "Enter", "Drop in", Tagg.LIME, Callable()], ["B", "Esc", "Back", Color("ff5a4a"), menu.back]]
+	var f := get_viewport().gui_get_focus_owner()
+	if f is Poster and (f as Poster).has_hours(): bar.append(["Up / down", "Up / down", "Time of day", Tagg.YEL, func() -> void: pick_hour(1)])
+	if mode == "contest":
+		bar.append(["LB", "Q", "Easier", Tagg.CYAN, func() -> void: pick_level(Contest.level() - 1)])
+		bar.append(["RB", "E", "Harder", Tagg.HOT, func() -> void: pick_level(Contest.level() + 1)])
+	_fill_bar(bar)
+
+
+## Tid på dygnet för affischen som är vald: upp och ner
+func pick_hour(d: int) -> void:
+	var f := get_viewport().gui_get_focus_owner()
+	if busy or d == 0 or page != "pick" or not f is Poster: return
+	(f as Poster).step_hour(d)
 
 
 ## Hur bra de andra är: LB/RB, Q/E, eller klick på nivån
@@ -432,12 +449,15 @@ func leave_pick() -> void:
 func drop_in(id: String) -> void:
 	busy = true
 	for p in posters:
-		if p.id == id: p.punch()
+		if p.id == id:
+			p.punch()
+			if p.has_hours(): Game.data.hours[id] = p.hour; Game.save()
+	var here: bool = id == menu.session.course.id and Atmosphere.hour_of(id) == Atmosphere.hour # en annan tid bygger om banan
 	menu.sound.play("slap", 1.0); menu.sound.play("complete", 0.45)
 	await get_tree().create_timer(0.24).timeout
-	if id == menu.session.course.id and mode == "contest":
+	if here and mode == "contest":
 		enter_contest()
-	elif id == menu.session.course.id:
+	elif here:
 		await wipe.cover()
 		leave()
 		menu.session.restart_top()

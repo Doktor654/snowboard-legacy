@@ -18,6 +18,9 @@ float ridge(float a, float s) { float r = 0.0; float k = 0.5; float f = 1.0; for
 uniform float toon = 0.0; // tecknade berg och moln
 uniform float night = 0.0; // stjärnor, måne och en stad i stället för bergen
 uniform vec3 moon_dir = vec3(-0.22, 0.27, -0.94);
+uniform float wild = 0.0; // natt i fjällen: bergen står kvar i stället för staden
+uniform float sun_size = 0.0346; // solskivans radie
+uniform vec3 sun_color = vec3(6.0, 4.6, 2.8);
 // Stad som siluett: hus i olika höjd med tända fönster. fi = lager, 0 längst bort
 vec3 town(vec3 c, float a, float y, float fi) {
 	float n = 34.0 + fi * -8.0; float x = a * n + fi * 7.3; float id = floor(x);
@@ -72,9 +75,9 @@ void sky() {
 		c = mix(c, mix(mix(c, cloud, 0.55), cloud, smoothstep(0.665, 0.680, cl)), smoothstep(0.600, 0.612, cl) * e * min(clouds * 1.15, 1.0));
 	} else
 	c = mix(c, cloud, smoothstep(0.52, 0.86, cl) * smoothstep(0.02, 0.25, y) * clouds);
-	if (night < 0.5 && sd > 0.9994) { c = vec3(6.0, 4.6, 2.8); }
+	if (night < 0.5 && sd > cos(sun_size)) { c = sun_color; }
 	float a = atan(d.x, -d.z);
-	if (night > 0.5) { // en mörk ås, sedan staden
+	if (night > 0.5 && wild < 0.5) { // en mörk ås, sedan staden
 		float hgt = peak(a, 0.0) * 0.75 + 0.01;
 		if (y < hgt) { c = mix(peak_shade, haze, smoothstep(0.10, -0.02, y) * 0.7); c = mix(c, vec3(0.02, 0.012, 0.05), smoothstep(0.0022, 0.0012, hgt - y)); }
 		c = town(c, a, y, 0.0); c = town(c, a, y, 1.0);
@@ -89,11 +92,11 @@ void sky() {
 			float lit = smoothstep(-0.0008, 0.0008, slope * sign(LIGHT0_DIRECTION.x) * -1.0 + 0.10 * w);
 			vec3 m = mix(peak_shade, peak_lit, lit);
 			float rock = step(0.70 + down * 1.6, vn2(vec2(a * 74.0 + y * 30.0, y * 190.0)));
-			m = mix(m, mix(vec3(0.10, 0.15, 0.33), vec3(0.30, 0.33, 0.46), lit), rock * 0.75);
+			m = mix(m, mix(vec3(0.10, 0.15, 0.33), vec3(0.30, 0.33, 0.46), lit) * mix(1.0, 0.25, night), rock * 0.75);
 			c = mix(m, haze, (0.50 - fi * 0.15 + smoothstep(0.08, -0.06, y) * 0.40) * haze_amount);
 			c = mix(c, haze, smoothstep(-0.10, -0.32, y) * 0.6);
 			float line = 0.0010 + 0.0012 * vn(a * 70.0);
-			c = mix(c, vec3(0.03, 0.05, 0.14), smoothstep(line + 0.0006, line, down) * (0.45 + fi * 0.2));
+			c = mix(c, vec3(0.03, 0.05, 0.14) * mix(1.0, 0.3, night), smoothstep(line + 0.0006, line, down) * (0.45 + fi * 0.2));
 		} else if (y < hgt) {
 			float shade = ridge(a * 9.0 + y * 7.0 + fi, fi + 4.0);
 			float lit = smoothstep(0.35, 0.75, shade + dot(normalize(vec3(d.x, 0.0, d.z)), normalize(vec3(LIGHT0_DIRECTION.x, 0.0, LIGHT0_DIRECTION.z))) * -0.18);

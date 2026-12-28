@@ -28,7 +28,11 @@ func setup(r: RiderBody, v: RiderVisual, a: Atmosphere, t: Terrain, sc: Scenery)
 	mat.set_shader_parameter("deep", 1.0 if t.field.deep > 0.0 else 0.0)
 	mat.set_shader_parameter("rim_dir", Atmosphere.sun_dir())
 	mat.set_shader_parameter("sun_dir", Atmosphere.key_dir())
-	if Atmosphere.night:
+	if not Atmosphere.city and Atmosphere.hour != "day":
+		mat.set_shader_parameter("rim_color", Atmosphere.HOURS[Atmosphere.hour].rim)
+		terrain.set_snow("raster_color", Atmosphere.HOURS[Atmosphere.hour].raster)
+		if Atmosphere.night: terrain.set_snow("lamp_calm", 1.0)
+	elif Atmosphere.city:
 		mat.set_shader_parameter("rim_color", Vector3(0.45, 0.85, 1.45))
 		terrain.set_snow("raster_color", Vector3(0.10, 0.09, 0.30))
 	set_style(STYLE)
