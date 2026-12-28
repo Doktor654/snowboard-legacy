@@ -18,6 +18,9 @@ func run() -> void:
 		"syn": await _walk(int(p[1]), int(p[2]))
 		"platser": await _spots()
 		"karta": _map()
+		"antal": _count()
+		"film": await _film(float(p[1]), float(p[2]))
+		"tid": await _time(int(p[1]))
 
 
 func grab_() -> Image:
@@ -72,3 +75,64 @@ func _map() -> void:
 		out.append_array(f.heights(xs, s))
 	for s in range(-20, 1500): out.append(f.center(s)); out.append(f.half(s))
 	FileAccess.open("res://shots/karta_%s.bin" % tag, FileAccess.WRITE).store_buffer(out.to_byte_array())
+
+
+## Tid per bild längs hela banan i 1920x1080: tid_0 = Low, tid_2 = High. Kör utan --fixed-fps, växla gammalt och nytt.
+func _time(q: int) -> void:
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED); DisplayServer.window_set_size(Vector2i(1920, 1080))
+	Game.data.quality = q; main.atmo.set_quality(q)
+	var vp := get_viewport().get_viewport_rid(); RenderingServer.viewport_set_measure_render_time(vp, true); var out := []
+	for s in range(30, 1390, 113):
+		for u: float in [-16.0, 6.0]:
+			await at(s, u, 3.0); await secs(0.12)
+			var g: Array[float] = []; var c: Array[float] = []
+			for i in 30:
+				await get_tree().process_frame
+				g.append(RenderingServer.viewport_get_measured_render_time_gpu(vp)); c.append(RenderingServer.viewport_get_measured_render_time_cpu(vp) + RenderingServer.get_frame_setup_time_cpu() + Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0)
+			g.sort(); c.sort(); out.append([s, u, g[8], c[8], Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)])
+	var f := FileAccess.open("res://shots/tid_%d.txt" % q, FileAccess.READ_WRITE if FileAccess.file_exists("res://shots/tid_%d.txt" % q) else FileAccess.WRITE); f.seek_end(); f.store_line(JSON.stringify(out))
+
+
+## Vänsterlinjen med trick, från spelets kamera: film_<från>_<till>, för --write-movie
+func _film(a: float, b: float) -> void:
+	var f: SnowField = main.field; var bot := RideBot.new(self); bot.tuck = true; bot.calm = true
+	for q in Mountain.left: bot.way.append(Vector2(q.x, f.center(q.x) + q.y))
+	for o in f.shapes:
+		if o is SnowField.Drift and o.s > a: bot.jumps.append(o.s - 1.2)
+	bot.jumps.sort()
+	if a < 10.0: rider.place(main.course.start_pos(), 0.0)
+	else: await at(a, Mountain.left_line(a), 17.0)
+	var list := [[360, Vector2(-1, 0)], [180, Vector2(0, 1)], [540, Vector2(1, 0)], [360, Vector2(0, -1)], [720, Vector2(-1, 0)], [180, Vector2(1, 0)]]
+	var k := int(a / 100.0); var flying := false; var want := 0.0; var dir := 1.0; var left_ := 0.0; var hold := Vector2.ZERO; var t := 0.0
+	while -rider.global_position.z < b and t < 60.0:
+		t += 1.0 / 120.0
+		if rider.state == RiderBody.State.AIR:
+			if not flying and rider.air_time > 0.05 and rider.land_eta < 6.0 and rider.land_eta > 0.9:
+				flying = true; var q: Array = list[k % list.size()]; k += 1; dir = -dir
+				want = deg_to_rad(q[0] if rider.land_eta > 1.7 else (360 if rider.land_eta > 1.3 else 180)); hold = q[1]
+			if flying:
+				var ahead := absf(rider.spin) + absf(rider.spin_rate) * 0.28
+				left(dir if ahead < want else 0.0)
+				if rider.air_time > 0.22 and rider.land_eta > 0.42: right(hold.x, hold.y)
+				else: right(0, 0)
+			await ticks(1)
+		else:
+			if flying: flying = false; right(0, 0)
+			await bot.drive()
+	neutral()
+
+
+## Vad banan består av: granar, rutor och trianglar
+func _count() -> void:
+	var near := 0; var far := 0; var trees := 0; var tiles := 0; var tri := 0
+	for n: MultiMeshInstance3D in main.scenery.find_children("*", "MultiMeshInstance3D", true, false):
+		if n.is_in_group("tree_near"): near += 1; trees += n.multimesh.instance_count
+		if n.is_in_group("tree_far"): far += 1
+	for n: MeshInstance3D in main.scenery.find_children("*", "MeshInstance3D", true, false):
+		tiles += n.mesh.get_surface_count()
+		for i in n.mesh.get_surface_count(): tri += (n.mesh.surface_get_arrays(i)[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
+	var ter := 0; var tt := 0
+	for n: MeshInstance3D in main.terrain.find_children("*", "MeshInstance3D", true, false):
+		ter += 1
+		for i in n.mesh.get_surface_count(): tt += (n.mesh.surface_get_arrays(i)[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
+	print("  granar %d i %d nära och %d långa rutor | nät %d med %dk trianglar | mark %d med %dk | räls %d" % [trees, near, far, tiles, tri / 1000, ter, tt / 1000, main.course.rails.size()])

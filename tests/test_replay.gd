@@ -309,6 +309,12 @@ func _ghost() -> void:
 	check(RideTape.open(DIR + "saknas.bin", 1, "").is_empty(), "fil som saknas")
 	var f2 := FileAccess.open(file, FileAccess.WRITE); f2.store_buffer(good); f2.close()
 	check(RideTape.open(file, g.run.bones, "andra ben").is_empty() and not RideTape.open(file, g.run.bones, g._names).is_empty(), "annat skelett nekas, rätt går bra")
+	# banan har byggts om sedan åket kördes: filen får ligga, men spöket visas inte
+	var was: Variant = main.course.data.get("layout"); g.tape = null; g._load(); var before := g.tape != null
+	main.course.data["layout"] = 99; g.tape = null; g._load()
+	check(before and g.tape == null and FileAccess.file_exists(file), "ett spöke från en äldre utgåva av banan visas inte")
+	if was == null: main.course.data.erase("layout")
+	else: main.course.data["layout"] = was
 	# på riktigt: från toppen genom mållinjen
 	DirAccess.remove_absolute(file); g.tape = null; g.score = 0; await _go(4.0, 6.0)
 	rider.place(Vector3(0, 0, -(main.course.finish_s - 12.0)), 0.0); rider.waiting = false; rider.velocity = Vector3.FORWARD * 12.0

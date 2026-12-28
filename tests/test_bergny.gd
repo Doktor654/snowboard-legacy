@@ -8,6 +8,8 @@ func before() -> void: main.course_id = "berget"
 func run() -> void:
 	if part.begins_with("hopp"): await _jumps(int(part.trim_prefix("hopp")))
 	elif part == "linje": await _line(false); await _line(true)
+	elif part == "stock": await _logs()
+	elif part == "fritt": await _free()
 
 
 static func way(f: SnowField) -> Array[Vector2]:
@@ -87,3 +89,38 @@ func _line(pop: bool) -> void:
 	check(-rider.global_position.z > main.course.finish_s - 3.0, "linjen når sjön")
 	check(bails.is_empty(), "utan att ramla")
 	check(gap < 5.0, "aldrig mer än fem sekunder utan något (%.1f s)" % gap)
+
+
+## Stockarna: rakt på i olika farter, upp, hela vägen och av utan att ramla
+func _logs() -> void:
+	for r: GrindRail in main.course.rails:
+		for v: float in [12.0, 18.0, 24.0]:
+			var got := [0]; var bail := []
+			var c := func(_g: GrindRail) -> void: got[0] += 1
+			var c2 := func(w: String) -> void: bail.append(w)
+			rider.grind_started.connect(c); rider.bailed.connect(c2)
+			var a := r.points[0]; var b := r.points[-1]; var bot := RideBot.new(self)
+			for k in [-60.0, -10.0, 0.0, 200.0]: bot.way.append(Vector2(-a.z + k, a.x))
+			await at(-a.z - 22.0, a.x, v)
+			var n := 0; var on := 0
+			while -rider.global_position.z < -b.z + 20.0 and n < 120 * 8:
+				n += 1; await bot.drive(); on += int(rider.state == RiderBody.State.GRIND)
+			rider.grind_started.disconnect(c); rider.bailed.disconnect(c2); neutral()
+			check(got[0] > 0 and bail.is_empty() and on > 20, "%s i %.0f m/s: åker %.1f s på den %s" % [r.id, v, on / 120.0, bail])
+
+
+## Där man landar från en kant får inget hårt stå, så långt man hinner flyga
+func _free() -> void:
+	await secs(0.2)
+	var f: SnowField = main.field; var space := get_viewport().world_3d.direct_space_state; var hits := []
+	var ball := SphereShape3D.new(); ball.radius = 1.6
+	for l: Array in lips():
+		if l[0] == "stugan": continue # där står stugan, det är meningen
+		var d := 9.0
+		while d < 62.0 and l[1] + d < main.course.finish_s - 6.0:
+			for e: float in [-2.6, 0.0, 2.6]:
+				var p := Vector3(l[2] + e, 0, -(l[1] + d)); p.y = f.height(p.x, p.z) + 2.2
+				var q := PhysicsShapeQueryParameters3D.new(); q.shape = ball; q.transform.origin = p; q.collision_mask = 2
+				if space.intersect_shape(q, 1).size(): hits.append("%s +%.0f u%.0f" % [l[0], d, e])
+			d += 1.5
+	check(hits.is_empty(), "inget hårt i landningarna %s" % [hits])

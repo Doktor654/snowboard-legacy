@@ -462,6 +462,7 @@ func _woods() -> void:
 	var fly: Array[Vector3] = [] # rakt fram från varje kant: s, x, så långt man kan flyga
 	for o in field.shapes:
 		if o is SnowField.Drift: fly.append(Vector3(o.s, field.center(o.s) + o.u, 80.0))
+	for r in course.rails: fly.append(Vector3(-r.points[-1].z, r.points[-1].x, 38.0)) # och av från stockarna
 	for i in 6400:
 		var s := rng.randf_range(215.0, field.length + 145.0)
 		var u := rng.randf_range(-92.0, 92.0); var half_ := field.half(s); var out := absf(u) - half_
