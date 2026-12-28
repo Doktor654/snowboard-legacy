@@ -20,7 +20,7 @@ func run() -> void:
 	match part:
 		"meny":
 			await _jump(388, -8, -411.0, 21.0, Vector2(1, 0), 1.75, Vector2(1, 0))
-			main.menu.open_pause(1); await secs(1.0); await shot("film_meny"); return
+			main.menu.open_pause(2); await secs(1.0); await shot("film_meny"); return
 		"hopp": await _jump(388, -8, -411.0, 21.0, Vector2(1, 0), 1.75, Vector2(1, 0))
 		"flip": await _jump(388, -8, -411.0, 21.0, Vector2(0, 1), 0.9, Vector2(-1, 0))
 		"rail": await _rail(562, 0, 13.0)
