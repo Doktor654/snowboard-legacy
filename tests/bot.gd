@@ -6,6 +6,7 @@ var h: TestHarness
 var way: Array[Vector2] = []
 var jumps: Array[float] = [] ## s där A släpps
 var tuck := false
+var calm := false ## Släpper spaken strax före avstampet, så att ingen uppvridning kommer med
 
 
 func _init(harness: TestHarness) -> void:
@@ -42,4 +43,5 @@ func drive() -> void:
 			jumps.pop_front()
 		elif s > jumps[0] - maxf(7.0, 0.62 * r.speed()):
 			h.button(JOY_BUTTON_A, true)
+			if calm and s > jumps[0] - 0.4 * r.speed(): h.left(0)
 	await h.ticks(1)

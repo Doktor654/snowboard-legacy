@@ -52,6 +52,12 @@ func _init(c: Course, scenery: Node) -> void:
 		if k.height > 0.8: # sidan av ett hopp är ingen bra väg
 			for e: float in [-1.0, 1.0]:
 				blocks.append(Vector4(k.s0 + k.ramp * 0.4, k.lip + 1.0, k.x + e * (k.width + k.side * 0.5), k.side * 0.5 + 0.2))
+	for q in field.shapes: # drivorna i vänsterlinjen
+		if not q is SnowField.Drift: continue
+		var d := q as SnowField.Drift; var o := Spot.new()
+		o.kind = "kick"; o.id = d.id; o.s0 = d.s - d.ramp; o.lip = d.s; o.x = field.center(d.s) + d.u; o.w = d.r * 0.4
+		o.s1 = d.s + 34.0; o.hard = clampf((d.up + d.kick) / 9.0, 0.0, 1.0)
+		spots.append(o); lips.append(Vector3(d.s, o.x, d.r * 0.75))
 	for d in field.drops:
 		lips.append(Vector3(d.s, field.center(d.s) - 3.0 if d.u0 < INF else field.center(d.s), 7.0 if d.u0 < INF else 30.0))
 	for r: Dictionary in c.data.rails:

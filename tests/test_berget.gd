@@ -27,7 +27,7 @@ func _way(id: String) -> Array[Vector2]:
 	for s in range(980, 1181, 6): w.append(Vector2(s, f.center(s) + Mountain.lanes(s)[WOODS[id]]))
 	if id == "mitten": w.append(Vector2(1190, -4)); w.append(Vector2(1240, -4))
 	else: w.append(Vector2(1240, f.center(1240) + (-19 if id == "galet" else 21)))
-	w.append(Vector2(1400, 0))
+	w.append(Vector2(1300, -13 if id == "galet" else 6)); w.append(Vector2(1400, 0))
 	return w
 
 
@@ -67,7 +67,7 @@ func _line(id: String) -> void:
 ## Inga osynliga väggar: höjden får inte hoppa uppåt i färdriktningen eller i sidled någonstans på banan
 func _things() -> void:
 	var f: SnowField = main.field; var worst := 0.0; var where := ""
-	for i in 6700:
+	for i in 6950:
 		var s := i * 0.2
 		var xs := PackedFloat32Array(); var c := f.center(s); var h := f.half(s)
 		for j in 41: xs.append(c + lerpf(-h, h, j / 40.0))

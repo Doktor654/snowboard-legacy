@@ -74,6 +74,14 @@ func _shapes() -> void:
 		for p: Array in f.cave.floor: v.bottom.append(Vector2(p[0], p[1]))
 		v.s0 = v.way[0].x; v.s1 = v.way[-1].x
 		field.shapes.append(v)
+	for d: Dictionary in f.get("drifts", []):
+		var o := SnowField.Drift.new()
+		o.id = d.id; o.s = d.s; o.u = d.u; o.l = d.l; o.r = d.r; o.up = d.up; o.back = d.back; o.kick = d.kick; o.ramp = d.ramp
+		o.bow = d.get("bow", 1.2); o.soft = d.get("soft", minf(3.0 + (o.up + o.kick) * 0.6, minf(o.l, o.r) * 0.75)); o.s0 = o.s - o.back - o.bow - 0.5; o.s1 = o.s + 0.5 + o.run_()
+		field.shapes.append(o)
+	if f.has("shore"):
+		var o := SnowField.Shore.new(); o.s0 = f.shore[0]; o.s1 = f.shore[1] + 200.0; o.top = f.shore[2]
+		field.shapes.append(o)
 	for d: Array in f.pillows: # s, u, höjd, halv bredd, rygg, framsida
 		var p := SnowField.Pillow.new()
 		p.s = d[0]; p.u = d[1]; p.h = d[2]; p.w = d[3]; p.back = d[4]; p.front = d[5]; p.s0 = p.s - p.back; p.s1 = p.s + p.front
@@ -91,6 +99,14 @@ func build_rails() -> void:
 			continue
 		var y0 := field.base(r.s) + float(r.h)
 		var s1: float = r.s + r.len
+		if r.get("log", false): # en stock ligger på snön som den är, rakt mellan ändarna och aldrig under en våg
+			var x1: float = x + float(r.get("turn", 0.0)); var ramp := field.rail_ramp(Vector3(x, 0, 0.2 - r.s))
+			var a: float = field.height(x, -r.s) - (field._kick(ramp, r.s, 0.0) if ramp else 0.0); var b := field.height(x1, -s1); var lift := 0.0
+			for i in range(1, int(r.len)):
+				var t: float = i / float(r.len); var g := field.height(lerpf(x, x1, t), -lerpf(r.s, s1, t))
+				if t * r.len > 3.0: lift = maxf(lift, g + 0.35 - lerpf(a, b, t) - float(r.h))
+			_rail(r, PackedVector3Array([Vector3(x, a + float(r.h), -r.s), Vector3(x1, b + float(r.h) + lift, -s1)]))
+			continue
 		var y1 := field.base(s1) + float(r.h)
 		pts.append(Vector3(x, y0, -r.s))
 		if r.has("kink"): # ner, platt, ner
