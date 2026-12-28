@@ -81,6 +81,8 @@ class Drift extends Shape:
 		var d := u_ - u; var lim := r if d > 0.0 else l
 		return 1.0 - smoothstep(maxf(lim - soft, 0.5), lim, absf(d))
 	func run_() -> float: return 0.45
+	var fall: float: ## Så hög är kanten
+		get: return up + kick
 	func at(s_: float, u_: float) -> float:
 		var k := side(u_)
 		if k <= 0.0: return 0.0
