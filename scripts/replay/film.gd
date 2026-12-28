@@ -207,8 +207,8 @@ func _next() -> bool:
 func _clean_snow() -> void:
 	fx._last = Vector3.INF; fx._burst_t = 0.0
 	for k: String in SnowFx.LAYERS:
-		for p: GPUParticles3D in [fx._jet[k], fx._bursts[0][k], fx._bursts[1][k]]:
-			p.restart(); p.emitting = false
+		for b: Dictionary in [fx._jet] + fx._bursts:
+			(b[k] as GPUParticles3D).restart(); (b[k] as GPUParticles3D).emitting = false
 
 
 func _play(dt: float) -> void:

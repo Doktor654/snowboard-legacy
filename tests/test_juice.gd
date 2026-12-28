@@ -138,11 +138,15 @@ func _spring() -> void:
 		await get_tree().physics_frame
 		far = maxf(far, cam.global_position.distance_to(old.global_position)); roll = maxf(roll, absf(rad_to_deg(cam.global_rotation.z)))
 	check(far < t.cam_juice_cap * 1.6 and roll < t.cam_juice_roll_cap + 0.5, "taken håller även på Max (%.2f m, %.1f grader)" % [far, roll])
-	# en krasch har kvar sin gamla skakning och ger ingen duns
-	Game.data.juice = 1; await at(330, 3, 12.0); await secs(0.3); rider.do_bail("test"); rider.landed.emit(RiderBody.Landing.BAIL, 14.0)
-	var most := 0.0; var same: bool = cam._shake == old._shake and cam._shake > 1.0
-	for i in 120: await get_tree().physics_frame; most = maxf(most, absf(j.dip.x))
-	check(most < 0.001 and same, "krasch: bara den gamla skakningen")
+	# en krasch dunsar när kroppen slår i, inte när den börjar. Av är som förr
+	var most: Array[float] = []
+	for m in 3:
+		Game.data.juice = m; await at(330, 3, 14.0); await secs(0.6); rider.do_bail("test"); rider.landed.emit(RiderBody.Landing.BAIL, 14.0)
+		if m == 0: check(cam._shake == old._shake and cam._shake > 1.0, "krasch med Av: bara den gamla skakningen")
+		var top := 0.0
+		for i in 120: await get_tree().physics_frame; top = maxf(top, j.dip.length())
+		most.append(top)
+	check(most[0] < 0.001 and most[1] > 0.01 and most[2] > most[1], "krasch: duns per smäll (av %.3f, normal %.3f, max %.3f)" % most)
 
 
 # ------------------------------------------------------------------ hela åk

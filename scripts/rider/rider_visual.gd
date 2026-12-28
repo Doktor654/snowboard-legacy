@@ -798,7 +798,8 @@ func _build_ragdoll() -> void:
 	_rag.name = "Ragdoll"
 	add_child(_rag)
 	_rag.build(rest, skel.get_bone_global_rest(_b["spine"]).origin, skel.get_bone_global_rest(_b["neck"]).origin,
-		{"L": (_foot["L"] as Transform3D).origin, "R": (_foot["R"] as Transform3D).origin}, rider.field)
+		{"L": (_foot["L"] as Transform3D).origin, "R": (_foot["R"] as Transform3D).origin}, rider.field, rider.t)
+	_rag.slammed.connect(rider.slammed.emit)
 	rider.ragdoll = _rag
 
 
@@ -816,8 +817,12 @@ func _start_ragdoll() -> void:
 	var spin := Vector3.UP * (rider.bail_spin.x) + rider.air_right * rider.bail_spin.y
 	var v := rider.bail_from
 	var flat := Vector3(v.x, 0, v.z)
-	var tumble := Vector3.UP.cross(flat).limit_length(20.0) * 4.0 if rider.bail_ground else Vector3.ZERO
-	_rag.start(pose, v, spin.limit_length(14.0), tumble, rider.hit_wall)
+	var trip := Vector3.ZERO
+	if rider.hit_wall.normal == Vector3.ZERO: # kanten hugger: fötterna bromsas och resten slungas över brädan, åt sidan om man lutade
+		if rider.bail_ground: trip = Vector3.UP.cross(flat).limit_length(20.0) * rider.t.slam_trip
+		if flat.length() > 0.5: trip += flat.normalized() * rider.lean * 6.0
+	_rag.blend = lerpf(0.30, 0.14, smoothstep(5.0, 16.0, v.length()))
+	_rag.start(pose, v, spin.limit_length(14.0), trip, rider.hit_wall)
 	rider.hit_wall = Plane()
 	_rot = keep
 	_anim_rot = _rot.duplicate(); _anim_hips = _hips
@@ -863,7 +868,7 @@ func _ragdoll_layer(_dt: float) -> void:
 			_set_global_rot(_b["thigh_" + s], lg[0])
 			_set_global_rot(_b["shin_" + s], lg[1])
 			_set_global_rot(_b["foot_" + s], (_foot[s] as Transform3D).basis.get_rotation_quaternion())
-		var w := smoothstep(0.30, 0.0, _rag.time + (f - 1.0) / 120.0) # animationen glider över i fysiken
+		var w := smoothstep(_rag.blend, 0.0, _rag.time + (f - 1.0) / 120.0) # animationen glider över i fysiken
 		if w > 0.0:
 			for i in _rot.size():
 				_rot[i] = _rot[i].slerp(_anim_rot[i], w)

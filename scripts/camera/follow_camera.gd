@@ -24,9 +24,10 @@ func setup(r: RiderBody, tuning: RideTuning) -> void:
 	near = 0.08; far = 1600.0
 	juice.setup(r, tuning)
 	r.landed.connect(func(q: RiderBody.Landing, impact: float) -> void:
-		if CameraJuice.on() and q != RiderBody.Landing.BAIL: return # dunsen i stället för darret
+		if CameraJuice.on(): return # dunsen i stället för darret, och i en bail kommer smällarna för sig
 		shake(clampf((impact - 4.0) / 9.0, 0.0, 1.0) + (0.5 if q == RiderBody.Landing.BAIL else 0.0)))
-	r.bailed.connect(func(_c: String) -> void: shake(0.7))
+	r.bailed.connect(func(_c: String) -> void: shake(0.3 if CameraJuice.on() else 0.7))
+	r.slammed.connect(func(h: Dictionary) -> void: if CameraJuice.on(): shake(0.2 + 0.6 * h.size))
 	r.teleported.connect(snap)
 	snap()
 

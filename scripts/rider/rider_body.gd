@@ -10,6 +10,7 @@ signal popped(power: float, from_lip: bool)
 signal took_off
 signal landed(quality: Landing, impact: float)
 signal bailed(cause: String)
+signal slammed(hit: Dictionary) ## Kroppen slog i under en bail, se Ragdoll
 signal recovered
 signal reverted
 signal bumped(strength: float)
@@ -1149,6 +1150,9 @@ func _bail(dt: float) -> void:
 	bail_left -= dt
 	if ragdoll and ragdoll.active: # åkaren är där kroppen är
 		_bail_off = _bail_off.lerp(Vector3(0, -0.25, 0), 1.0 - exp(-4.0 * dt))
+		if ragdoll.rest > 0.0: bail_left += ragdoll.rest; ragdoll.rest = -1.0 # bara en gång per krasch
+		if ragdoll.tumbling: bail_left = maxf(bail_left, 0.5) # först när den slutat rulla
+		ragdoll.left = bail_left
 		var p := ragdoll.center() + _bail_off
 		var gy := field.height(p.x, p.z)
 		velocity = ragdoll.velocity()

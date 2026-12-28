@@ -28,6 +28,7 @@ func setup(r: RiderBody, tuning: RideTuning) -> void:
 	rider = r; t = tuning
 	r.landed.connect(_landed)
 	r.popped.connect(_popped)
+	r.slammed.connect(_slammed)
 
 
 static func on() -> bool:
@@ -51,6 +52,15 @@ func _landed(q: RiderBody.Landing, impact: float) -> void:
 	if q == RiderBody.Landing.SLOPPY:
 		jolt.y += push(deg_to_rad(t.cam_juice_jolt)) * minf(hit, 1.0) * (1.0 if rider.spin >= 0.0 else -1.0)
 	thumped.emit(hit, q)
+
+
+## Kroppen slår i under en bail: kameran duckar med smällen och knycker åt sidan den kom ifrån
+func _slammed(h: Dictionary) -> void:
+	if not on(): return
+	var s: float = h.size
+	dip.y = maxf(dip.y, push(t.slam_cam * s))
+	var way: float = -(h.v as Vector3).dot(rider.air_right) - (h.n as Vector3).dot(rider.air_right) * 4.0
+	jolt.y += push(deg_to_rad(t.slam_cam_kick)) * s * (1.0 if way >= 0.0 else -1.0)
 
 
 func _popped(power: float, _lip: bool) -> void:

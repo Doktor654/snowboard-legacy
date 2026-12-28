@@ -3,7 +3,7 @@ extends Node
 ## Åkarens ljud och musiken. Snön låter olika vid glid, carve och sladd.
 
 const LOOPS: Array[String] = ["glide", "carve", "skid", "wind", "grind_rail", "grind_box"]
-const SHOTS: Array[String] = ["pop", "land", "land_hard", "bail", "grab", "revert", "slap", "tick", "marker", "complete"]
+const SHOTS: Array[String] = ["pop", "land", "land_hard", "grab", "revert", "slap", "tick", "marker", "complete"]
 var rider: RiderBody
 var _loops := {}
 var _vol := {}
@@ -97,7 +97,7 @@ func setup(r: RiderBody) -> void:
 		if a > 0.1:
 			play("land_hard" if a > 0.65 else "land", 0.35 + 0.65 * a)
 			Game.rumble(0.25 * a, 0.75 * a, 0.10 + 0.18 * a))
-	r.bailed.connect(func(_c: String) -> void: play("bail"); Game.rumble(0.7, 1.0, 0.5))
+	var slams := SlamSound.new(); add_child(slams); slams.setup(r, self)
 	r.grab_started.connect(func(_g: int) -> void: play("grab", 0.7))
 	r.reverted.connect(func() -> void: play("revert", 0.8))
 	r.grind_started.connect(func(rl: GrindRail) -> void: play("slap", 0.9, 1.25 if rl.kind == GrindRail.Kind.RAIL else 0.8); Game.rumble(0.5, 0.4, 0.12))
