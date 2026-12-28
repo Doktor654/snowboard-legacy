@@ -32,9 +32,21 @@ func setup(r: RiderBody, v: RiderVisual, a: Atmosphere, t: Terrain, sc: Scenery)
 		mat.set_shader_parameter("rim_color", Atmosphere.HOURS[Atmosphere.hour].rim)
 		terrain.set_snow("raster_color", Atmosphere.HOURS[Atmosphere.hour].raster)
 		if Atmosphere.night: terrain.set_snow("lamp_calm", 1.0)
+		if Atmosphere.HOURS[Atmosphere.hour].has("murk"):
+			var e := atmo.env; var murk := Vector4(e.fog_depth_begin, e.fog_depth_end, e.fog_depth_curve, e.fog_density)
+			var inks: Array[ShaderMaterial] = [mat]
+			for i: MeshInstance3D in [scenery.ink] + scenery.ink.find_children("*", "MeshInstance3D", true, false):
+				if i.material_override is ShaderMaterial: inks.append(i.material_override)
+			for m in inks:
+				m.set_shader_parameter("murk", murk)
+				if Atmosphere.hour == "black": m.set_shader_parameter("ink_col", Vector3(0.0003, 0.0004, 0.001)) # annars lyser tuschen mot mörkret
 	elif Atmosphere.city:
 		mat.set_shader_parameter("rim_color", Vector3(0.45, 0.85, 1.45))
 		terrain.set_snow("raster_color", Vector3(0.10, 0.09, 0.30))
+	var roof: ShaderMaterial = Scenery._mats.get("cave_top") # snön ovanpå tunneln har ett eget material
+	if roof and not Atmosphere.city:
+		roof.set_shader_parameter("raster_color", Atmosphere.HOURS[Atmosphere.hour].get("raster", Vector3(0.10, 0.20, 0.42)))
+		roof.set_shader_parameter("lamp_calm", 1.0 if Atmosphere.night else 0.0)
 	set_style(STYLE)
 	enable(Game.data.toon)
 

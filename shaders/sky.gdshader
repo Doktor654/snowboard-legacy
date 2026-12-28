@@ -19,6 +19,9 @@ uniform float toon = 0.0; // tecknade berg och moln
 uniform float night = 0.0; // stjärnor, måne och en stad i stället för bergen
 uniform vec3 moon_dir = vec3(-0.22, 0.27, -0.94);
 uniform float wild = 0.0; // natt i fjällen: bergen står kvar i stället för staden
+uniform vec3 veil : source_color = vec3(0.0); // dimman framför himlen, samma färg som dimman i backen
+uniform float veil_low = 0.0; // hur tät den är vid horisonten och rakt upp
+uniform float veil_high = 0.0;
 uniform float sun_size = 0.0346; // solskivans radie
 uniform vec3 sun_color = vec3(6.0, 4.6, 2.8);
 // Stad som siluett: hus i olika höjd med tända fönster. fi = lager, 0 längst bort
@@ -106,5 +109,6 @@ void sky() {
 			c = mix(m, haze, (0.52 - fi * 0.13 + smoothstep(0.10, -0.06, y) * 0.35) * haze_amount);
 		}
 	}
+	c = mix(c, veil, mix(veil_low, veil_high, smoothstep(0.0, 0.7, y)));
 	COLOR = c;
 }

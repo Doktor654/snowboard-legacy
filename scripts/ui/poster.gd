@@ -14,11 +14,12 @@ const DIR := "res://assets/textures/menu/"
 
 signal changed_hour(p: Poster)
 
-const HOUR_COL := {"morning": Color("ff9db0"), "day": Tagg.YEL, "sunset": Color("ff7a2e"), "night": Color("8fb4ff")}
+const HOUR_COL := {"morning": Color("ff9db0"), "day": Tagg.YEL, "fog": Color("c4d2e2"), "sunset": Color("ff7a2e"), "night": Color("8fb4ff"), "black": Color("8d86a8")}
 
 var id := ""
 var hour := "day" ## tiden som är vald på affischen, sparas när man åker
 var _photo: TextureRect
+var _sub: Label
 var _chip: Control
 var _chip_t := 9.0
 var rest := Vector2.ZERO ## mittpunkten på väggen
@@ -56,7 +57,7 @@ func _init(id_: String) -> void:
 	_name.scale = Vector2.ONE * minf(1.0, (SIZE.x - 70.0) / _name.size.x)
 	_name.position = Vector2(SIZE.x * 0.5 - _name.size.x * 0.5, 476)
 	_card.add_child(_name)
-	_centered(Style.label(info[1], 27, Style.INK, Style.pen()), 588)
+	_sub = _centered(Style.label(info[1], 27, Style.INK, Style.pen()), 588)
 	_best = _centered(Style.label("", 38, Style.PURPLE), 630)
 	for i in 2: # tejp i hörnen
 		var t := _pic(_card, "tape_%d" % (0 if id == "hill" or i == 0 else 1), Rect2(Vector2(-58 if i == 0 else SIZE.x - 142, -36), Vector2(200, 80)))
@@ -106,6 +107,7 @@ func show_hour(h: String) -> void:
 	hour = h
 	var n := DIR + "post_%s_%s.png" % [id, h]
 	_photo.texture = load(n if ResourceLoader.exists(n) else DIR + "post_%s.png" % id)
+	_sub.text = "Bring a headlamp. D-pad left (H)" if h == "black" else INFO[id][1]
 	_chip.queue_redraw()
 
 
@@ -126,7 +128,11 @@ func step_hour(d: int) -> void:
 func _draw_chip() -> void:
 	var c: Color = HOUR_COL[hour]; var m := Vector2(46, 39)
 	_chip.draw_style_box(Style.box(Tagg.NAVY, Style.INK, 5, 20, 0), Rect2(Vector2.ZERO, _chip.size))
-	if hour == "night":
+	if hour == "fog":
+		for i in 4: _chip.draw_line(m + Vector2(-24 + 7 * (i % 2), -17 + i * 11), m + Vector2(17 + 7 * (i % 2), -17 + i * 11), c, 6, true)
+	elif hour == "black":
+		_chip.draw_circle(m, 20, Color("050409"), true, -1, true); _chip.draw_arc(m, 20, 0, TAU, 32, c, 4, true)
+	elif hour == "night":
 		_chip.draw_circle(m, 19, c, true, -1, true); _chip.draw_circle(m + Vector2(9, -6), 16, Tagg.NAVY, true, -1, true)
 	else:
 		var low := hour != "day"; var r := 14.0
@@ -136,7 +142,9 @@ func _draw_chip() -> void:
 		_chip.draw_circle(m + Vector2(0, 8 if low else 0), r, c, true, -1, true)
 		if low:
 			_chip.draw_rect(Rect2(m + Vector2(-28, 10), Vector2(56, 14)), Tagg.NAVY); _chip.draw_line(m + Vector2(-26, 12), m + Vector2(26, 12), c, 5, true)
-	_chip.draw_string(Style.fat(), Vector2(86, 54), str(Atmosphere.HOURS[hour].name).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, 190, 44, Style.PAPER)
+	var t := str(Atmosphere.HOURS[hour].name).to_upper(); var px := 44
+	while px > 24 and Style.fat().get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > 190.0: px -= 1
+	_chip.draw_string(Style.fat(), Vector2(86, 39 + px * 0.34), t, HORIZONTAL_ALIGNMENT_LEFT, -1, px, Style.PAPER)
 	for s: float in [-1.0, 1.0]:
 		var a := Vector2(298, 39 + s * 13)
 		_chip.draw_colored_polygon(PackedVector2Array([a + Vector2(-15, 0), a + Vector2(15, 0), a + Vector2(0, s * 15)]), c)

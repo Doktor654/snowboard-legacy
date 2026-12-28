@@ -14,9 +14,10 @@ func run() -> void:
 	Game.data.best_score = 24850; Game.data.best_score_street = 18200; Game.data.best_score_berget = 31400
 	f.open(); await get_tree().create_timer(2.0).timeout
 	f.choose("ride"); await pic("day", 2.0)
-	for h: String in ["sunset", "night", "morning"]:
+	for h: String in ["fog", "sunset", "night", "black", "morning"]:
 		m._step(Vector2i.DOWN, false); await pic(h, 0.8)
 	for i in 2: f.side(1)
-	m._step(Vector2i.DOWN, false); m._step(Vector2i.DOWN, false); await pic("berget", 1.0)
+	for i in 4: m._step(Vector2i.DOWN, false)
+	await pic("berget", 1.0)
 	f.back(); await get_tree().create_timer(0.8).timeout
 	main.lamp.toggle(); f.choose("settings"); (m._list.get_child(5) as Control).grab_focus(); await pic("lampa", 1.0)

@@ -64,6 +64,8 @@ func setup(v: RiderVisual) -> void:
 	lamp = SpotLight3D.new()
 	lamp.light_color = Color("ffe9bc"); lamp.light_energy = 1.7; lamp.light_specular = 0.6
 	lamp.spot_range = 60.0; lamp.spot_attenuation = 0.35; lamp.spot_angle = 30.0; lamp.spot_angle_attenuation = 0.8
+	if not Atmosphere.city and Atmosphere.HOURS[Atmosphere.hour].has("lamp"): # i kolmörkret är det mörkret som tar slut på ljuset, inte lampan
+		lamp.light_energy = 1.35; lamp.spot_range = 95.0; lamp.spot_attenuation = 0.10; lamp.spot_angle = 34.0
 	lamp.shadow_bias = 0.06; lamp.shadow_blur = 0.6; lamp.shadow_caster_mask = 2 # åkaren själv skymmer inte
 	lamp.top_level = true
 	add_child(lamp)

@@ -1,8 +1,9 @@
 extends TestHarness
-## Tid på dygnet och pannlampan. dygn:natt (The Hill på natten), dygn:gata, dygn:lampa, dygn:meny
+## Tid på dygnet och pannlampan. dygn:natt (The Hill på natten), dygn:gata, dygn:svart, dygn:lampa, dygn:meny
 
 func before() -> void:
 	if part == "natt": Game.data.hours = {"hill": "night"}
+	if part == "svart": Game.data.hours = {"berget": "black"}; main.course_id = "berget"
 	if part == "gata": main.course_id = "street"; Game.data.hours = {"street": "day"}
 
 
@@ -13,6 +14,11 @@ func run() -> void:
 			check(Atmosphere.city and Atmosphere.night and main.atmo.look.sky_night == 1.0 and main.atmo.look.get("sky_wild", 0.0) == 0.0, "gatan är alltid natt med staden kvar")
 			check(not main.menu.front.posters.any(func(p: Poster) -> bool: return p.id == "street" and p.has_hours()), "gatans affisch har ingen tid att välja")
 		"lampa": await _lampa()
+		"svart":
+			check(Atmosphere.night and main.atmo.env.fog_depth_end < 100.0 and main.atmo.env.fog_density == 1.0, "mörkret slukar allt inom hundra meter")
+			check(main.lamp.lamp.spot_range > 90.0, "lampan når längre här")
+			var all := main.atmo.look; check(all.sun_energy + all.env_ambient_light_energy < 0.06, "nästan inget ljus utan lampa")
+			for q in 3: main.atmo.set_quality(q); check(main.atmo.env.fog_enabled, "dimman finns på " + Atmosphere.QUALITY[q].name)
 		"meny": await _meny()
 
 
@@ -55,9 +61,9 @@ func _meny() -> void:
 	var p: Poster = get_viewport().gui_get_focus_owner()
 	check(p.id == "hill" and p.hour == "day", "börjar på dagen")
 	button(JOY_BUTTON_DPAD_DOWN, true); await _wait(0.06); button(JOY_BUTTON_DPAD_DOWN, false); await _wait(0.1)
-	check(p.hour == "sunset" and get_viewport().gui_get_focus_owner() == p, "styrkors ner byter till solnedgång (%s)" % p.hour)
+	check(p.hour == "fog" and get_viewport().gui_get_focus_owner() == p, "styrkors ner byter till dimma (%s)" % p.hour)
 	check((Game.data.hours as Dictionary).is_empty(), "sparas inte förrän man åker")
-	for i in 3: f.pick_hour(1)
+	for i in Atmosphere.HOURS.size() - 1: f.pick_hour(1)
 	check(p.hour == "day", "går runt")
 	f.pick_hour(-1); check(p.hour == "morning", "och bakåt")
 	f.drop_in("hill"); await _wait(2.5)

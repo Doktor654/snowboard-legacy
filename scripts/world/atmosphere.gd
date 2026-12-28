@@ -42,6 +42,11 @@ const HOURS := {
 		"sky_sun_glow": Vector3(1.0, 0.55, 0.42), "sky_cloud": Vector3(1.0, 0.74, 0.70), "sky_clouds": 0.7, "sky_peak_lit": Vector3(1.0, 0.72, 0.66), "sky_peak_shade": Vector3(0.32, 0.34, 0.70),
 		"sky_sun_size": 0.034, "sky_sun_color": Vector3(1.0, 0.86, 0.66)}},
 	"day": {"name": "Day", "at": SUN, "look": {}},
+	# tjock dimma: himlen och bergen är borta, backen kommer fram ur det vita
+	"fog": {"name": "Fog", "at": SUN, "rim": Vector3(0.62, 0.70, 0.82), "raster": Vector3(0.24, 0.32, 0.46), "murk": true, "look": {
+		"sun": Color("fff2dc"), "sun_energy": 0.92, "env_ambient_light_color": Color("a9bfde"), "env_ambient_light_energy": 0.92,
+		"env_fog_light_color": Color("cdd9e6"), "env_fog_light_energy": 1.0, "env_fog_depth_begin": 9.0, "env_fog_depth_end": 150.0, "env_fog_depth_curve": 0.75, "env_fog_density": 1.0, "env_fog_sun_scatter": 0.0,
+		"sky_clouds": 0.0, "sky_haze_amount": 1.0, "sky_veil": Color("cdd9e6"), "sky_veil_low": 1.0, "sky_veil_high": 0.88, "sky_sun_glow": Vector3(0.9, 0.8, 0.6)}},
 	"sunset": {"name": "Sunset", "at": Vector3(-12, 163, 0), "rim": Vector3(1.6, 0.52, 0.10), "raster": Vector3(0.20, 0.10, 0.36), "look": {
 		"sun": Color("ffa24a"), "sun_energy": 2.0, "env_ambient_light_color": Color("6a68d0"), "env_ambient_light_energy": 0.62,
 		"env_fog_light_color": Color("d07a8c"), "env_fog_light_energy": 0.90, "env_fog_depth_begin": 50.0, "env_fog_depth_end": 620.0, "env_fog_depth_curve": 1.3, "env_fog_density": 0.90, "env_fog_sun_scatter": 0.10,
@@ -55,6 +60,13 @@ const HOURS := {
 		"sky_zenith": Color(0.020, 0.045, 0.16), "sky_mid": Color(0.055, 0.13, 0.34), "sky_horizon": Color(0.14, 0.34, 0.56), "sky_haze": Color(0.10, 0.20, 0.44), "sky_haze_amount": 0.7,
 		"sky_cloud": Vector3(0.045, 0.085, 0.22), "sky_clouds": 0.6, "sky_peak_lit": Vector3(0.11, 0.18, 0.40), "sky_peak_shade": Vector3(0.022, 0.042, 0.15), "sky_night": 1.0, "sky_wild": 1.0,
 		"post_dark": Vector3(0.0, 0.01, 0.08), "post_light": Vector3(0.96, 0.99, 1.0), "post_vignette": 0.22}},
+	# mulen natt utan måne: allt utanför pannlampans ljus försvinner i mörkret. key = åkarens eget ljus, lamp = lampan når längre
+	"black": {"name": "Pitch black", "at": MOON_WILD, "rim": Vector3(0.10, 0.15, 0.26), "raster": Vector3(0.002, 0.003, 0.010), "murk": true, "key": 0.16, "lamp": true, "look": {
+		"sun": Color("8fb0ff"), "sun_energy": 0.014, "env_ambient_light_color": Color("4a66c0"), "env_ambient_light_energy": 0.022,
+		"env_fog_light_color": Color("04060d"), "env_fog_light_energy": 1.0, "env_fog_depth_begin": 10.0, "env_fog_depth_end": 85.0, "env_fog_depth_curve": 0.9, "env_fog_density": 1.0, "env_fog_sun_scatter": 0.0,
+		"env_glow_intensity": 0.75, "env_glow_bloom": 0.02, "env_glow_hdr_threshold": 1.0,
+		"sky_clouds": 0.0, "sky_haze_amount": 1.0, "sky_veil": Color("04060d"), "sky_veil_low": 1.0, "sky_veil_high": 1.0, "sky_night": 1.0, "sky_wild": 1.0,
+		"post_dark": Vector3(0.0, 0.0, 0.02), "post_light": Vector3(1.0, 0.99, 0.96), "post_vignette": 0.30}},
 }
 const MOON_WILD := Vector3(-16, 158, 0)
 const DEFAULT := "punchy"
@@ -125,7 +137,7 @@ static func hour_of(course: String) -> String:
 
 ## Anropas innan banan byggs
 static func choose(course: String) -> void:
-	hour = hour_of(course); city = course == "street"; night = hour == "night"
+	hour = hour_of(course); city = course == "street"; night = hour in ["night", "black"]
 
 
 func _ready() -> void:
@@ -142,7 +154,7 @@ func _ready() -> void:
 	add_child(sun)
 	if night:
 		var k := DirectionalLight3D.new()
-		k.rotation_degrees = KEY; k.light_color = Color("ffe2c4") if city else Color("c4d8ff"); k.light_energy = 1.2 if city else 0.75; k.light_cull_mask = 1; k.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
+		k.rotation_degrees = KEY; k.light_color = Color("ffe2c4") if city else Color("c4d8ff"); k.light_energy = 1.2 if city else HOURS[hour].get("key", 0.75); k.light_cull_mask = 1; k.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
 		add_child(k)
 	env = Environment.new()
 	var s := Sky.new()

@@ -33,6 +33,10 @@ uniform vec3 b1 : source_color = vec3(1.0, 0.2, 0.4);
 uniform vec3 b2 : source_color = vec3(0.1);
 uniform vec3 b3 : source_color = vec3(0.2, 0.8, 0.9);
 
+uniform vec3 ink_col = vec3(0.012, 0.010, 0.018);
+uniform vec4 murk = vec4(0.0); // dimmans början, slut, kurva och täthet: tuschen försvinner i den som allt annat
+float clear(float z) { return murk.y > 0.0 ? 1.0 - pow(smoothstep(murk.x, murk.y, z), murk.z) * murk.w : 1.0; }
+
 float h2(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float vn(vec2 p) { vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
 
@@ -145,15 +149,15 @@ void fragment() {
 			float de = texture(depth_tex, e).r;
 			if (de > d0 * 1.04) {
 				float mark = texture(nr_tex, e).a; float z = near_plane / de;
-				if (abs(mark - 0.80) < 0.012) { out_ = max(out_, wide ? 1.0 - smoothstep(16.0, 26.0, z) : 1.0 - smoothstep(80.0, 180.0, z)); }
-				else if (!wide && abs(mark - 0.70) < 0.012) { out_ = max(out_, 1.0 - smoothstep(35.0, 75.0, z)); } // granar
+				if (abs(mark - 0.80) < 0.012) { out_ = max(out_, (wide ? 1.0 - smoothstep(16.0, 26.0, z) : 1.0 - smoothstep(80.0, 180.0, z)) * clear(z)); }
+				else if (!wide && abs(mark - 0.70) < 0.012) { out_ = max(out_, (1.0 - smoothstep(35.0, 75.0, z)) * clear(z)); } // granar
 			}
 		}
 		line = max(line, out_ * ink_world);
 		if (snow < 0.5 && !sky) {
 			// allt annat, och veck och hörn: linjen ligger innanför kanten, så vajrar och käppar blir inte tjockare
 			float z = near_plane / d0; bool bold = abs(nr.a - 0.80) < 0.012;
-			float fade = 1.0 - smoothstep(45.0, 200.0, z);
+			float fade = (1.0 - smoothstep(45.0, 200.0, z)) * clear(z);
 			if (fade > 0.0) {
 				float dd = 0.0; float nn = 0.0; vec3 n0 = normalize(texture(nr_tex, base).xyz * 2.0 - 1.0);
 				float th = ink_width * 0.75 * clamp(16.0 / z, 0.45, 1.0) * k * vary;
@@ -167,6 +171,6 @@ void fragment() {
 			}
 		}
 	}
-	over(o, vec3(0.012, 0.010, 0.018), clamp(line, 0.0, 1.0));
+	over(o, ink_col, clamp(line, 0.0, 1.0));
 	ALBEDO = o.rgb; ALPHA = o.a;
 }

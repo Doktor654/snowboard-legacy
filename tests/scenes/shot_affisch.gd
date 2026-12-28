@@ -8,4 +8,6 @@ func run() -> void:
 	var f: SnowField = main.field
 	c.position = Vector3(f.center(a[0]) + a[1], f.height(f.center(a[0]) + a[1], -a[0]) + a[2], -a[0])
 	c.look_at(Vector3(f.center(a[3]) + a[4], f.height(f.center(a[3]) + a[4], -a[3]) + a[5], -a[3])); c.make_current(); c.fov = 46 if main.course_id == "berget" else 58
+	if part.ends_with("_black"): # en lampa bakom kameran, annars syns inget
+		var l := SpotLight3D.new(); c.add_child(l); l.light_color = Color("ffe9bc"); l.light_energy = 1.35; l.spot_range = 95.0; l.spot_attenuation = 0.10; l.spot_angle = 24.0; l.rotation.x = deg_to_rad(-6)
 	await secs(0.6); await shot("affisch_" + part)
