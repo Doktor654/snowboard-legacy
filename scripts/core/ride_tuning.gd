@@ -106,8 +106,8 @@ extends Resource
 @export_range(0.6, 0.98, 0.01) var toma_keep := 0.82 ## Andel av kraften som är kvar till nästa nedslag. Högre = fler varv
 @export_range(1.0, 4.0, 0.1) var toma_time := 2.9 ## Sedan får den inte hålla på längre, sekunder
 @export_subgroup("")
-@export_range(0.0, 1.0, 0.01) var slam_cam := 0.42 ## Kamerans duns, meter neråt (Settings → Juice)
-@export_range(0.0, 8.0, 0.5) var slam_cam_kick := 2.6 ## Och knycken åt smällens håll, grader
+@export_range(0.0, 1.0, 0.01) var slam_cam := 0.30 ## Kamerans duns, meter neråt (Settings → Juice)
+@export_range(0.0, 8.0, 0.5) var slam_cam_kick := 2.0 ## Och knycken åt smällens håll, grader
 
 @export_group("Grabs")
 @export_range(0.1, 0.95, 0.01) var grab_deadzone := 0.55

@@ -143,9 +143,9 @@ func _spring() -> void:
 	for m in 3:
 		Game.data.juice = m; await at(330, 3, 14.0); await secs(0.6); rider.do_bail("test"); rider.landed.emit(RiderBody.Landing.BAIL, 14.0)
 		if m == 0: check(cam._shake == old._shake and cam._shake > 1.0, "krasch med Av: bara den gamla skakningen")
-		var top := 0.0
-		for i in 120: await get_tree().physics_frame; top = maxf(top, j.dip.length())
-		most.append(top)
+		var peak := 0.0
+		for i in 120: await get_tree().physics_frame; peak = maxf(peak, j.dip.length())
+		most.append(peak)
 	check(most[0] < 0.001 and most[1] > 0.01 and most[2] > most[1], "krasch: duns per smäll (av %.3f, normal %.3f, max %.3f)" % most)
 
 
@@ -268,7 +268,8 @@ func _hard() -> void:
 			var out := [0.0, 0.0]
 			for j in 2:
 				var c := pair[j]
-				for q: Vector3 in [p, p + Vector3.UP * 1.75]:
+				var rag := rider.ragdoll # i en krasch finns inget huvud rakt ovanför brädan: då mäts det riktiga
+				for q: Vector3 in [p, p + Vector3.UP * 1.75] if not (rag and rag.active) else [(rag.body.hips as RigidBody3D).global_position, (rag.body.head as RigidBody3D).global_position]:
 					var z := _seen(c, q); var e := maxf(absf(z.x), absf(z.y))
 					out[j] = maxf(out[j], e)
 					if rider.state != RiderBody.State.BAIL and e > edge[j]:
