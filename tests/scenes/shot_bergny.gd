@@ -90,11 +90,12 @@ func _time(q: int) -> void:
 	for s in range(30, 1390, 113):
 		for u: float in [-16.0, 6.0]:
 			await at(s, u, 3.0); await secs(0.12)
-			var g: Array[float] = []; var c: Array[float] = []
-			for i in 30:
+			var g: Array[float] = []; var c: Array[float] = []; var w: Array[float] = []; var t0 := Time.get_ticks_usec()
+			for i in 60:
 				await get_tree().process_frame
-				g.append(RenderingServer.viewport_get_measured_render_time_gpu(vp)); c.append(RenderingServer.viewport_get_measured_render_time_cpu(vp) + RenderingServer.get_frame_setup_time_cpu() + Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0)
-			g.sort(); c.sort(); out.append([s, u, g[8], c[8], Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)])
+				w.append((Time.get_ticks_usec() - t0) / 1000.0); t0 = Time.get_ticks_usec() # hela bilden, på riktigt
+				g.append(RenderingServer.viewport_get_measured_render_time_gpu(vp)); c.append(RenderingServer.viewport_get_measured_render_time_cpu(vp) + RenderingServer.get_frame_setup_time_cpu()) # inte TIME_PROCESS: den är värsta värdet den senaste sekunden
+			g.sort(); c.sort(); w.sort(); out.append([s, u, g[18], c[18], Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME), w[18]])
 	var f := FileAccess.open("res://shots/tid_%d.txt" % q, FileAccess.READ_WRITE if FileAccess.file_exists("res://shots/tid_%d.txt" % q) else FileAccess.WRITE); f.seek_end(); f.store_line(JSON.stringify(out))
 
 
