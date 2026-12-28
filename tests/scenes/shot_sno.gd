@@ -17,6 +17,7 @@ func run() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--picture="): main.atmo.set_look(a.trim_prefix("--picture="))
 		elif a == "--cartoon=0": main.comic.enable(false)
+		elif a.begins_with("--quality="): Game.data.quality = int(a.trim_prefix("--quality=")); main.atmo.set_quality(Game.data.quality)
 	await secs(0.3)
 	await call(part)
 
@@ -98,3 +99,17 @@ func _ride(way: Callable, s0: float, s1: float, spd: float) -> void:
 	while -rider.global_position.z < s1 and t < 16.0:
 		await bot.drive(); t += 1.0 / 120.0
 		if not OS.has_feature("movie") and int(t / 1.1) > n: n = int(t / 1.1); await shot("sno_%s_%s_ak%d" % [tag, part, n])
+
+
+func berget_klippa() -> void:
+	main.vis.visible = false
+	await look("b_klippa", Vector3(24, 3, 930), Vector3(-10, 9, 870), 58.0)
+	await look("b_klippa2", Vector3(-8, 2.5, 890), Vector3(-10, 9, 864), 70.0)
+	await look("b_vagg", Vector3(-2, 2.0, 878), Vector3(-7, 6, 866), 65.0)
+	await look("b_kant", Vector3(2, 2.5, 852), Vector3(-6, 0.0, 866), 65.0)
+
+
+## Bytet från gran till avståndsbild: kameran går framåt meter för meter i samma riktning
+func berget_byte() -> void:
+	main.vis.visible = false
+	for i in 4: await look("byte%d" % i, Vector3(main.field.center(940.0), 5.0, 940.0 + i * 5.0), Vector3(main.field.center(940.0) - 8.0, 2.0, 1060.0), 40.0)

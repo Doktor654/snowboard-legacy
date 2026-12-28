@@ -132,8 +132,7 @@ func _blocks(line: Callable, t0: float, t1: float, to: Vector3, fall: float, run
 			_quad_to(m, low[0] - back, low[0], top[0], top[0] - back, pts[0] - pts[-1], tone.lightened(0.05)); _quad_to(m, low[3], low[3] - back, top[3] - back, top[3], pts[-1] - pts[0], tone.darkened(0.30))
 			if b == 0: continue # krönet får vallen i _edges, en enda sammanhängande kant
 			_quad_to(m, top[0] - back, top[0], top[1], top[1] - back, Vector3.UP, tone); _quad_to(m, top[1] - back, top[1], top[2], top[2] - back, Vector3.UP, tone); _quad_to(m, top[2] - back, top[2], top[3], top[3] - back, Vector3.UP, tone)
-			var fat := rng.randf_range(0.62, 0.95) * size
-			snow_.shelf([top[0] - to * fat * 0.75, (top[1] + top[2]) * 0.5 - to * fat * 0.75, top[3] - to * fat * 0.75], fat, to)
+			if c - a > 1.3: snow_.shelf(top, 1.5 * size, to)
 
 
 func _quad_to(m: TownMesh, a: Vector3, b: Vector3, c: Vector3, d: Vector3, to: Vector3, col: Color) -> void:
@@ -214,7 +213,7 @@ func _crags() -> void:
 			if absf((line.call(long)[0] as Vector3).x) > 92.0: continue
 			_blocks(line, 0.0, long, to, h, 0.0); _edges(line, 0.0, long, to, h)
 			var crest := []; for i in 5: crest.append((line.call(long * i / 4.0)[0] as Vector3) + to * 0.15)
-			snow_.shelf(crest, clampf(h * 0.13, 0.4, 0.8), to)
+			snow_.shelf(crest, 0.9, to)
 			var rows: Array[Array] = [[], [], [], []]; var n := maxi(4, int(long / 1.8)); var m := _tile(s0)
 			for i in n + 1: # snön från krönet och in i backen bakom
 				var p: Vector3 = line.call(long * i / n)[0]; var d := 0.5
