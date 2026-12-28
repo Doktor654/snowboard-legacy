@@ -17,7 +17,7 @@ kickers = [
     K("gubben", 604, -12, 10, 2.1, 9, 20, 5.5), # samma mått som gamla medium
     K("lillen", 612, 11, 8, 1.4, 5, 13, 4.5), # samma mått som gamla last2
     K("morfar", LIP1 - 34, 0, 34, 6.8, 13, 80, 10, ratio=0.65, side=3.5, name="MORFAR"),
-    K("last", 900, -11, 10.5, 2.3, 9, 21, 5.5),
+    K("last", 900, -9.6, 10.5, 2.3, 9, 21, 4.8),
     K("last2", 904, 11, 8, 1.4, 5, 13, 4.5), # orörd
     K("gammelmorfar", LIP2 - 42, 0, 42, 8.8, 15, 96, 12, ratio=0.65, side=3.5, name="GAMMELMORFAR"),
 ]
@@ -39,7 +39,7 @@ rails = [
     R("trossen", "rail", 712, 16, 84, 0.7, follow=True, curve=[[0, 0], [84, 0]]),
     R("korven", "rail", 846, 13, 26, 0.6, follow=True, curve=[[0, 0], [26, 0]]),
     R("ormen", "rail", 902, 0, 58, 0.6, follow=True, curve=[[0, 0], [14, -2.0], [29, 0], [44, 2.0], [58, 0]]),
-    R("planket", "box", 966, -11, 14, 0.5),
+    R("planket", "box", 966, -17.5, 14, 0.5),
     R("rust3", "rail", 964, 11, 18, 0.6),
     R("mormor", "rail", 1028, -17.5, 66, 0.7, follow=True, curve=[[0, 0], [66, 0]]),
     R("soffan", "box", 1014, 17.5, 14, 0.5),

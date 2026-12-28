@@ -37,7 +37,7 @@ func _air() -> void:
 		check(names == [n] and err < 0.06 and not bail, "%s (%s, handen %.0f mm från brädan%s)" % [n, names, err * 1000.0, ", två händer" if two else ""])
 	await _jump(); right(1, 0); await secs(0.5); right(0, 0); await _down()
 	check(names == ["Indy"], "utan RB är det en vanlig Indy (%s)" % [names])
-	await _jump(false); left(-1); await until(func() -> bool: return absf(rider.spin) > 1.0, 1.0); left(1); await until(func() -> bool: return absf(rider.spin) < 0.6 and rider.spin_rate < 0.0, 1.0); left(-0.6); await ticks(8); left(0); await _down()
+	await _jump(false); left(-1); await until(func() -> bool: return absf(rider.spin) > 1.0, 1.0); left(1); await until(func() -> bool: return absf(rider.spin) < 0.6 and rider.spin_rate < 0.0, 1.0); left(-0.6); await until(func() -> bool: return rider.spin_rate > -0.4, 0.3); left(0); await _down() # stanna snurren, hoppet är längre än förr
 	check(names.size() == 1 and names[0].contains("Shifty") and not bail, "shifty: ut och tillbaka (%s)" % [names])
 
 

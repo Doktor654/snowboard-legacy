@@ -63,10 +63,10 @@ func mark(n: String) -> void:
 
 func _film(which: String) -> void:
 	match which:
-		"stora": await _pass("big", 26.0, Vector2.ZERO, 0.0, Vector3(36, 9, 24))
+		"stora": await _pass("big", 26.0, Vector2.ZERO, 0.0, Vector3(25, 8, 26))
 		"sida":
-			await _pass("morfar", 27.5, Vector2(3, 0), 0.0, Vector3(38, 13, 38))
-			await _pass("gammelmorfar", 26.0, Vector2(0, 2), 0.0, Vector3(-36, 14, 44))
+			await _pass("morfar", 27.5, Vector2(3, 0), 0.0, Vector3(25, 8, 40))
+			await _pass("gammelmorfar", 26.0, Vector2(0, 2), 0.0, Vector3(-26, 9, 44))
 			await _rail_pass("trossen", Vector3(9, 2.6, 34))
 		"ake":
 			var bot := RideBot.new(self); var way: Array[Vector2] = [Vector2(570, 0), Vector2(596, 0), Vector2(652, 1.6), Vector2(690, 0), Vector2(1400, 0)]; bot.way = way
@@ -97,11 +97,11 @@ func _pass(id: String, v: float, turns: Vector2, off: float, eye: Vector3) -> vo
 	var k: SnowField.Kicker = main.course.kicker_by_id[id]; var f: SnowField = main.field
 	await at(k.lip - 60.0, k.x + off, v); left(0, -0.8)
 	var c := Camera3D.new(); main.add_child(c); c.far = 3000; c.fov = 48.0; c.position = Vector3(k.x + eye.x, f.height(k.x, -k.lip - eye.z) + eye.y, -k.lip - eye.z)
-	var aim := Vector3(k.x, f.height(k.x, -k.lip) + 1.0, -k.lip + 8.0); c.look_at(aim); c.make_current(); await secs(0.1); mark(id + "_start")
+	var aim := [Vector3(k.x, f.height(k.x, -k.lip) + 1.0, -k.lip + 8.0)]; c.look_at(aim[0]); c.make_current() # i en lista, annars får funktionen en egen kopia; await secs(0.1); mark(id + "_start")
 	var follow := func() -> void:
 		var want := rider.global_position + Vector3(0, 0.5, -3.0)
-		if -rider.global_position.z > k.lip - 12.0: aim = aim.lerp(want, 0.05)
-		c.look_at(aim)
+		if -rider.global_position.z > k.lip - 12.0: aim[0] = (aim[0] as Vector3).lerp(want, 0.05)
+		c.look_at(aim[0])
 	while -rider.global_position.z < k.lip - 1.6 and rider.state != RiderBody.State.BAIL:
 		button(JOY_BUTTON_A, -rider.global_position.z > k.lip - 16.0); follow.call(); await ticks(1)
 	button(JOY_BUTTON_A, false); left(0)

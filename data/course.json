@@ -16,7 +16,7 @@
     {"id": "gubben", "s": 604, "x": -12, "ramp": 10, "h": 2.1, "deck": 9, "land": 20, "w": 5.5},
     {"id": "lillen", "s": 612, "x": 11, "ramp": 8, "h": 1.4, "deck": 5, "land": 13, "w": 4.5},
     {"id": "morfar", "s": 694, "x": 0, "ramp": 34, "h": 6.8, "deck": 13, "land": 80, "w": 10, "ratio": 0.65, "side": 3.5, "name": "MORFAR"},
-    {"id": "last", "s": 900, "x": -11, "ramp": 10.5, "h": 2.3, "deck": 9, "land": 21, "w": 5.5},
+    {"id": "last", "s": 900, "x": -9.6, "ramp": 10.5, "h": 2.3, "deck": 9, "land": 21, "w": 4.8},
     {"id": "last2", "s": 904, "x": 11, "ramp": 8, "h": 1.4, "deck": 5, "land": 13, "w": 4.5},
     {"id": "gammelmorfar", "s": 1000, "x": 0, "ramp": 42, "h": 8.8, "deck": 15, "land": 96, "w": 12, "ratio": 0.65, "side": 3.5, "name": "GAMMELMORFAR"}
   ],
@@ -36,7 +36,7 @@
     {"id": "trossen", "kind": "rail", "s": 712, "x": 16, "len": 84, "h": 0.7, "follow": true, "curve": [[0, 0], [84, 0]]},
     {"id": "korven", "kind": "rail", "s": 846, "x": 13, "len": 26, "h": 0.6, "follow": true, "curve": [[0, 0], [26, 0]]},
     {"id": "ormen", "kind": "rail", "s": 902, "x": 0, "len": 58, "h": 0.6, "follow": true, "curve": [[0, 0], [14, -2.0], [29, 0], [44, 2.0], [58, 0]]},
-    {"id": "planket", "kind": "box", "s": 966, "x": -11, "len": 14, "h": 0.5},
+    {"id": "planket", "kind": "box", "s": 966, "x": -17.5, "len": 14, "h": 0.5},
     {"id": "rust3", "kind": "rail", "s": 964, "x": 11, "len": 18, "h": 0.6},
     {"id": "mormor", "kind": "rail", "s": 1028, "x": -17.5, "len": 66, "h": 0.7, "follow": true, "curve": [[0, 0], [66, 0]]},
     {"id": "soffan", "kind": "box", "s": 1014, "x": 17.5, "len": 14, "h": 0.5}
