@@ -93,31 +93,33 @@ func drift(field: SnowField, p: Vector3, r: Vector3, turn: Basis, up := 0.30) ->
 	_shell(_tile(_drifts, p.z, DRIFT_TILE), rows)
 
 
-## Snö på klippväggens hyllor. grid = väggens hörn, kolumn för kolumn uppifrån och ner
+## Snö på klippväggens hyllor: få och långa, aldrig småfläckar. grid = väggens hörn, kolumn för kolumn uppifrån och ner
 func ledges(grid: Array[Array]) -> void:
-	if grid.size() < 3: return
-	var rnd := _dice(grid[0][0]); var levels := grid[0].size() - 1
-	for j in range(1, levels):
-		var i := rnd.randi_range(0, 2)
-		while i < grid.size() - 1:
-			var n := mini(rnd.randi_range(1, 3), grid.size() - 1 - i); var fat := rnd.randf_range(0.36, 0.66)
-			for k in n: # en hylla är någorlunda plan
+	if grid.size() < 4: return
+	var rnd := _dice(grid[0][0]); var levels := grid[0].size() - 1; var used: Array[int] = []; used.resize(grid.size()); used.fill(-9)
+	for j in range(2, levels): # raden närmast krönet har snökanten
+		var i := rnd.randi_range(0, 5)
+		while i < grid.size() - 3:
+			var n := mini(rnd.randi_range(3, 7), grid.size() - 1 - i)
+			for k in n: # en hylla är någorlunda plan, skjuter ut från väggen ovanför och ligger inte rakt under en annan
+				if j - used[i + k] < 3 or grid[i + k][j].z > grid[i + k][j - 1].z - 0.06: n = k; break
 				var d: Vector3 = grid[i + k + 1][j] - grid[i + k][j]
-				if absf(d.y) > absf(d.x) * 0.55 or absf(d.z) > absf(d.x) * 1.3: n = k; break
-			if n > 0: _pad(grid, i, n, j, minf(fat, n * 0.27), rnd)
-			i += maxi(n, 1) + rnd.randi_range(1, 5)
+				if absf(d.y) > absf(d.x) * 0.7 or absf(d.z) > absf(d.x) * 1.3: n = k; break
+			if n > 1: _ledge(grid, i, n, j, rnd); for k in n + 1: used[i + k] = j
+			if n > 1: i += n + rnd.randi_range(3, 8)
+			else: i += 1
 
 
-## En kudde längs väggens hörn i..i+n på höjden j, spetsig i ändarna
-func _pad(grid: Array[Array], i: int, n: int, j: int, fat: float, rnd: RandomNumberGenerator) -> void:
-	var steps := n * 3; var rows: Array[PackedVector3Array] = []; var bulge := _wave(rnd, 5)
-	for prof: Array in [[-0.9, 0.25], [-0.35, 0.95], [0.30, 1.0], [0.82, 0.62], [1.0, 0.08], [0.80, -0.42], [0.25, -0.60], [-0.6, -0.6]]: # ut från väggen, uppåt
+## Snö på en hylla: underkanten följer stenens kant från hörn till hörn, ovansidan lutar in mot väggen ovanför och är olika hög
+func _ledge(grid: Array[Array], i: int, n: int, j: int, rnd: RandomNumberGenerator) -> void:
+	var steps := n * 3; var rows: Array[PackedVector3Array] = []; var high := _wave(rnd, n + 2); var deep := _wave(rnd, n + 1); var tall := rnd.randf_range(0.42, 0.72)
+	for prof: Array in [[1.0, -0.12, 0.0], [0.86, 0.22, 0.0], [0.52, 0.66, 0.0], [0.20, 0.96, 0.0], [0.0, 1.0, -0.03], [0.0, 0.86, -0.13], [0.0, -0.3, -0.13]]: # upp längs väggen, ut, ner
 		var row := PackedVector3Array()
 		for k in steps + 1:
-			var t := float(k) / steps; var x := t * n; var a := mini(int(x), n - 1)
-			var q: Vector3 = (grid[i + a][j] as Vector3).lerp(grid[i + a + 1][j], x - a)
-			var w: float = fat * pow(sin(PI * clampf(t, 0.02, 0.98)), 0.55) * (0.75 + 0.5 * bulge.call(t * 0.8))
-			row.append(q + Vector3(0, w * prof[1], -w * prof[0] * 1.25))
+			var x := float(k) / 3.0; var a := mini(int(x), n - 1); var end := pow(clampf(minf(x, n - x) / 0.8, 0.0, 1.0), 0.6)
+			var q: Vector3 = (grid[i + a][j] as Vector3).lerp(grid[i + a + 1][j], x - a); var wall: Vector3 = (grid[i + a][j - 1] as Vector3).lerp(grid[i + a + 1][j - 1], x - a)
+			var h: float = tall * (0.45 + 0.85 * high.call(x / n * 0.9)) * end; var w: float = (0.26 + 0.30 * deep.call(x / n * 0.9)) * end
+			row.append(q.lerp(wall, h * prof[0]) + Vector3(0, prof[2] * end, -w * prof[1]))
 		rows.append(row)
 	_shell(_tile(_caps, grid[i][j].z), rows, null, false)
 
@@ -130,8 +132,8 @@ func cornice(field: SnowField, c: SnowField.Cliff, u0: float, u1: float) -> void
 		var row := PackedVector3Array()
 		for i in n + 1:
 			var t := float(i) / n; var u := lerpf(u0, u1, t); var x := x0 + u; var e := c.edge(u); var end := smoothstep(0.0, 0.06, minf(t, 1.0 - t))
-			var w: float = (0.55 + 0.65 * out.call(t)) * big * lerpf(0.4, 1.0, end); var top := field.height(x, -(e - 0.12)); var z: float = -(e - 0.05) - w * prof[0]
-			row.append(Vector3(x, (maxf(top, field.height(x, z)) if prof[0] < 0.0 else top) + (prof[1] * 0.8 - 0.55 * hang.call(t) * prof[2]) * big, z))
+			var w: float = (0.70 + 0.70 * out.call(t)) * big * lerpf(0.4, 1.0, end); var top := field.height(x, -(e - 0.12)); var z: float = -(e - 0.05) - w * prof[0]
+			row.append(Vector3(x, (maxf(top, field.height(x, z)) if prof[0] < 0.0 else top) + (prof[1] * 1.15 - 0.75 * hang.call(t) * prof[2]) * big, z))
 		rows.append(row)
 	_shell(_tile(_caps, -c.s), rows, null, false)
 

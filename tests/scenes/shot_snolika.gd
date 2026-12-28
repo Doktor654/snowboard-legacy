@@ -9,9 +9,12 @@ func run() -> void:
 	main.panel.visible = false; main.hud.visible = false; main.menu.visible = false; main.vis.visible = false
 	var lv := {}; var diff := 0 # det som verkligen ligger i grafikkortet
 	for g: MultiMeshInstance3D in get_tree().get_nodes_in_group("tree_near"):
-		for i in g.multimesh.instance_count: lv[g.multimesh.get_instance_transform(i).origin.snapped(Vector3.ONE * 0.05)] = int(g.multimesh.get_instance_custom_data(i).r)
+		for i in g.multimesh.instance_count:
+			var o := g.multimesh.get_instance_transform(i).origin
+			if lv.has(o): print("  två granar på samma plats ", o)
+			lv[o] = roundi(g.multimesh.get_instance_custom_data(i).r)
 	for g: MultiMeshInstance3D in get_tree().get_nodes_in_group("tree_far"):
-		for i in g.multimesh.instance_count: diff += int(lv.get(g.multimesh.get_instance_transform(i).origin.snapped(Vector3.ONE * 0.05), -1) != int(g.multimesh.get_instance_custom_data(i).r) / 3)
+		for i in g.multimesh.instance_count: diff += int(lv.get(g.multimesh.get_instance_transform(i).origin, -1) != roundi(g.multimesh.get_instance_custom_data(i).r) / 3)
 	print("  %s %d granar, %d med olika snö nära och långt bort" % ["ok " if diff == 0 else "FEL", lv.size(), diff])
 	var f: SnowField = main.field; var s: float = 190.0 if part == "hill" else 1010.0; var bad := 0
 	var c := Camera3D.new(); main.add_child(c); c.far = 3000; c.fov = 50.0
