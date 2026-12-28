@@ -131,7 +131,7 @@ func plant(trees: Array) -> void:
 		mm.mesh = meshes[key.get_slice("|", 0)]; mm.instance_count = near[key].size()
 		for i in near[key].size(): mm.set_instance_transform(i, near[key][i]); mm.set_instance_custom_data(i, Color(load_[key][i], 0, 0, 0))
 		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm
-		mi.add_to_group("tree_near"); mi.set_meta("trees", near[key]) # filmaren håller kameran borta från dem
+		mi.add_to_group("tree_near"); mi.set_meta("trees", near[key]); mi.set_meta("snow", load_[key]) # filmaren håller kameran borta från dem
 		add_child(mi)
 	var boxes := {}
 	for k: String in TREE_KINDS: boxes[k] = impostor_box(meshes[k])
@@ -143,7 +143,7 @@ func plant(trees: Array) -> void:
 			mm.set_instance_transform(i, far[c][i][1])
 			mm.set_instance_custom_data(i, Color(TREE_KINDS.find(k) + TREE_KINDS.size() * int(far[c][i][2]), b.x, b.y, b.z))
 		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm
-		mi.add_to_group("tree_far")
+		mi.add_to_group("tree_far"); mi.set_meta("trees", far[c])
 		add_child(mi)
 	_tree_ranges(get_children())
 
@@ -167,6 +167,7 @@ static func _tree_ranges(list: Array) -> void:
 		g.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 		if g.is_in_group("tree_near"):
 			g.visibility_range_end = tree_range + TREE_FADE + slack; g.visibility_range_end_margin = 2.0
+			g.lod_bias = clampf((tree_range - 20.0) / 80.0, 0.3, 1.0) # Low: snökuddarna blir glesare från ungefär 35 meter
 		elif g.is_in_group("tree_far"):
 			g.visibility_range_begin = maxf(tree_range - slack, 0.0); g.visibility_range_begin_margin = 2.0
 

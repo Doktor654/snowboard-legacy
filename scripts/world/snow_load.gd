@@ -57,6 +57,8 @@ static func tree_shader(toon: bool) -> Shader:
 ## Kuddarna på stenar och klippor samlas i ett nät per TILE meter, drivorna runt foten i ett annat med samma snö som marken
 
 const TILE := 120.0
+const DRIFT_TILE := 40.0 ## Drivorna har markens dyra snö, så de ritas bara nära
+const DRIFT_FAR := 110.0
 var _caps := {}
 var _drifts := {}
 
@@ -73,7 +75,9 @@ func cap(ring: Array[Array], p: Vector3, r: Vector3) -> void:
 			var one: Vector3 = corner.call(1, i * 0.5); var out := Vector3(one.x - p.x, 0, one.z - p.z).normalized()
 			var q: Vector3 = top.lerp(one, f[1]) if f[0] == 0 else one.lerp(corner.call(2, i * 0.5), f[1] * (0.45 + 0.50 * hang.call(float(i) / m)))
 			row.append(q + Vector3.UP * thick * f[2] + out * thick * f[3])
-		rows.append(row)
+		var soft := row.duplicate() # stenens hörn rundas av, snö har inga
+		for i in m: soft[i] = row[i].lerp((row[posmod(i - 1, m)] + row[(i + 1) % m]) * 0.5, 0.6)
+		rows.append(soft)
 	_shell(_tile(_caps, p.z), rows, top + Vector3.UP * thick * 1.45)
 
 
@@ -86,7 +90,7 @@ func drift(field: SnowField, p: Vector3, r: Vector3, turn: Basis, up := 0.30) ->
 			var a := TAU * i / M; var t := float(i) / M; var e: Vector3 = turn * Vector3(cos(a) * r.x, 0, sin(a) * r.z) * (f[0] * (0.88 + 0.30 * wide.call(t) * smoothstep(0.9, 1.4, f[0])))
 			var x := p.x + e.x; var z := p.z + e.z; row.append(Vector3(x, field.height(x, z) + clampf(r.y, 0.4, 2.2) * up * (0.6 + 0.8 * tall.call(t)) * f[1], z))
 		rows.append(row)
-	_shell(_tile(_drifts, p.z), rows)
+	_shell(_tile(_drifts, p.z, DRIFT_TILE), rows)
 
 
 ## Snö på klippväggens hyllor. grid = väggens hörn, kolumn för kolumn uppifrån och ner
@@ -144,14 +148,15 @@ func commit(parent: Node3D) -> void:
 		for k: int in d[0]:
 			var s: Dictionary = d[0][k]; var a := []; a.resize(Mesh.ARRAY_MAX); var col := PackedColorArray(); col.resize(s.v.size()); col.fill(Color.BLACK)
 			a[Mesh.ARRAY_VERTEX] = PackedVector3Array(s.v); a[Mesh.ARRAY_NORMAL] = PackedVector3Array(s.n); a[Mesh.ARRAY_COLOR] = col; a[Mesh.ARRAY_INDEX] = PackedInt32Array(s.ix)
-			var me := ArrayMesh.new(); me.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
-			var mi := MeshInstance3D.new(); mi.mesh = me; mi.material_override = d[1]; mi.layers = 2 # åkarens eget ljus träffar bara lager 1
+			var im := ImporterMesh.new(); im.add_surface(Mesh.PRIMITIVE_TRIANGLES, a); im.generate_lods(60.0, 25.0, []) # glesare på håll
+			var mi := MeshInstance3D.new(); mi.mesh = im.get_mesh(); mi.material_override = d[1]; mi.layers = 2 # åkarens eget ljus träffar bara lager 1
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.add_to_group("rock_snow"); parent.add_child(mi)
+			if d[0] == _drifts: mi.visibility_range_end = DRIFT_FAR; mi.visibility_range_end_margin = 10.0
 	_caps = {}; _drifts = {}
 
 
-static func _tile(d: Dictionary, z: float) -> Dictionary:
-	var k := int(floorf(z / TILE))
+static func _tile(d: Dictionary, z: float, size := TILE) -> Dictionary:
+	var k := int(floorf(z / size))
 	if not d.has(k): d[k] = {"v": [], "n": [], "ix": []}
 	return d[k]
 

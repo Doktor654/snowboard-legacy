@@ -58,7 +58,7 @@ func run() -> void:
 		var tri := Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)
 		var obj := Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)
 		gs += g[60]; cs += c[60]; fs += fr[60]; worst = maxf(worst, fr[60])
-		rows.append("  %d  s%4d  bild %5.1f ms  gpu %5.1f  cpu-rend %4.1f  spel %4.1f/%4.1f  ritanrop %5d  objekt %5d  trianglar %8d" % [i, int(s), fr[60], g[60], c[60],
+		rows.append("  %d  s%4d  bild %6.2f ms  gpu %6.2f  cpu-rend %5.2f  spel %4.1f/%4.1f  ritanrop %5d  objekt %5d  trianglar %8d" % [i, int(s), fr[60], g[60], c[60],
 			Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, dc, obj, tri])
 		await shot("perf_%s_%s_%d" % [tag, course_, i])
 		if cam: cam.queue_free(); main.cam.make_current()

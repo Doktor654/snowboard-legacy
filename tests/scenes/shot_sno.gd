@@ -84,3 +84,17 @@ func _rock() -> Vector3:
 	for n in main.scenery.get_children():
 		if n is MeshInstance3D and n.mesh in [main.scenery.meshes["rock_0"], main.scenery.meshes["rock_1"]] and -n.position.z > 60.0 and n.position.x < main.field.center(-n.position.z): return Vector3(n.position.x, 0, -n.position.z)
 	return Vector3.ZERO
+
+
+## Åkning genom skogen med spelets egen kamera, till film: Berget genom granarna, backen längs skogskanten
+func berget_film() -> void: await _ride(func(s: float) -> float: return main.field.center(s) + Mountain.lanes(s)[1], 940.0, 1150.0, 16.0)
+func hill_film() -> void: await _ride(func(s: float) -> float: return main.field.center(s) - main.field.half_width + 2.5, 20.0, 190.0, 13.0)
+
+
+func _ride(way: Callable, s0: float, s1: float, spd: float) -> void:
+	var bot := RideBot.new(self)
+	for s in range(int(s0) - 10, int(s1) + 40, 5): bot.way.append(Vector2(s, way.call(float(s))))
+	await at(s0, way.call(s0), spd); await secs(0.25); var n := 0; var t := 0.0
+	while -rider.global_position.z < s1 and t < 16.0:
+		await bot.drive(); t += 1.0 / 120.0
+		if not OS.has_feature("movie") and int(t / 1.1) > n: n = int(t / 1.1); await shot("sno_%s_%s_ak%d" % [tag, part, n])

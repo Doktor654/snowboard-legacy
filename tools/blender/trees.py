@@ -56,9 +56,9 @@ def tree(name, h, r, layers, seed):
         for a, b in zip(rows, rows[1:]):
             for i in range(m): j = (i + 1) % m; bs.faces.new((a[i], b[i], b[j], a[j]))
     # toppen: en liten mössa av snö
-    z = h * .94 + h / layers * 1.35; tip = []; m = 7
-    for dz, rad in ((-.96, .05), (-.88, .13), (-.62, .15), (-.34, .12), (-.10, .075)):
-        tip.append([bs.verts.new((math.cos(math.tau * i / m) * rad * (1 + .16 * math.sin(i * 2.6 + dz * 5 + seed)) + .05 * (1 + dz), math.sin(math.tau * i / m) * rad, z + dz + .05 * math.sin(i * 1.8 + seed))) for i in range(m)]); melt += [(.30, z + dz - .2)] * m; soft += [None] * m
+    z = h * .94 + h / layers * 1.35; tip = []; m = 7; q = h / layers * 1.35
+    for f, rad in ((-1.0, .08), (-.95, .20), (-.78, .195), (-.52, .135), (-.27, .105), (-.07, .065)):
+        tip.append([bs.verts.new((math.cos(math.tau * i / m) * rad * (1 + .14 * math.sin(i * 2.6 + f * 9 + seed)) + .05 * (1 + f), math.sin(math.tau * i / m) * rad, z + f * q + .05 * math.sin(i * 1.8 + seed))) for i in range(m)]); melt += [(.30, z + f * q * .8 - .2)] * m; soft += [None] * m
     p = bs.verts.new((.055, 0, z + .03)); melt.append((.30, z - .25)); soft.append(None)
     for a, b in zip(tip, tip[1:]):
         for i in range(m): bs.faces.new((a[i], a[(i + 1) % m], b[(i + 1) % m], b[i]))
