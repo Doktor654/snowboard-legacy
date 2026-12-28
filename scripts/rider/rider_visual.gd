@@ -874,6 +874,8 @@ func _ragdoll_layer(_dt: float) -> void:
 				var y := (_rag.ankle(s, f) - _rag.slack(f) - sh * Vector3(0, SHIN, 0) - hip).normalized()
 				var x := (sh * Vector3.RIGHT - y * y.dot(sh * Vector3.RIGHT)).normalized()
 				lg = [Basis(x, y, x.cross(y)).get_rotation_quaternion(), sh]
+				lg[0] = (sh * JointLimits.clamped("knee_" + s, lg[0], sh).inverse() * (lg[0] as Quaternion)).normalized() # och knät böjs inte för långt för det
+			lg[0] = JointLimits.clamped("hip_" + s, q.hips, lg[0]); lg[1] = JointLimits.clamped("knee_" + s, lg[0], lg[1]) # det som inte går ihop hamnar vid bindningen
 			_set_global_rot(_b["thigh_" + s], lg[0])
 			_set_global_rot(_b["shin_" + s], lg[1])
 			_set_global_rot(_b["foot_" + s], (_foot[s] as Transform3D).basis.get_rotation_quaternion())

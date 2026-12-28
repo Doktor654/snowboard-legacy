@@ -298,9 +298,10 @@ func _physics_process(dt: float) -> void:
 				b.linear_velocity -= nrm * (into / dt)
 		elif h < 0.24: # lös snö bromsar det som plöjer i den
 			b.apply_central_force(-b.linear_velocity * b.mass * (0.35 if n == "board" else 1.5))
-	if deep < -0.12: # hela kroppen lyfts tillsammans
+	if deep < -0.05: # hela kroppen lyfts tillsammans, tidigt och lite i taget
 		for n: String in body:
-			(body[n] as RigidBody3D).global_position.y += -deep
+			(body[n] as RigidBody3D).global_position.y += -deep - 0.04
+			cur[n] = Transform3D((cur[n] as Transform3D).basis, (cur[n] as Transform3D).origin + Vector3(0, -deep - 0.04, 0)) # bilden får samma lyft, annars syns brädan under snön en bild
 	# muskler: dämpa varje led och håll emot lite mot ett skyddande läge. Slapp efter en smäll, spänd när det är dags att resa sig
 	_loose = move_toward(_loose, 0.0, dt / 0.45)
 	var slack_ := smoothstep(0.0, 0.7, _loose)
