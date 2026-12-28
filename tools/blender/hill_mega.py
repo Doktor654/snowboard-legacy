@@ -1,4 +1,4 @@
-"""Megahoppens figurer -> assets/models/hill_mega.glb: Morfar och Gammelmorfar i var sin fåtölj, och en uppblåst båge.
+"""Megahoppens figurer -> assets/models/hill_mega.glb: Morfar och Gammelmorfar i var sin fåtölj.
 Kör: python tools/make_mega.py, sedan blender -b -P tools/blender/hill_mega.py [-- bild.png]"""
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -103,33 +103,23 @@ def old_man(old):
     body = join(list(parts), 'gammelmorfar' if old else 'morfar'); parts.clear()
     # skylten: egen bild
     bm = bmesh.new(); m = Matrix.Translation(V((-.575, -.43, 2.32))) @ RX(-.05); bmesh.ops.create_cube(bm, size=1.0, matrix=m @ Matrix.Diagonal((.72, .035, .72, 1)))
-    s = obj('sign', bm, mat('mega_sheet'), smooth=False); uv = s.data.uv_layers.new(name='UVMap'); k = 1 if old else 0
+    s = obj('sign', bm, mat('mega_sign'), smooth=False); uv = s.data.uv_layers.new(name='UVMap'); k = 1 if old else 0
     for p in s.data.polygons:
         front = p.normal.y < -.9
         for li in p.loop_indices:
             c = m.inverted() @ s.data.vertices[s.data.loops[li].vertex_index].co
-            uv.data[li].uv = ((k * 512 + (c.x / .72 + .5) * 512) / 2048, 1 - (1280 + (.5 - c.z / .72) * 512) / 2048) if front else ((k * 512 + 8) / 2048, 1 - 1290 / 2048)
+            uv.data[li].uv = ((k * 512 + (c.x / .72 + .5) * 512) / 1024, .5 + c.z / .72) if front else ((k * 512 + 8) / 1024, .98)
     bake_ao([body, s], .35, 20); return join([body, s], body.name)
 
 
-def arch():
-    """Uppblåst båge i randiga korvar, 2 bred och 1 hög (skalas i spelet). Banderollen sitter under toppen."""
-    parts.clear(); n = 15
-    f = lambda t: V((-math.cos(t * math.pi) * (1.0 if abs(math.cos(t * math.pi)) < 1 else 1), 0, 1.0 * math.sin(t * math.pi) ** .62))
-    for i in range(n):
-        a, b = i / n, (i + 1) / n; pts = [f(a + (b - a) * k / 6) for k in range(7)]; r = [.052 + .016 * math.sin(math.pi * k / 6) for k in range(7)]
-        bm = bmesh.new(); tube(bm, pts, r, 14, (0, 1, 0)); part(bm, (PINK, CREAM)[i % 2])
-    o = join(list(parts), 'arch'); parts.clear(); bake_ao([o], .1, 12); return o
-
-
-M, G, A = old_man(False), old_man(True), arch()
+M, G = old_man(False), old_man(True)
 export(os.path.join(ROOT, 'assets', 'models', 'hill_mega.glb'), export_animations=False)
-for o in (M, G, A): o.data.calc_loop_triangles(); print('mega', o.name, len(o.data.loop_triangles))
+for o in (M, G): o.data.calc_loop_triangles(); print('mega', o.name, len(o.data.loop_triangles))
 if '--' in sys.argv: # provbild med riktiga texturer
-    for n in ('mega_pal', 'mega_sheet'):
+    for n in ('mega_pal', 'mega_sign'):
         m = mat(n); m.use_nodes = True; t = m.node_tree.nodes.new('ShaderNodeTexImage'); t.image = bpy.data.images.load(os.path.join(ROOT, 'assets', 'textures', n + '.png')); t.interpolation = 'Closest' if n == 'mega_pal' else 'Linear'
         b = next(q for q in m.node_tree.nodes if q.type == 'BSDF_PRINCIPLED'); m.node_tree.links.new(t.outputs[0], b.inputs['Base Color']); b.inputs['Roughness'].default_value = .7
-    M.location.x = -1.1; G.location.x = 1.1; A.location = (0, 1.5, 0); A.scale = (2.6, 2.6, 2.9)
+    M.location.x = -1.1; G.location.x = 1.1;
     s = bpy.context.scene; w = bpy.data.worlds.new('w'); s.world = w; w.use_nodes = True; w.node_tree.nodes['Background'].inputs[0].default_value = (.55, .68, .9, 1); w.node_tree.nodes['Background'].inputs[1].default_value = .8
     l = bpy.data.objects.new('l', bpy.data.lights.new('l', 'SUN')); l.data.energy = 3; l.rotation_euler = (.8, .3, .4); s.collection.objects.link(l)
     c = bpy.data.objects.new('c', bpy.data.cameras.new('c')); c.location = (.0, -7.4, 1.9); c.rotation_euler = (1.51, 0, 0); c.data.lens = 48; s.collection.objects.link(c); s.camera = c

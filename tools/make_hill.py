@@ -1,10 +1,10 @@
 """The Hill -> data/course.json. s = meter nedför, x = meter från banans mitt (minus = vänster)."""
 import json, os
-LIP1, LIP2 = 718, 1012 # läpparna på Morfar och Gammelmorfar
+LIP1, LIP2 = 728, 1042 # läpparna på Morfar och Gammelmorfar
 slope = [[-60, 5], [0, 8], [30, 15], [180, 16], [210, 15], [380, 17], [480, 17], [560, 15], [616, 15],
-         [642, 25], [690, 25], [712, 10.5], [LIP1 + 2, 10.5], [LIP1 + 30, 32], [830, 32], [874, 7], [912, 7], # ansats, hylla, stup, uppsamling
-         [938, 25], [980, 25], [1002, 10.5], [LIP2 + 2, 10.5], [LIP2 + 31, 34], [1117, 34], [1167, 8], [1195, 2], [1231, -4], [1350, -14]]
-widths = [[-60, 21], [650, 21], [700, 25], [838, 25], [880, 21], [948, 21], [992, 26], [1139, 26], [1184, 22]]
+         [638, 30], [682, 30], [704, 10.5], [LIP1 + 2, 10.5], [LIP1 + 30, 32], [840, 32], [884, 7], [922, 7], # ansats, hylla, stup, uppsamling
+         [948, 30], [992, 30], [1014, 10.5], [LIP2 + 2, 10.5], [LIP2 + 31, 34], [1147, 34], [1197, 8], [1225, 2], [1261, -4], [1380, -14]]
+widths = [[-60, 21], [650, 21], [700, 25], [848, 25], [890, 21], [958, 21], [1002, 26], [1169, 26], [1214, 22]]
 path = [[0, 0], [42, 0], [88, 13], [142, -10], [186, 0], [360, 0], [1300, 0]]
 K = lambda id, s, x, ramp, h, deck, land, w, **o: dict(id=id, s=s, x=x, ramp=ramp, h=h, deck=deck, land=land, w=w, **o)
 kickers = [
@@ -16,10 +16,10 @@ kickers = [
     K("medium", 408, 10, 12.5, 2.9, 12, 27, 6),
     K("gubben", 604, -12, 10, 2.1, 9, 20, 5.5), # samma mått som gamla medium
     K("lillen", 612, 11, 8, 1.4, 5, 13, 4.5), # samma mått som gamla last2
-    K("morfar", LIP1 - 24, 0, 24, 4.6, 13, 80, 10, ratio=0.65, side=3.5, name="MORFAR"),
-    K("last", 890, -11, 10.5, 2.3, 9, 21, 5.5),
-    K("last2", 894, 11, 8, 1.4, 5, 13, 4.5), # orörd
-    K("gammelmorfar", LIP2 - 28, 0, 28, 5.8, 15, 96, 12, ratio=0.65, side=3.5, name="GAMMELMORFAR"),
+    K("morfar", LIP1 - 34, 0, 34, 6.8, 13, 80, 10, ratio=0.65, side=3.5, name="MORFAR"),
+    K("last", 900, -11, 10.5, 2.3, 9, 21, 5.5),
+    K("last2", 904, 11, 8, 1.4, 5, 13, 4.5), # orörd
+    K("gammelmorfar", LIP2 - 42, 0, 42, 8.8, 15, 96, 12, ratio=0.65, side=3.5, name="GAMMELMORFAR"),
 ]
 R = lambda id, kind, s, x, len, h, **o: dict(id=id, kind=kind, s=s, x=x, len=len, h=h, **o)
 # curve = [meter längs räcket, meter i sidled]. follow = räcket följer backen i stället för att gå rakt
@@ -35,16 +35,16 @@ rails = [
     R("wide_box", "box", 536, -4, 12, 0.5),
     R("plaza_box2", "box", 548, 9, 10, 0.55),
     R("long", "rail", 596, 0, 56, 0.6, follow=True, curve=[[0, 0], [16, 0], [40, 1.6], [56, 1.6]]),
-    R("fatoljen", "box", 688, -16.5, 14, 0.5),
-    R("trossen", "rail", 702, 16, 84, 0.7, follow=True, curve=[[0, 0], [84, 0]]),
-    R("korven", "rail", 836, 13, 26, 0.6, follow=True, curve=[[0, 0], [26, 0]]),
-    R("ormen", "rail", 892, 0, 58, 0.6, follow=True, curve=[[0, 0], [14, -2.0], [29, 0], [44, 2.0], [58, 0]]),
-    R("planket", "box", 946, -11, 14, 0.5),
-    R("rust3", "rail", 942, 11, 24, 0.6),
-    R("mormor", "rail", 998, -17.5, 66, 0.7, follow=True, curve=[[0, 0], [66, 0]]),
-    R("soffan", "box", 984, 17.5, 14, 0.5),
+    R("fatoljen", "box", 698, -16.5, 14, 0.5),
+    R("trossen", "rail", 712, 16, 84, 0.7, follow=True, curve=[[0, 0], [84, 0]]),
+    R("korven", "rail", 846, 13, 26, 0.6, follow=True, curve=[[0, 0], [26, 0]]),
+    R("ormen", "rail", 902, 0, 58, 0.6, follow=True, curve=[[0, 0], [14, -2.0], [29, 0], [44, 2.0], [58, 0]]),
+    R("planket", "box", 966, -11, 14, 0.5),
+    R("rust3", "rail", 964, 11, 18, 0.6),
+    R("mormor", "rail", 1028, -17.5, 66, 0.7, follow=True, curve=[[0, 0], [66, 0]]),
+    R("soffan", "box", 1014, 17.5, 14, 0.5),
 ]
-d = {"length": 1265, "start": 6, "finish": 1179, "half_width": 21, "slope": slope, "widths": widths, "path": path, "kickers": kickers, "rails": rails}
+d = {"length": 1311, "start": 6, "finish": 1225, "half_width": 21, "slope": slope, "widths": widths, "path": path, "kickers": kickers, "rails": rails}
 os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 row = lambda l: "[\n" + ",\n".join("    " + json.dumps(q, ensure_ascii=False) for q in l) + "\n  ]"
 body = ",\n".join('  "%s": %s' % (k, row(v) if k in ("kickers", "rails") else json.dumps(v, ensure_ascii=False)) for k, v in d.items())

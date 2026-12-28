@@ -25,7 +25,7 @@ func run() -> void:
 func jump(id: String, mode: String, pop: bool, trick := Vector2.ZERO, grab := Vector2.ZERO, off := 0.0) -> Dictionary:
 	var k: SnowField.Kicker = main.course.kicker_by_id[id]
 	var from := maxf(k.s0 - 85.0, 20.0)
-	if k.title != "": from = k.s0 - 58.0
+	if k.title != "": from = k.lip - 82.0 if k.lip < 900.0 else k.lip - 86.0
 	var v: float = {"slow": 9.0, "normal": 22.0, "tuck": 27.5}[mode]
 	if k.s0 < 220.0: v = minf(v, 22.0)
 	await at(from, k.x + off, v)

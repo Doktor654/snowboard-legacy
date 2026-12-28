@@ -45,6 +45,8 @@ func _init(c: Course, scenery: Node) -> void:
 		o.kind = "kick"; o.s0 = k.s0; o.lip = k.lip; o.x = k.x; o.w = k.width * 0.55
 		o.s1 = k.lip + clampf(k.deck + k.land * 0.6, 8.0, 34.0)
 		o.hard = clampf(k.height / 3.6, 0.0, 1.0)
+		if k.title != "": # i ett megahopp flyger man långt åt det håll man åkte: ligg rakt i god tid
+			o.s1 = k.lip + k.deck + k.land * 0.8; o.straight = 46.0; o.w = k.width * 0.35; o.hard = 0.6
 		for id: String in c.kicker_by_id:
 			if c.kicker_by_id[id] == k: o.id = id
 		spots.append(o)
