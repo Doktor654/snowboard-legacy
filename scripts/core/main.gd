@@ -47,7 +47,7 @@ func _ready() -> void:
 	vis.rider = rider
 	add_child(vis)
 	lamp = Headlamp.new()
-	lamp.setup(vis)
+	lamp.setup(vis); lamp.mine = true
 	var fx := SnowFx.new()
 	add_child(fx)
 	fx.setup(rider, terrain, vis)
@@ -96,7 +96,7 @@ func _ready() -> void:
 		fps = FpsLabel.new()
 		add_child(fps)
 		menu.fps = fps
-		menu.look_changed.connect(func() -> void: vis.apply_look(Game.data.look); lamp.fit())
+		menu.look_changed.connect(func() -> void: vis.apply_look(Game.data.look); get_tree().call_group("headlamp", "fit"))
 		menu.lamp = lamp
 		var flag := MarkerFlag.new()
 		add_child(flag)

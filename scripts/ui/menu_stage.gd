@@ -51,6 +51,7 @@ func setup(c: Course, spot_: Dictionary = {}) -> void:
 	rider = MenuRider.new()
 	rider.ground = func(q: Vector3) -> float: return field.height(q.x, q.z)
 	add_child(rider)
+	var lamp := Headlamp.new(); lamp.setup(rider); lamp.lamp.visible = false # här räcker skenet
 	for m: MeshInstance3D in rider.find_children("*", "MeshInstance3D", true, false):
 		if m.layers: m.layers |= ONLY
 	rider.global_position = Vector3(at.x, field.height(at.x, at.z), at.z)

@@ -29,6 +29,7 @@ void fragment() {
 }"""
 
 var vis: RiderVisual
+var mine := false ## den i banan lyssnar på knappen
 var lamp: SpotLight3D
 var _strap: MeshInstance3D
 var _box: Node3D
@@ -40,6 +41,7 @@ var _seen := {} ## kläderna remmen är mätt på
 
 func setup(v: RiderVisual) -> void:
 	vis = v
+	add_to_group("headlamp") # åkaren i banan och hen i menyn
 	v.skel.add_child(self)
 	bone_idx = v.skel.find_bone("head")
 	process_mode = PROCESS_MODE_ALWAYS # filmen spelas upp medan spelet är pausat
@@ -69,7 +71,7 @@ func setup(v: RiderVisual) -> void:
 
 
 func _unhandled_input(e: InputEvent) -> void:
-	if not e.is_echo() and e.is_action_pressed("headlamp") and not get_tree().paused: toggle()
+	if mine and not e.is_echo() and e.is_action_pressed("headlamp") and not get_tree().paused: toggle()
 
 
 ## Ljuset följer huvudet, men dras mot dit åkaren är på väg så att backen framför syns. I en snurr sveper det med runt.
@@ -91,7 +93,7 @@ func _process(dt: float) -> void:
 func toggle() -> void:
 	Game.data.lamp = not Game.data.lamp
 	Game.save()
-	fit()
+	get_tree().call_group("headlamp", "fit")
 
 
 ## Anropas när lampan slås av och på, när åkaren byter om och när grafiken ändras

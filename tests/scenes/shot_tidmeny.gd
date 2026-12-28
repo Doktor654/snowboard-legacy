@@ -18,3 +18,5 @@ func run() -> void:
 		m._step(Vector2i.DOWN, false); await pic(h, 0.8)
 	for i in 2: f.side(1)
 	m._step(Vector2i.DOWN, false); m._step(Vector2i.DOWN, false); await pic("berget", 1.0)
+	f.back(); await get_tree().create_timer(0.8).timeout
+	main.lamp.toggle(); f.choose("settings"); (m._list.get_child(5) as Control).grab_focus(); await pic("lampa", 1.0)
