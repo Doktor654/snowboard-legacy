@@ -1172,6 +1172,11 @@ func do_bail(cause: String) -> void:
 		_bail_off = global_position - ragdoll.center()
 
 
+## Nära snön: då hugger kanten när man kraschar. Högt uppe finns ingen snö att spruta eller höra.
+func near_snow() -> bool:
+	return global_position.y - field.height(global_position.x, global_position.z) < 0.7
+
+
 func _bail(dt: float) -> void:
 	bail_left -= dt
 	if ragdoll and ragdoll.active: # åkaren är där kroppen är

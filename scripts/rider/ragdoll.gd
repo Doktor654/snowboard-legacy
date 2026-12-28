@@ -216,6 +216,7 @@ func start(pose: Dictionary, vel: Vector3, spin: Vector3, trip: Vector3, wall :=
 	_out = 0.5; _reach = 0.45; _whirl = 0.0; _since = 1.0; _shoves.clear(); _fell = 0.0
 	falling = wall.normal == Vector3.ZERO and _clear() > 0.5
 	_begin(vel, wall.normal == Vector3.ZERO and not falling)
+	_air(0.05 if falling else 0.6)
 	var n := field.normal(com.x, com.z)
 	if trip != Vector3.ZERO: _shove(-(vel - n * vel.dot(n)) * 0.06, trip, 0.13) # kanten hugger: rotationen växer fram ur bromsen
 	active = true
@@ -228,6 +229,17 @@ func _begin(vel: Vector3, roll: bool) -> void:
 	_down = 0.0; turns = 0.0; _lap = 0.0; _flat = 0.0; _dug = 0.1
 	tumbling = roll and fast >= t.toma_from
 	energy = lerpf(0.62, 1.0, smoothstep(t.toma_from, t.toma_full, fast)) if tumbling else 0.0
+
+
+## Luften bromsar nästan ingen rotation i ett fall: kroppen välter vidare hela vägen ner
+func _air(damp: float) -> void:
+	for k: String in body: (body[k] as RigidBody3D).angular_damp = damp
+
+
+## I ett fall fäktar armar och ben efter balansen, höger och vänster i otakt. -1..1 för leden j.
+func _flail(j: String) -> float:
+	var ph := (0.0 if j.ends_with("L") else 2.5) + (1.3 if j.begins_with("hip") or j.begins_with("knee") else 0.0)
+	return sin(time * 6.5 + ph)
 
 
 ## Avståndet från snön till den lägsta delen
@@ -244,6 +256,7 @@ func _fall() -> void:
 	var hit: bool = _peak.size() > 0 and _peak.hard != null
 	if not hit and _clear() > 0.25 and time < t.bail_fall: return
 	falling = false; _fell = time
+	_air(0.6)
 	_begin(velocity(), not hit)
 	_dug = 0.5 # första nedslaget räknas direkt
 
@@ -348,7 +361,8 @@ func _physics_process(dt: float) -> void:
 			b.linear_velocity += up * maxf(0.0, minf(-h * 25.0, 3.0) - b.linear_velocity.dot(up))
 		if n == "board" or h < 0.6: # möt snön i ytan, inte ett steg för sent
 			var nrm := field.normal(p.x, p.z)
-			var into := h * nrm.y + b.linear_velocity.dot(nrm) * dt
+			var skin: float = PARTS[n][2] * 0.65 * smoothstep(4.0, 7.0, -b.linear_velocity.dot(nrm)) # i hög fart: stanna medan kroppsdelen ännu är ovanför: är mitten igenom håller snön inte emot längre, och då drar leden ner den
+			var into := (h - clampf(h, 0.0, skin)) * nrm.y + b.linear_velocity.dot(nrm) * dt
 			if into < 0.0:
 				b.linear_velocity -= nrm * (into / dt)
 		elif h < 0.24: # lös snö bromsar det som plöjer i den
@@ -363,6 +377,7 @@ func _physics_process(dt: float) -> void:
 	var tone := lerpf(1.0, 0.45, clampf(_down / 0.8, 0.0, 1.0)) * (1.0 - 0.9 * slack_) + 0.8 * smoothstep(0.35, 0.0, left)
 	var damp := 1.0 - 0.6 * slack_
 	if tumbling: tone = 1.15 * (1.0 - 0.7 * slack_)
+	elif falling: tone = 0.6
 	for j: String in JointLimits.JOINTS:
 		var d: Array = JointLimits.JOINTS[j]
 		var a: RigidBody3D = body[d[0]]; var c: RigidBody3D = body[d[1]]
@@ -370,12 +385,14 @@ func _physics_process(dt: float) -> void:
 		var tq := (a.angular_velocity - c.angular_velocity) * (k[0] as float) * damp
 		var goal: Quaternion = JointLimits.centers[j]
 		if d[2] == "hinge":
-			goal = Quaternion(Vector3.RIGHT, -deg_to_rad(lerpf(78.0, 26.0, _out) if tumbling else 62.0))
+			goal = Quaternion(Vector3.RIGHT, -deg_to_rad(lerpf(78.0, 26.0, _out) if tumbling else (52.0 + 30.0 * _flail(j) if falling else 62.0)))
 		elif tumbling and j.begins_with("hip"): goal = Quaternion(Vector3.RIGHT, deg_to_rad(lerpf(-8.0, 32.0, _out))) * goal
+		elif falling and j.begins_with("hip"): goal = Quaternion(Vector3.RIGHT, deg_to_rad(12.0 + 20.0 * _flail(j))) * goal
+		elif falling and j.begins_with("shoulder"): goal = Quaternion(Vector3.RIGHT, deg_to_rad(75.0 * _flail(j))) * goal
 		var e := (a.global_basis.get_rotation_quaternion() * goal * c.global_basis.get_rotation_quaternion().inverse()).normalized()
 		if e.w < 0.0:
 			e = -e
-		tq += Vector3(e.x, e.y, e.z) * 2.0 * (k[1] as float) * tone
+		tq += Vector3(e.x, e.y, e.z) * 2.0 * (k[1] as float) * tone * (5.0 if falling and (j.begins_with("shoulder") or j.begins_with("elbow")) else 1.0)
 		c.apply_torque(tq); a.apply_torque(-tq)
 	_remember()
 
@@ -498,9 +515,10 @@ func _tumble(dt: float) -> void:
 	_dug += dt
 	var v := velocity(); var c := _com(); var n := field.normal(c.x, c.z); var flat := v - n * v.dot(n)
 	if flat.length() > 1.0: turns += spin_about(n.cross(flat.normalized())) * dt / TAU
+	if v.dot(n) > t.toma_pop * 1.6: push(n * (t.toma_pop * 1.6 - v.dot(n)), Vector3.ZERO) # snö är ingen studsmatta, hur hårt man än landar
 	_flat = _flat + dt if c.y - field.height(c.x, c.z) < 0.24 else 0.0 # ligger och glider: den är över
 	_out = lerpf(_out, _reach, 1.0 - exp(-7.0 * dt))
-	if energy < 0.36 or flat.length() < 6.0 or _down > t.toma_time or _dug > 1.1 or _flat > 0.28: tumbling = false; energy = 0.0
+	if energy < 0.36 or flat.length() < 6.0 or _down > t.toma_time or _dug > 1.1 and gap < 0.3 or _flat > 0.28: tumbling = false; energy = 0.0
 
 
 ## Ett nedslag: änden som gräver ner sig bromsas av snön. Bromsen verkar där den tar i, så resten av kroppen slungas över.
@@ -526,6 +544,7 @@ func _dig(h: Dictionary) -> void:
 	_shove(dv, dw, 0.07)
 	_reach = _rng.randf_range(0.0, 0.65); _loose = maxf(_loose, 0.45 * energy) # än utfläkt, än hopkrupen
 	h.size = (0.25 + 0.80 * energy) * lerpf(0.75, 1.0, minf(high, 1.0)); h.way = "tumble"
+	h.size = maxf(h.size, 1.15 * minf((h.power as float) / t.slam_sink, 1.0)) # rakt ner ur ett megahopp väger mer än kraften i rullningen
 	_from_high(h)
 	energy *= t.toma_keep
 	slammed.emit(h)

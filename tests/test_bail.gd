@@ -78,6 +78,7 @@ var count := 0
 
 func run() -> void:
 	seed(int(OS.get_environment("FRO")) if OS.has_environment("FRO") else 7)
+	rider.ragdoll.luck = int(OS.get_environment("FRO")) # FRO=n: samma krascher med annan slump
 	if runs("ground"):
 		for v: float in [2.0, 7.0, 12.0, 17.0, 22.0]:
 			for x: float in [-1.0, 0.0, 1.0]:
