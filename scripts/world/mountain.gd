@@ -30,7 +30,6 @@ func build(c: Course) -> void:
 	_crags()
 	_outcrops()
 	_logs()
-	_lake()
 	_woods()
 	_cabin()
 	_heli()
@@ -84,7 +83,7 @@ func rock(p: Vector3, r: Vector3, bare := false) -> void:
 			if j == 0: m.tri(a0, b0, b1, col)
 			elif j % 2 == 1: m.tri(a0, b0, a1, col); m.tri(a1, b0, b1, col.darkened(0.12))
 			else: m.tri(a0, b0, b1, col); m.tri(a0, b1, a1, col.darkened(0.12))
-	if not bare: _cap(m, p + Vector3.UP * r.y * 0.42, turn, Vector3(r.x * 1.03, r.y * 0.72, r.z * 1.03))
+	if not bare: _cap(m, p + Vector3.UP * r.y * 0.58, turn, Vector3(r.x * 0.84, r.y * 0.50, r.z * 0.84))
 
 
 ## Rundat snölock: kanten hänger ner lite olika mycket, undersidan är öppen
@@ -102,11 +101,11 @@ func _cap(m: TownMesh, p: Vector3, turn: Basis, r: Vector3) -> void:
 	for j in L:
 		for i in K:
 			var k := (i + 1) % K; var a := i0 + j * K + i; var b := i0 + j * K + k
-			m.ix.append_array([a, a + K, b, b, a + K, b + K])
+			m.ix.append_array([a, b, a + K, b, b + K, a + K])
 
 
 ## En snöyta mellan raderna, med mjuka normaler uppåt
-func _sheet(m: TownMesh, rows: Array[Array]) -> void:
+func _sheet(m: TownMesh, rows: Array[Array], as_field := false) -> void:
 	var k := rows[0].size(); var i0 := m.v.size(); var nr := PackedVector3Array(); nr.resize(rows.size() * k)
 	for row in rows:
 		for q: Vector3 in row: m.v.append(q); m.c.append(Color.WHITE); m.u.append(Vector2(q.x, q.z)); m.u2.append(Vector2(SNOW, 0))
@@ -118,7 +117,7 @@ func _sheet(m: TownMesh, rows: Array[Array]) -> void:
 				if flip: n = -n
 				for q: int in f: nr[q] += n
 				m.ix.append_array([i0 + f[0], i0 + f[1], i0 + f[2]] if flip else [i0 + f[0], i0 + f[2], i0 + f[1]])
-	for n in nr: m.n.append(n.normalized())
+	for i in nr.size(): m.n.append(nr[i].normalized() if not as_field else field.normal(m.v[i0 + i].x, m.v[i0 + i].z)) # backens egen lutning: då syns ingen skarv
 
 
 ## Bergvägg av stora block i skikt, en tjock snökudde på varje hylla. line(t) ger [punkt på krönet, höjd nertill]; to = hitåt
@@ -136,25 +135,25 @@ func _blocks(line: Callable, t0: float, t1: float, to: Vector3, fall: float, run
 			if minf(hs[0], hs[-1]) < 0.6: continue
 			for i in N: dev = maxf(dev, (pts[i] - pts[0].lerp(pts[-1], i / float(N - 1))).dot(to))
 			var m := _tile(-pts[0].z); var jig := rng.randf_range(-0.42, 0.34) + 0.22 * sin(a * 0.23 + fall) if b > 0 else 0.0; var f0 := (b + jig) / bands; var f1 := minf((b + 1.45) / bands, 1.0)
-			var o := dev + maxf(0.16 + b * 1.15 * size, run * f1 + 0.12) + rng.randf_range(0.0, 0.9) * size
+			var o := dev + maxf(0.16 + b * 1.15 * size, run * f1 + 0.12) + rng.randf_range(0.0, 0.9 if b else 0.25) * size
 			var tone := _stone().lerp(_stone(), rng.randf() * 0.6).darkened(0.05 * b); var tilt := rng.randf_range(-0.10, 0.10) * (c - a); var pinch := 0.03 if b == 0 else rng.randf_range(0.06, 0.16)
 			var top: Array[Vector3] = []; var low: Array[Vector3] = []; var cut := [0.0, rng.randf_range(0.18, 0.42), rng.randf_range(0.55, 0.82), 1.0]
 			for i in 4: # fyra hörn uppe och nere, aldrig rakt under varandra
 				var f: float = cut[i]; var out := o + ([0.0, rng.randf_range(0.15, 0.55), rng.randf_range(0.15, 0.55), 0.0][i] as float) * size
 				var ft := lerpf(pinch, 1.0 - pinch, f); var p := pts[0].lerp(pts[-1], ft); var h := lerpf(hs[0], hs[-1], ft)
-				if b == 0: p.y = (line.call(lerpf(a, c, ft))[0] as Vector3).y - 0.05
+				if b == 0: p.y = (line.call(lerpf(a, c, ft))[0] as Vector3).y - 0.30
 				top.append(p + to * out + Vector3.DOWN * (h * f0 + (tilt * (ft - 0.5) if b > 0 else 0.0)))
 				var fl := clampf(f + ([0.0, rng.randf_range(-0.14, 0.14), rng.randf_range(-0.14, 0.14), 0.0][i] as float), 0.0, 1.0); p = pts[0].lerp(pts[-1], fl)
 				low.append(p + to * (out + rng.randf_range(0.15, 0.45) * size) + Vector3.DOWN * (lerpf(hs[0], hs[-1], fl) * f1 + 0.4))
 			for i in 3: _quad_to(m, low[i], low[i + 1], top[i + 1], top[i], to, tone.darkened([0.0, 0.10, 0.22][i]) if i < 2 else tone.darkened(0.22))
 			var back := to * (o + 0.6)
 			_quad_to(m, low[0] - back, low[0], top[0], top[0] - back, pts[0] - pts[-1], tone.lightened(0.05)); _quad_to(m, low[3], low[3] - back, top[3] - back, top[3], pts[-1] - pts[0], tone.darkened(0.30))
+			if b == 0: continue # krönet får vallen i _edges, en enda sammanhängande kant
 			var th := rng.randf_range(0.75, 1.25) * size; var rows: Array[Array] = [[], [], [], [], []] # snön på hyllan: en kudde som väller ut över kanten
 			for i in 9:
 				var f := i / 8.0 * 3.0; var k := mini(int(f), 2); var p := top[k].lerp(top[k + 1], f - k); var e := sin(PI * lerpf(0.10, 0.90, i / 8.0)); var d := rng.randf_range(0.45, 1.5)
-				if b == 0: e = lerpf(0.75, 1.0, e)
 				for r in 5:
-					var q: Vector3 = p + to * [0.03, 0.30, 0.24, -0.30, -o / size - 0.6][r] * size + Vector3.UP * th * e * ([-1.0 * d, -0.30, 0.36, 0.72, 0.80][r] if b else [-1.15 * d, -0.62, -0.10, 0.10, -0.10][r])
+					var q: Vector3 = p + to * [0.03, 0.30, 0.24, -0.30, -o / size - 0.6][r] * size + Vector3.UP * th * e * [-1.0 * d, -0.30, 0.36, 0.72, 0.80][r]
 					rows[r].append(q)
 			_sheet(m, rows)
 
@@ -168,8 +167,8 @@ func _edges(line: Callable, t0: float, t1: float, to: Vector3, fall: float) -> v
 	var lip: Array[Vector3] = []; var wide: Array[float] = []; var foot: Array[Vector3] = []; var fr: Array[float] = []; var t := t0; var size := clampf(fall / 7.0, 0.35, 1.0)
 	while t < t1 + 0.75:
 		var l: Array = line.call(minf(t, t1)); var p: Vector3 = l[0]; var h := clampf((p.y - float(l[1])) / 2.0, 0.1, 1.0)
-		var r := rng.randf_range(0.34, 0.5) * lerpf(0.65, 1.0, size) * h
-		lip.append(p + Vector3.DOWN * r * 0.66); wide.append(r)
+		var r := rng.randf_range(0.62, 0.92) * lerpf(0.6, 1.0, size) * h
+		lip.append(p + to * (r * 0.35 + 0.30 * size) + Vector3.DOWN * r * 0.74); wide.append(r)
 		var f := (1.1 + 0.8 * sin(t * 0.55 + fall) + rng.randf_range(-0.3, 0.6)) * lerpf(0.5, 1.15, size) * h; var q := p + to * (0.6 + 1.9 * size + f * 0.2)
 		q.y = minf(field.height(q.x, q.z), field.height(q.x + to.x * f * 0.7, q.z + to.z * f * 0.7)) - f * 0.30; foot.append(q); fr.append(f)
 		t += 1.5
@@ -228,6 +227,10 @@ func _crags() -> void:
 			var h := rng.randf_range(2.6, 7.5) * (0.8 if s > 940.0 else 1.0); var long := h * rng.randf_range(1.9, 3.2); var s0 := s + rng.randf_range(0.0, 24.0)
 			var out := rng.randf_range(9.0, 15.0) if rng.randf() < 0.55 else rng.randf_range(17.0, 34.0)
 			if s0 < 20.0: out = maxf(out, 13.0)
+			var gs := s0 + long * 0.5; var gx := field.center(gs) + side * (field.half(gs) + out) # bara där backen reser sig bakom, annars blir det en kil
+			var rise := field.height(gx + side * 7.0, -gs) - field.height(gx, -gs)
+			if rise < 3.0: continue
+			h = minf(h, rise * 0.75)
 			var to := Vector3(-side, 0, -rng.randf_range(0.25, 0.75)).normalized(); var seed_ := rng.randf() * 9.0
 			var line := func(t: float) -> Array:
 				var q := s0 + t; var x := field.center(s0) + side * (field.half(s0) + out + t * to.z / -absf(to.x))
@@ -243,7 +246,7 @@ func _crags() -> void:
 				rows[0].append(p + to * 0.12 + Vector3.DOWN * 0.1); rows[1].append(p + Vector3.UP * 0.30); rows[2].append(p.lerp(e, 0.5) + Vector3.UP * 0.35); rows[3].append(e)
 				_full.append(Vector3(p.x, -p.z, 2.6)); _full.append(Vector3(p.lerp(e, 0.5).x, -p.lerp(e, 0.5).z, 2.2))
 				if out < 13.0 and i < n: solid(p + to * -0.8 + Vector3.DOWN * (h + 0.5), Vector3(2.0, h + 0.4, long / n + 0.6))
-			_sheet(m, rows)
+			_sheet(m, rows, true)
 			for i in rng.randi_range(1, 3): # block som ramlat ner nedanför
 				var p: Vector3 = line.call(long * rng.randf())[0] + to * rng.randf_range(2.6, 5.0); var k := rng.randf_range(0.5, 1.3)
 				if absf(p.x - field.center(-p.z)) < field.half(-p.z) + 3.5: continue
@@ -301,7 +304,7 @@ func _trunk(a: Vector3, b: Vector3, r0: float, r1: float, snow := 1.0) -> void:
 		m.ridge(pts, rs, Color.WHITE, SNOW); g += l + rng.randf_range(0.3, 1.2)
 
 
-## Stockarna man kan åka på, och några som ligger i skydd under kanterna
+## Stockarna man kan åka på
 func _logs() -> void:
 	for r in course.rails:
 		var a := r.points[0]; var b := r.points[-1]; var up := Vector3.DOWN * 0.30
@@ -311,11 +314,6 @@ func _logs() -> void:
 			var p := r.at(d); var h := p.y - field.height(p.x, p.z)
 			if h > 0.45: _trunk(Vector3(p.x - 0.9, p.y - 0.62, p.z + 0.1), Vector3(p.x + 0.95, p.y - 0.66, p.z - 0.25), 0.14, 0.11)
 			d += 5.5
-	for id: String in ["puckeln", "gläntan", "skogsstupet"]:
-		for o in field.shapes:
-			if o is SnowField.Drift and (o as SnowField.Drift).id == id:
-				var q := o as SnowField.Drift; var a := spot(q.u - q.r * 0.75, q.s + 2.0, 0.28); var b := spot(q.u + q.r * 1.15, q.s + 2.9, 0.34)
-				_trunk(a, b, 0.36, 0.24); _full.append(Vector3(b.x, q.s + 3.0, 2.0))
 
 
 # ---------------------------------------------------------------- tunneln
@@ -496,94 +494,7 @@ func _woods() -> void:
 		if out < 22.0:
 			var cs := CollisionShape3D.new(); cs.shape = cyl
 			body.add_child(cs); cs.position = p + Vector3.UP * 2.5
-	var q := field.ice.x + 14.0
-	while q < SHORE - 6.0: # ruskor: små granar på rad som märker vintervägen
-		for e: float in [-8.0, 8.0]:
-			var sc := rng.randf_range(0.17, 0.23); trees.append(["tree_c", Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * sc), spot(e + rng.randf_range(-0.5, 0.5), q + rng.randf_range(-1.5, 1.5), -0.05))])
-		q += 13.0
 	plant(trees)
-
-
-# ---------------------------------------------------------------- sjön
-
-## Litet timmerhus med tjock snö på taket. yaw = åt vilket håll dörren vetter, 0 = uppför
-func _shed(p: Vector3, yaw: float, w: float, d: float, h: float, col: Color, hard := true) -> TownMesh:
-	var m := TownMesh.new(); m.at = Transform3D(Basis(Vector3.UP, yaw), p); var trim := Color("f0e6d4"); var rise := w * 0.42
-	m.box(Vector3(-w, -0.8, -d), Vector3(w, h, d), col, TownMesh.WOOD, 0.3, "tu")
-	for z: float in [-1.0, 1.0]:
-		m.tri(Vector3(-w * z, h, d * z), Vector3(w * z, h, d * z), Vector3(0, h + rise, d * z), col.darkened(0.1), TownMesh.WOOD)
-		for x: float in [-1.0, 1.0]: m.box(Vector3(x * w - 0.08, -0.8, z * d - 0.08), Vector3(x * w + 0.08, h, z * d + 0.08), trim)
-	m.box(Vector3(-w * 0.62, 0, d), Vector3(-w * 0.62 + 0.8, 1.75, d + 0.06), Color("2c4a3c"))
-	m.box(Vector3(w * 0.12, 0.75, d), Vector3(w * 0.12 + 0.86, 1.61, d + 0.05), trim)
-	m.quad(Vector3(w * 0.12 + 0.07, 0.82, d + 0.07), Vector3(w * 0.12 + 0.79, 0.82, d + 0.07), Vector3(w * 0.12 + 0.79, 1.54, d + 0.07), Vector3(w * 0.12 + 0.07, 1.54, d + 0.07), Color(0.5, 0.4, 0.2, 0.5), TownMesh.GLASS, 0.31)
-	var rows: Array[Array] = []; var e := w + 0.45; var low := h - rise * 0.45 / w # taket: en rundad snömatta från takfot till takfot
-	for q: Array in [[-1.0, -0.06], [-1.05, 0.22], [-0.9, 0.48], [-0.5, 0.50], [0.0, 0.42], [0.5, 0.50], [0.9, 0.48], [1.05, 0.22], [1.0, -0.06]]:
-		var row := []; var y := lerpf(h + rise, low, minf(absf(q[0]), 1.0)) + float(q[1])
-		for k in 5: row.append(m.at * Vector3(e * float(q[0]), y - (0.16 if k in [0, 4] else 0.0), lerpf(-d - 0.4, d + 0.4, k / 4.0)))
-		rows.append(row)
-	_sheet(m, rows)
-	for z: float in [-1.0, 1.0]: # gaveln på snön och takets kant
-		for x: float in [-1.0, 1.0]:
-			var a := Vector3(x * e, low - 0.06, z * (d + 0.4)); var b := Vector3(0, h + rise - 0.06, z * (d + 0.4)); var up := Vector3.UP * 0.34
-			if x * z < 0.0: m.quad(a, b, b + up, a + up, Color.WHITE, SNOW)
-			else: m.quad(b, a, a + up, b + up, Color.WHITE, SNOW)
-	m.box(Vector3(w * 0.35, h, -d * 0.4), Vector3(w * 0.35 + 0.45, h + rise + 0.75, -d * 0.4 + 0.45), Color("6b6f80"), TownMesh.BRICK, 0.2); m.box(Vector3(w * 0.35 - 0.06, h + rise + 0.75, -d * 0.4 - 0.06), Vector3(w * 0.35 + 0.51, h + rise + 0.95, -d * 0.4 + 0.51), Color.WHITE, SNOW)
-	if hard: solid(p + Vector3.DOWN * 0.5, Vector3(w * 2.0, h + 1.0, d * 2.0), yaw)
-	_full.append(Vector3(p.x, -p.z, maxf(w, d) + 3.0))
-	return m
-
-
-## Hål i isen med en vall av snö runt om
-func _hole(m: TownMesh, p: Vector3, r: float) -> void:
-	var pts: Array[Vector3] = []; var rs: Array[float] = []
-	for i in 13:
-		var a := TAU * i / 12.0; var d := Vector3(cos(a), 0, sin(a)); pts.append(p + d * r * 1.12 + Vector3.DOWN * 0.03); rs.append(r * 0.13 + rng.randf() * 0.03)
-		if i < 12: m.tri(p + Vector3.UP * 0.035, p + Vector3(cos(a + TAU / 12.0), 0, sin(a + TAU / 12.0)) * r * 1.1 + Vector3.UP * 0.035, p + d * r * 1.1 + Vector3.UP * 0.035, Color("0d2f63"))
-	m.ridge(pts, rs, Color.WHITE, SNOW)
-
-
-## Bastun på stranden med vak och ved, pimpelfiskarnas grejer på isen, och ruskor som märker vintervägen över till stugan på andra sidan
-func _lake() -> void:
-	var town := Street.town_material("town"); var wood := Color("8a5a3a"); var dark := Color("23242c")
-	var m := _shed(spot(-29.0, 1424.0), -0.95, 2.2, 1.9, 2.05, Color("6d3f33"))
-	for i in 9: # veden bredvid dörren
-		var q := Vector3(2.55, 0.14 + 0.24 * (i % 3), -1.4 + 0.5 * (i / 3)); m.beam(q, q + Vector3(0.0, 0.0, 0.42), 0.11, Color("c08a52") if i % 2 else wood)
-	m.box(Vector3(2.35, 0.86, -1.5), Vector3(2.85, 1.05, 0.15), Color.WHITE, SNOW)
-	m.commit(self, town, true)
-	m = TownMesh.new(); var vak := spot(-20.5, 1431.0)
-	_hole(m, vak, 1.35)
-	for e: float in [-0.28, 0.28]: m.beam(vak + Vector3(-1.0, 0.75, e), vak + Vector3(-0.55, -0.3, e), 0.04, wood) # stegen
-	for i in 3: m.beam(vak + Vector3(-1.0 + 0.13 * i, 0.68 - 0.27 * i, -0.28), vak + Vector3(-1.0 + 0.13 * i, 0.68 - 0.27 * i, 0.28), 0.03, wood)
-	for q: Vector3 in [Vector3(1.9, 0, 0.8), Vector3(2.4, 0, 0.1), Vector3(2.0, 0.42, 0.45)]: # isblocken man sågat upp
-		m.box(vak + q, vak + q + Vector3(0.75, 0.42, 0.55), Color("a9dcff"))
-	var fish := spot(17.0, 1440.0)
-	for a: Array in [[0.0, 0.0, 0.16], [2.4, 1.6, 0.15], [-1.9, 2.3, 0.15], [0.9, 4.1, 0.16]]:
-		var p := fish + Vector3(a[0], 0, a[1]); p.y = field.height(p.x, p.z); _hole(m, p, a[2])
-		m.beam(p + Vector3(0.42, 0.04, 0.0), p + Vector3(0.10, 0.52, 0.0), 0.014, Color("e2541f")); m.beam(p + Vector3(0.10, 0.52, 0.0), p + Vector3(0.0, 0.03, 0.0), 0.004, dark)
-	for a: Array in [[0.9, 0.5, Color("f2b51d"), 0.34], [3.2, 2.2, Color("2f6f73"), 0.42], [1.5, 0.1, Color("f2b51d"), 0.34]]: # ölbackar att sitta på
-		var p := fish + Vector3(a[0], 0, a[1]); p.y = field.height(p.x, p.z); m.box(p + Vector3(-0.22, 0, -0.17), p + Vector3(0.22, a[3], 0.17), a[2]); m.box(p + Vector3(-0.18, a[3], -0.13), p + Vector3(0.18, float(a[3]) + 0.05, 0.13), dark)
-	_scooter(m, spot(22.5, 1432.0), 2.5)
-	m.commit(self, town, true)
-	_shed(spot(5.0, SHORE + 18.0, 0.2), 0.12, 3.4, 2.6, 2.4, Color("a3342a"), false).commit(self, town, false)
-
-
-## Snöskoter med pulka
-func _scooter(m: TownMesh, p: Vector3, yaw: float) -> void:
-	var was := m.at; m.at = Transform3D(Basis(Vector3.UP, yaw), p); var dark := Color("23242c"); var hot := Color("ffb21a")
-	m.box(Vector3(-0.22, 0.08, -1.5), Vector3(0.22, 0.42, 0.35), dark) # bandet
-	m.box(Vector3(-0.28, 0.42, -1.45), Vector3(0.28, 0.72, -0.15), Color("3a2c46")) # sitsen
-	m.box(Vector3(-0.42, 0.30, -0.15), Vector3(0.42, 0.80, 0.75), hot)
-	m.quad(Vector3(-0.42, 0.30, 1.35), Vector3(0.42, 0.30, 1.35), Vector3(0.42, 0.80, 0.75), Vector3(-0.42, 0.80, 0.75), hot.lightened(0.15))
-	for e: float in [-1.0, 1.0]:
-		m.tri(Vector3(e * 0.42, 0.30, 0.75), Vector3(e * 0.42, 0.30, 1.35) if e > 0.0 else Vector3(e * 0.42, 0.80, 0.75), Vector3(e * 0.42, 0.80, 0.75) if e > 0.0 else Vector3(e * 0.42, 0.30, 1.35), hot.darkened(0.15))
-		m.beam(Vector3(e * 0.45, 0.06, 0.45), Vector3(e * 0.45, 0.06, 1.65), 0.05, dark); m.beam(Vector3(e * 0.45, 0.06, 1.65), Vector3(e * 0.45, 0.28, 1.85), 0.045, dark); m.beam(Vector3(e * 0.45, 0.1, 1.0), Vector3(e * 0.3, 0.4, 0.9), 0.04, dark)
-	m.quad(Vector3(-0.30, 0.78, 0.55), Vector3(0.30, 0.78, 0.55), Vector3(0.24, 1.18, 0.32), Vector3(-0.24, 1.18, 0.32), Color("8fd2ee")); m.beam(Vector3(-0.36, 1.0, 0.12), Vector3(0.36, 1.0, 0.12), 0.03, dark)
-	m.box(Vector3(-0.35, 0.05, -3.5), Vector3(0.35, 0.30, -2.1), RED); m.beam(Vector3(0, 0.2, -2.1), Vector3(0, 0.25, -1.5), 0.025, dark); m.box(Vector3(-0.28, 0.30, -3.3), Vector3(0.28, 0.52, -2.4), wood_())
-	m.at = was
-	solid(p, Vector3(1.0, 1.1, 3.2), yaw)
-
-
-func wood_() -> Color: return Color("8a5a3a")
 
 
 # ---------------------------------------------------------------- stugan

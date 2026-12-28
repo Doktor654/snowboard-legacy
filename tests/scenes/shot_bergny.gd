@@ -17,6 +17,7 @@ func run() -> void:
 	match p[0]:
 		"syn": await _walk(int(p[1]), int(p[2]))
 		"platser": await _spots()
+		"karta": _map()
 
 
 func grab_() -> Image:
@@ -61,3 +62,13 @@ func _spots() -> void:
 	var sheet := Image.create(1920, 540 * ((row.size() + 1) / 2), false, Image.FORMAT_RGB8)
 	for r in row.size(): sheet.blit_rect(row[r], Rect2i(0, 0, 960, 540), Vector2i(r % 2 * 960, r / 2 * 540))
 	sheet.save_png("res://shots/bergny_ark_%s_%s.png" % [tag, names[1] if names.size() > 1 else "alla"])
+
+
+## Höjder var meter, s -20..1500 och u -60..60, till en rå fil: underlag för kartan och profilen
+func _map() -> void:
+	var f: SnowField = main.field; var out := PackedFloat32Array(); var xs := PackedFloat32Array(); xs.resize(121)
+	for s in range(-20, 1500):
+		for i in 121: xs[i] = f.center(s) + i - 60
+		out.append_array(f.heights(xs, s))
+	for s in range(-20, 1500): out.append(f.center(s)); out.append(f.half(s))
+	FileAccess.open("res://shots/karta_%s.bin" % tag, FileAccess.WRITE).store_buffer(out.to_byte_array())
