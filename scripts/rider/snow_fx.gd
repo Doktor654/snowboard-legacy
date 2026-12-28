@@ -361,9 +361,10 @@ func slam(h: Dictionary) -> void:
 	if hard: at.y = rider.field.height(at.x, at.z); v = (h.n as Vector3) * 2.0 # stammen skakar av sig, inget moln genom väggen
 	var way := v - n * v.dot(n)
 	way = way.normalized() if way.length() > 0.5 else _axis().slide(n).normalized()
-	if h.size > 1.0 and not hard and rider.ragdoll: # de allra hårdaste: molnet följer med kroppen en bit
+	if h.size > 1.2 and not hard and rider.ragdoll: # ett fall högt uppifrån: molnet följer med kroppen en bit, och kantens snö kommer här, inte uppe i luften
 		var with := rider.ragdoll.velocity() * 1.45
 		if with.length() > v.length(): v = with
+		_puff(0.22)
 	_slam_i = 5 - _slam_i
 	_feed(_bursts[_slam_i], at, way * lerpf(0.2, 0.5, a), Vector2(-1, 1), n, v * 0.62, way.cross(n), Vector2(1.6 + 1.6 * a, 2.2 + 5.4 * h.size), Vector2(0.6, 1.0 + 4.2 * h.size), 0.5) # ut åt sidorna: kroppen ska synas i mitten
 	for k: String in _bursts[_slam_i]:
