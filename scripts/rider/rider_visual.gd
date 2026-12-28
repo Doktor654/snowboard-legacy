@@ -49,6 +49,8 @@ var _twist_v := 0.0
 var _last_steer := 0.0
 var _pivot := 0.0
 var _edge := 0.0
+var _edge0 := 0.0 ## Kantningen i avstampet
+var _carry := {} ## Svängposerna i avstampet, följer med ut i luften
 var _land := 0.0
 var _wobble := 0.0
 var _stoked := 0.0
@@ -375,6 +377,7 @@ func _targets() -> Dictionary:
 			_mix(g, ("eurocarve" if (rider.laid_side > 0.0) == lead_l else "layback") + sx, smoothstep(0.0, 1.0, rider.laid))
 			if rider.brake > 0.05:
 				_mix(g, ("carve_heel" if (rider.brake_side > 0.0) == lead_l else "carve_toe") + sx, rider.brake)
+			_carry = g.duplicate(); _carry.erase("ride" + sx); _carry.erase("tuck" + sx) # svängen, som den såg ut på snön
 			_mix(g, "stoked" + sx, smoothstep(0.0, 0.3, _stoked) * smoothstep(1.0, 0.85, _stoked) * (1.0 - a) * 0.9)
 			_mix(g, "crouch" + sx, rider.crouch)
 			_mix(g, "land" + sx, _land * 0.8)
@@ -386,7 +389,9 @@ func _targets() -> Dictionary:
 			var sr := clampf(rider.spin_rate / 6.0, -1.0, 1.0)
 			_mix(g, ("spin_l" if (sr > 0.0) == lead_l else "spin_r") + sx, absf(sr) * 0.9)
 			_mix(g, "flip" + sx, clampf(absf(rider.flip_rate) / 5.0, 0.0, 1.0) * 0.85)
-			_mix(g, "pop" + sx, _pop)
+			for n: String in _carry: # kroppen står kvar i svängen och släpper mjukt
+				if n.ends_with("_sw") != lead_l: _mix(g, n, _carry[n] * rider.hold * rider.t.loosen_pose)
+			_mix(g, "pop" + sx, _pop * (1.0 - 0.5 * rider.hold * minf(absf(_edge0) * 4.0, 1.0)))
 			if rider.grab != RiderInput.Grab.NONE:
 				g.clear()
 				var n: String = "grab_" + GRABS[rider.grab]
@@ -398,6 +403,7 @@ func _targets() -> Dictionary:
 				_mix(g, "ride" + sx, (0.35 - rider.land_eta) / 0.35 * 0.7)
 				_press_pose(g, lead_l, sx)
 		RiderBody.State.GRIND:
+			_carry.clear()
 			var sl := absf(sin(rider.grind.turn))
 			g["grind" + sx] = 1.0 - sl
 			g["slide" + sx] = sl
@@ -589,10 +595,13 @@ func _place(dt: float) -> void:
 	var e := rider.lean * 0.62 if rider.state == RiderBody.State.GROUND else (rider.grind.balance * 0.4 if rider.state == RiderBody.State.GRIND else 0.0)
 	if rider.state == RiderBody.State.GROUND:
 		e += rider.brake * rider.brake_side * -0.32 + rider.slip * 0.4
+	if rider.state == RiderBody.State.AIR: e = _edge0 * rider.hold # samma lutning som på snön, släpper mjukt
+	else: _edge0 = _edge
 	if rider.laid > 0.0: e = lerpf(e, rider.laid_side * (0.96 if (rider.laid_side > 0.0) == rider.lead_left() else 0.87), smoothstep(0.0, 1.0, rider.laid))
 	_edge = lerpf(_edge, e, 1.0 - exp(-16.0 * dt))
 	var travel := RiderBody.yaw_dir(rider.heading)
-	var axis := (travel - up * travel.dot(up)).normalized() if rider.state != RiderBody.State.AIR else -Basis(q).z
+	if rider.state == RiderBody.State.AIR: travel = Quaternion(rider.air_right, lerpf(rider.prev_flip, rider.flip, f)) * travel # samma axel som på snön, följer bara med i en flip
+	var axis := (travel - up * travel.dot(up)).normalized()
 	if absf(_edge) > 0.001:
 		q = Quaternion(axis, _edge) * q
 		pos += up * 0.135 * absf(sin(_edge))

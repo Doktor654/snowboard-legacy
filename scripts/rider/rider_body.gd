@@ -97,7 +97,12 @@ var _plant_q := Quaternion.IDENTITY
 var in_pipe := false ## På väg upp ur ravinen och ner på väggen igen
 var _turn := 0.0 ## Så mycket av ravinens vridning som är kvar
 var _turn_rate := 0.0
+var hold := 0.0 ## Så mycket av hållningen från avstampet som är kvar, 1 -> 0 under flykten
+var prev_flip := 0.0
+var _off0 := 0.0 ## Så vriden stod brädan mot färden i avstampet
+var _lean0 := 0.0 ## Kantvinkeln i avstampet
 var _kept := false ## Vinkeln från avstampet hålls tills spelaren vrider själv
+var _undo := false ## Spelaren vrider emot i luften (shifty): då vill man hem till rakt igen
 var _flip_armed := false
 var _air_tick := 0
 var _air_peak := 0.0
@@ -155,6 +160,7 @@ var _last_yaw := 0.0
 var _lean_v := 0.0
 var _up_left := 0.0 ## tid kvar efter en bail då åkaren vänds nedför
 var _brake_v := 0.0
+var _skid := 0.0 ## 1 -> 0 efter en vriden landning
 var _ease := 0.0 ## Tid kvar av mjuk fartändring efter landning
 var _ease_rate := 0.0
 var _ease_push := 0.0
@@ -192,7 +198,7 @@ func place(pos: Vector3, yaw: float, sw := false) -> void:
 	_go(State.GROUND)
 	cur_q = _ground_q()
 	prev_q = cur_q; prev_pos = global_position; prev_recover = recover
-	yaw_rate = 0.0; wind = 0.0; _lean_v = 0.0; _brake_v = 0.0; _ease = 0.0; _up_left = 0.0
+	yaw_rate = 0.0; wind = 0.0; _lean_v = 0.0; _brake_v = 0.0; _ease = 0.0; _up_left = 0.0; _skid = 0.0
 	deep = in_powder_at(global_position); sunk = t.deep_sink * deep; prev_sunk = sunk; _sunk_v = 0.0; nose_up = 0.0
 	plant = 0.0; _turn = 0.0; in_pipe = false
 	laid = 0.0; laid_time = 0.0; slash = 0.0; _slash_ok = true; _bonk_wait = 0.0
@@ -353,7 +359,10 @@ func _ground(dt: float) -> void:
 	tuck = lerpf(tuck, want_tuck, 1.0 - exp(-7.0 * dt))
 	if brake < 0.05 and absf(steer_s) > 0.1:
 		brake_side = -signf(steer_s)
-	_brake_v += (196.0 * (want_brake - brake) - 28.0 * _brake_v) * dt
+	if want_brake > brake: _skid = 0.0
+	_skid = move_toward(_skid, 0.0, dt / 0.6)
+	var bw := lerpf(14.0, t.skid_out, minf(_skid * 1.5, 1.0)) # efter en vriden landning glider brädan rätt, den slår inte tillbaka
+	_brake_v += (bw * bw * (want_brake - brake) - 2.0 * bw * _brake_v) * dt
 	brake = clampf(brake + _brake_v * dt, 0.0, 1.0)
 	if not inp.enabled: # i mål: glid ut och stanna med en slängig sladd
 		brake = lerpf(brake, 0.85 if spd > 0.8 else 0.0, 1.0 - exp(-4.0 * dt))
@@ -400,7 +409,7 @@ func _ground(dt: float) -> void:
 	deep = in_powder if field.deep > 0.0 else 0.0
 	var d := lerpf(t.drag, t.drag_tuck, maxf(tuck, charge * 0.7)) + (t.deep_drag if field.deep > 0.0 else t.powder_drag) * in_powder
 	var ss := sin(slip)
-	var loss := t.friction + d * spd * spd + t.scrub * ss * ss * spd * 2.0 + t.brake_decel * brake + t.butter_drag * press * (1.0 + absf(sin(swing)))
+	var loss := t.friction + d * spd * spd + t.scrub * ss * ss * spd * 2.0 + t.brake_decel * brake * bw / 14.0 + t.butter_drag * press * (1.0 + absf(sin(swing)))
 	# skjuter ifrån tills farten är uppe: nedför av sig själv, spaken framåt ger mer och hjälper även på plan mark
 	var go := 1.0 if inp.steer.y < -0.3 else 0.6 * smoothstep(1.0, 2.2, pull.dot(fwd))
 	if inp.enabled and want_brake < 0.05 and press < 0.1:
@@ -585,6 +594,7 @@ func _wall(g: SnowField.Gully, side: float, p: Vector3, v: Vector3) -> Vector2:
 
 ## Handplant: handen sätts på kanten, brädan svänger upp över huvudet, och så ner på väggen igen
 func _plant_step(dt: float) -> void:
+	hold = 0.0; lean = 0.0; prev_flip = flip
 	plant += dt; air_time += dt; grab_time += dt; land_eta = 2.0
 	spin_rate = 0.0; flip_rate = 0.0
 	var d := clampf(_turn_rate * dt, -absf(_turn), absf(_turn)); air_yaw += d; _turn -= d
@@ -626,8 +636,10 @@ func _take_off(v: Vector3) -> void:
 	air_time = 0.0
 	land_eta = 9.0
 	_air_peak = 0.0
+	_off0 = brake * brake_side * SKID
 	brake = 0.0; revert_t = 0.0; slip = 0.0; swing = 0.0
-	from_rail = false; _kept = false
+	from_rail = false; _kept = false; _undo = false
+	hold = 1.0; _lean0 = lean; prev_flip = 0.0; _skid = 0.0
 	_go(State.AIR)
 	_predict()
 	took_off.emit()
@@ -657,7 +669,9 @@ func _air(dt: float) -> void:
 		charge = move_toward(charge, 0.0, dt * 4.0)
 	crouch = lerpf(crouch, 0.0, 1.0 - exp(-6.0 * dt))
 	steer_s = lerpf(steer_s, 0.0, 1.0 - exp(-6.0 * dt))
-	lean = lerpf(lean, 0.0, 1.0 - exp(-5.0 * dt))
+	# lutningen från snön följer med ut och släpper mjukt över hela flykten, klar till landningen
+	hold = minf(hold, 1.0 - smoothstep(t.loosen_from, 1.0, air_time / clampf(air_time + land_eta, 0.35, t.loosen_time)))
+	lean = _lean0 * hold
 	_lean_v = 0.0; _brake_v = 0.0
 	tuck = lerpf(tuck, 0.0, 1.0 - exp(-6.0 * dt))
 
@@ -711,15 +725,20 @@ func _rotate_air(dt: float) -> void:
 		win = PI * 0.5 + 0.1
 	if free_f > 0.5:
 		flip_rate = _aim(flip, flip_rate, 0.0, TAU, t.flip_max, t.flip_help, dt)
-	_kept = free > 0.5 and not across and absf(se) >= SKID_MIN and (_kept or _keeps_angle(se))
+	if absf(inp.steer.x) > 0.3 and inp.steer.x * spin_rate > 0.0 and absf(spin_rate) > 0.3: _undo = true
+	_kept = free > 0.5 and not across and (not (in_pipe or _undo) or absf(se) >= SKID_MIN) and (_kept or _keeps_angle(se))
 	var keep := _kept
 	if free > 0.5 and not from_rail and not keep:
 		spin_rate = _aim(spin, spin_rate, se - spin, PI, spin_cap, t.spin_help, dt)
+	elif keep and not in_pipe: # löper den längre än en sladd klarar bromsas den mjukt, men aldrig bakåt
+		var most := maxf(deg_to_rad(t.keep_angle_deg) - absf(spin), 0.0) * t.spin_drag / (1.0 - exp(-t.spin_drag * clampf(land_eta, 0.1, 3.0)))
+		if absf(spin_rate) > most and signf(spin_rate) == signf(spin): spin_rate = lerpf(spin_rate, most * signf(spin_rate), 1.0 - exp(-6.0 * dt))
 	var calm_f := 1.0 if absf(flip_rate) < 0.6 and absf(fe) < 0.5 else 0.0
 	if not keep:
 		_assist_axis(true, se, win, near * free, dt)
 	_assist_axis(false, fe, win, maxf(near, calm_f * 0.4) * free_f, dt)
 	spin += spin_rate * dt
+	prev_flip = flip
 	flip += flip_rate * dt
 
 
@@ -733,15 +752,14 @@ func _across() -> bool:
 	return false
 
 
-## Vriden bräda i avstampet utan egentlig spin: den ska hålla sin vinkel hela vägen, inte rätas upp.
-## off = vinkel mot närmaste rena landning. Riktigt små fel får landningshjälpen fortfarande städa.
+## Vriden bräda i avstampet utan egentlig spin: den ska hålla sin vinkel hela vägen, inte rätas upp, hur lite den än är vriden.
+## off = vinkel mot närmaste rena landning.
 func _keeps_angle(off: float) -> bool:
-	if from_rail or absf(off) < SKID_MIN:
+	if from_rail or absf(off) < deg_to_rad(1.0) and absf(spin_rate) < 0.1:
 		return false
 	var left := clampf(land_eta, 0.0, 3.0)
 	var total := spin + spin_rate * (1.0 - exp(-t.spin_drag * left)) / t.spin_drag
-	var lim := t.keep_angle_deg
-	return maxf(absf(total), absf(spin)) < deg_to_rad(lim)
+	return maxf(absf(total), absf(spin)) < deg_to_rad(t.coast_deg)
 
 
 func _rot_step(r: float, target: float, amount: float, accel: float, dt: float) -> float:
@@ -813,10 +831,12 @@ func landing_error(n: Vector3, only_tilt := false) -> float:
 
 func _land(y: float, n: Vector3) -> void:
 	var held := grab != RiderInput.Grab.NONE
-	# landar i samma vridna vinkel som i avstampet: det blir en sladd, inte ett fel
+	# landar i samma vridna vinkel som i avstampet: det blir en sladd, inte ett fel. Färden fortsätter dit den var på väg
 	var flat := velocity - n * velocity.dot(n)
+	var skew := _nearest(dir_yaw(-Basis(cur_q).z) - dir_yaw(flat), PI)
 	var skid := flat.length() > 1.5 and not from_rail and (_kept or absf(spin) < deg_to_rad(t.keep_angle_deg)) \
-		and absf(_nearest(dir_yaw(-Basis(cur_q).z) - dir_yaw(flat), PI)) >= SKID_MIN
+		and (absf(skew) >= SKID_MIN or absf(skew) > deg_to_rad(1.5) and skew * (_off0 + spin) > 0.0)
+	if skid and absf(skew) < SKID_MIN: skew = signf(skew) * minf(absf(skew), absf(_off0 + spin)) # bara det man själv vridit, inte att marken böjt av färden
 	var err := rad_to_deg(landing_error(n, skid))
 	global_position.y = y
 	var impact := -velocity.dot(n)
@@ -845,10 +865,10 @@ func _land(y: float, n: Vector3) -> void:
 		switch_stance = absf(angle_difference(hn, travel)) > PI * 0.5
 		heading = wrapf(hn + (PI if switch_stance else 0.0), -PI, PI)
 		if skid:
-			var off := angle_difference(travel, heading)
+			var off := skew
 			brake_side = signf(off)
 			brake = minf(absf(off) / SKID, 1.0)
-			_brake_v = 0.0
+			_brake_v = 0.0; _skid = 1.0
 			heading = wrapf(heading - brake * brake_side * SKID, -PI, PI)
 	ground_n = n
 	velocity = vp
