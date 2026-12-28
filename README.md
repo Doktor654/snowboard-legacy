@@ -28,7 +28,7 @@ Tangentbord: WASD, IJKL (höger spak), Q/E, U (RB), Space, F, T, R, Esc.
 
 ## Banor
 
-- **The Hill:** backen med park och rails.
+- **The Hill:** backen med park och rails, långa räcken och två megahopp på slutet: Morfar och Gammelmorfar.
 - **Slaskköping by Night:** street i stan på natten.
 - **Berget:** 1 400 m opistat med djupsnö. Kuddar till vänster, ravin i mitten, lugnt till höger, sedan klippan, skogen och hoppet över stugan. I slutet av ravinen finns en hemlig snötunnel på höger sida.
 
@@ -94,6 +94,7 @@ Tryck **F1** i spelet, dra i värdet och spara. Panelen sparar för dig. Standar
 - `sh tools/shot.sh tour|ui|detail|poses|snow` tar skärmbilder till `shots/`
 - `python tools/make_world.py` (snö, sprut, material), `python tools/make_textures.py`, `python tools/make_audio.py sfx|slask|ratta|hagel`
 - `tools/blender/rider.py`, `props.py` bygger modellerna
+- `tools/make_hill.py` bestämmer The Hills form, hopp och räcken (`data/course.json`). Kör sedan `tools/export_rails.gd` och `tools/blender/hill_rails.py`. `tools/make_mega.py` och `tools/blender/hill_mega.py` gör det som står vid megahoppen. Byggs banan om så att gamla spöken inte passar: höj `layout` i `Course.LIST`.
 - `tools/make_back.py`, sedan `tools/blender/back.py` ritar och bygger sakerna på ryggen
 - `tools/blender/rides.py` bygger brickan, dörren, strykbrädan och skylten (`rides.glb`), `tools/prints_rides.py` ritar dem, `tools/graffiti_rides.py` ritar deras spår och `tools/make_ride_audio.py` deras grindljud (avslagna, se `scripts/rider/rides.gd`)
 - `sh tools/export.sh` bygger exe-filen (kräver exportmallar i `.export_templates/`)
