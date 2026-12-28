@@ -54,7 +54,7 @@ const SPOTS := [
 	["glantan", Vector3(-3, 3, 1162), Vector3(-17, 3, 1134), 60.0], ["stugan", Vector3(12, 5, 1250), Vector3(-8, 4, 1218), 62.0], ["sista", Vector3(8, 4, 1322), Vector3(-13, 4, 1290), 60.0],
 	["kron", Vector3(-12, 9, 876), Vector3(-22, 14, 864), 60.0], ["kron2", Vector3(-3, 12, 872), Vector3(6, 13, 865), 60.0],
 	["lapp1", Vector3(-15, 3, 1008), Vector3(-17, 2, 1034), 60.0], ["lapp2", Vector3(-15, 3, 1104), Vector3(-16, 3, 1134), 60.0], ["lapp3", Vector3(-10, 4, 1252), Vector3(-13, 3, 1290), 60.0], ["lapp4", Vector3(-20, 3, 922), Vector3(-20, 2, 945), 60.0],
-	["kudde2", Vector3(-1, 4, 528), Vector3(-10, 1, 512), 60.0], ["lapp5", Vector3(-14, 3, 24), Vector3(-13, 1, 45), 60.0], ["lapp6", Vector3(-4, 3, 1062), Vector3(-17, 2, 1036), 60.0],
+	["kudde2", Vector3(-8, 3, 536), Vector3(-15, 1, 516), 60.0], ["lapp5", Vector3(-14, 3, 24), Vector3(-13, 1, 45), 60.0], ["lapp6", Vector3(-4, 3, 1062), Vector3(-17, 2, 1036), 60.0],
 	["sjon", Vector3(4, 7, 1340), Vector3(-4, 0, 1450), 62.0], ["is", Vector3(12, 2, 1400), Vector3(-10, 1, 1440), 62.0], ["start", Vector3(10, 4, -14), Vector3(-6, 0, 20), 62.0]]
 
 func _spots() -> void:

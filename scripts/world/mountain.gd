@@ -180,20 +180,23 @@ func _drift(d: SnowField.Drift) -> void:
 ## Stenen under kudden sticker fram på framsidan
 func _pillow(p: SnowField.Pillow) -> void:
 	if p.h < 1.9: return
-	var m := _tile(p.s); var c := field.center(p.s) + p.u; var a := -1.05 + rng.randf_range(0.0, 0.2)
-	while a < 0.85: # stora block under snölocket, samma som i klipporna
-		var a1 := minf(a + rng.randf_range(0.24, 0.52), 1.05); var out := rng.randf_range(0.0, 0.7); var tall := rng.randf_range(0.42, 0.78); var lean := rng.randf_range(-0.16, 0.16); var tone := _stone().darkened(rng.randf() * 0.08)
+	var m := _tile(p.s); var c := field.center(p.s) + p.u; var a := -0.98; var lip: Array[Vector3] = []; var high := rng.randf_range(0.54, 0.62)
+	while a < 0.9: # breda block tätt ihop under snölocket, samma sten som i klipporna, och en enda snökant över alla
+		var a1 := minf(a + rng.randf_range(0.32, 0.62), 0.98); if a1 > 0.8: a1 = 0.98
+		var out := rng.randf_range(0.18, 0.80); var tall := high + rng.randf_range(-0.12, 0.10); var tone := _stone().darkened(rng.randf() * 0.08)
 		var top: Array[Vector3] = []; var low: Array[Vector3] = []; var cut := [0.0, rng.randf_range(0.22, 0.42), rng.randf_range(0.58, 0.80), 1.0]
 		for i in 4:
 			for row in 2:
-				var q := lerpf(a, a1, cut[i] if row else lerpf(0.10, 0.88, cut[i])); var b := sin(q) * p.w * 0.95; var o := p.front * (cos(q) * 0.97 + 0.10)
-				var f := o * (1.0 if row else 0.82) + out + (0.18 if i in [1, 2] else 0.0); var foot := field.height(c + b, -(p.s + o + 0.5))
-				(low if row else top).append(Vector3(c + b, foot - 0.5 if row else foot + p.h * (tall + lean * (cut[i] - 0.5) * 2.0) * maxf(cos(q * 1.36), 0.12), -(p.s + f)))
+				var q := lerpf(a, a1, lerpf(-0.02, 1.02, cut[i]) if row else lerpf(0.03, 0.97, cut[i])); var b := sin(q) * p.w * 0.95; var o := p.front * (cos(q) * 0.97 + 0.10)
+				var f := o * (1.0 if row else 0.86) + out + (0.20 if i in [1, 2] else 0.0); var foot := field.height(c + b, -(p.s + o + 0.5))
+				(low if row else top).append(Vector3(c + b, foot - 0.5 if row else foot + p.h * tall * maxf(cos(q * 1.36), 0.16), -(p.s + f)))
 		var to := Vector3(sin((a + a1) * 0.5) * 0.7, 0, -1).normalized()
 		for i in 3: _quad_to(m, low[i], low[i + 1], top[i + 1], top[i], to, tone.darkened([0.0, 0.10, 0.22][i]))
 		_quad_to(m, low[0] + Vector3.BACK * 1.2, low[0], top[0], top[0] + Vector3.BACK * 1.2, Vector3.LEFT, tone.lightened(0.05)); _quad_to(m, low[3], low[3] + Vector3.BACK * 1.2, top[3] + Vector3.BACK * 1.2, top[3], Vector3.RIGHT, tone.darkened(0.30))
 		for i in 3: _quad_to(m, top[i] + Vector3.BACK * 1.2, top[i], top[i + 1], top[i + 1] + Vector3.BACK * 1.2, Vector3.UP, tone)
-		snow_.shelf(top, 1.1, to); a = a1 - 0.03
+		lip.append(top[0].lerp(top[1], 0.5)); lip.append(top[2].lerp(top[3], 0.3)); a = a1
+	lip[0] = lip[0].lerp(lip[1], -0.4); lip[-1] = lip[-1].lerp(lip[-2], -0.4)
+	snow_.shelf(lip, 1.5, Vector3.FORWARD)
 
 
 ## Hällar i dalsidorna: långa bergväggar i skikt som vetter ner mot åket, med backens snö ovanpå. Alltid utanför kanterna.
