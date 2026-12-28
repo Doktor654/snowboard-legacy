@@ -377,6 +377,11 @@ func _ground(dt: float) -> void:
 		var ad := angle_difference(heading, dir_yaw(fall))
 		if fall.length() > 0.02 and absf(ad) > 0.6:
 			heading += ad * (1.0 - exp(-1.6 * dt))
+	elif spd < 1.5 and x * steer_s > 0.0 and inp.steer.y < 0.35 and not butter and not inp.jump: # står nästan still på tvären och styr nedför: kliv runt, annars tar det flera sekunder
+		var fall := Vector3(n.x, 0, n.z)
+		var ad := angle_difference(heading, dir_yaw(fall))
+		if fall.length() > 0.02 and absf(ad) > 0.6 and (ad * x < 0.0 or absf(ad) > PI * 0.5): # dit spaken pekar, även långa vägen runt
+			heading -= absf(ad) * (1.0 - exp(-1.6 * dt)) * x * (1.0 - smoothstep(0.5, 1.5, spd))
 	heading = wrapf(heading, -PI, PI)
 	revert_t = move_toward(revert_t, 0.0, dt / t.revert_time)
 	if inp.revert_pressed and revert_t <= 0.0 and not butter:
@@ -638,6 +643,7 @@ func _take_off(v: Vector3) -> void:
 	land_eta = 9.0
 	_air_peak = 0.0
 	_off0 = brake * brake_side * SKID
+	_air_tick = 0 # annars beror landningshjälpens takt på alla hopp tidigare i åket
 	brake = 0.0; revert_t = 0.0; slip = 0.0; swing = 0.0
 	from_rail = false; _kept = false; _undo = false
 	hold = 1.0; _lean0 = lean; prev_flip = 0.0; _skid = 0.0

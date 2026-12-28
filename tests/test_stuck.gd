@@ -26,7 +26,7 @@ func run() -> void:
 		var gap := rider.global_position.y - rider.field.height(rider.global_position.x, rider.global_position.z)
 		if gap < -0.15: check(false, "under snön vid s=%.0f" % s)
 	print("  längsta stillestånd %.1f s" % worst)
-	check(worst < 2.8, "fastnar aldrig i skogen")
+	check(worst < 1.8, "fastnar aldrig i skogen: styr man nedför från stillastående kommer man loss direkt (%.1f s)" % worst)
 	await at(262, 17.5, 12.0) # containern på 282
 	await secs(4.0)
 	check(rider.speed() > 1.0 or rider.waiting, "kommer loss från container")
