@@ -56,7 +56,8 @@ func _run(seed_: int) -> void:
 			if r.score() > int(best.get(r.info.name, 0)): best[r.info.name] = r.score()
 			var p := r.global_position; var h := f.height(p.x, p.z)
 			deep = maxf(deep, h - p.y); var o := absf(p.x - f.center(-p.z)) - f.half(-p.z)
-			if o > maxf(out, 2.0): where[r.info.name] = "s%.0f %.1f m ut, +%.1f, %.0f m/s %s" % [-p.z, o, p.y - h, r.speed(), RiderBody.State.keys()[r.state]]
+			if r.done: o -= 10.0 # efter mål bromsar man på tvären och får glida ut i kanten av målområdet
+			if o > maxf(out, 2.0): where[r.info.name] = "s%.0f %.1f m ut, +%.1f, %.0f m/s %s%s" % [-p.z, o, p.y - h, r.speed(), RiderBody.State.keys()[r.state], " efter mål" if r.done else ""]
 			out = maxf(out, o)
 			if r.state == RiderBody.State.BAIL:
 				if not from.has(r): from[r] = p.y
