@@ -1172,18 +1172,26 @@ func do_bail(cause: String) -> void:
 		_bail_off = global_position - ragdoll.center()
 
 
+## Nära snön: då hugger kanten när man kraschar. Högt uppe finns ingen snö att spruta eller höra.
+func near_snow() -> bool:
+	return global_position.y - field.height(global_position.x, global_position.z) < 0.7
+
+
 func _bail(dt: float) -> void:
 	bail_left -= dt
 	if ragdoll and ragdoll.active: # åkaren är där kroppen är
 		_bail_off = _bail_off.lerp(Vector3(0, -0.25, 0), 1.0 - exp(-4.0 * dt))
 		if ragdoll.rest > 0.0: bail_left += ragdoll.rest; ragdoll.rest = -1.0 # bara en gång per krasch
+		if ragdoll.falling: bail_left = t.bail_time # tiden går först när kroppen har tagit i
 		if ragdoll.tumbling: bail_left = maxf(bail_left, 0.5) # först när den slutat rulla
+		elif ragdoll.gap > 0.4 and ragdoll.velocity().length() > 3.0: bail_left = maxf(bail_left, 0.5) # studsade högt: res dig inte i samma stund som du landar
 		ragdoll.left = bail_left
 		var p := ragdoll.center() + _bail_off
 		var gy := field.height(p.x, p.z)
 		velocity = ragdoll.velocity()
 		global_position = Vector3(p.x, maxf(p.y, gy), p.z)
-		if bail_left <= 0.0 and ragdoll.center().y - field.height(ragdoll.center().x, ragdoll.center().z) < 0.7:
+		var stuck := bail_left < -2.0 and velocity.length() < 1.0 or bail_left < -6.0 or ragdoll.time > 15.0 # ligger på något ovanför snön: res dig ändå
+		if bail_left <= 0.0 and (stuck or ragdoll.center().y - field.height(ragdoll.center().x, ragdoll.center().z) < 0.7):
 			var gn := field.normal(p.x, p.z)
 			global_position.y = gy
 			ground_n = gn

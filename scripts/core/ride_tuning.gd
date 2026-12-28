@@ -97,6 +97,8 @@ extends Resource
 @export_range(0.0, 1.0, 0.01) var slam_roll := 0.55 ## Så mycket av farten blir rullning efter en smäll, rad/s per m/s
 @export_range(0.0, 1.0, 0.01) var slam_loose := 0.8 ## Hur slapp kroppen blir precis efter en hård smäll
 @export_range(0.0, 0.8, 0.05) var slam_rest := 0.2 ## De värsta smällarna: så mycket längre ligger man kvar, sekunder
+@export_range(4.0, 20.0, 0.5) var slam_sink := 8.0 ## Fortare än så rakt in i snön tar snön emot hela kroppen på en gång, m/s
+@export_range(3.0, 15.0, 0.5) var bail_fall := 7.0 ## Skydd: så länge får ett fall vara innan tiden börjar gå ändå, sekunder
 @export_subgroup("Tomahawk") # Riktigt hög fart: hjular runt nerför backen, bräda-huvud-bräda-huvud, tills farten är slut
 @export_range(8.0, 40.0, 0.5) var toma_from := 19.5 ## Från den här farten längs snön, m/s
 @export_range(10.0, 45.0, 0.5) var toma_full := 25.0 ## Och här är den som längst

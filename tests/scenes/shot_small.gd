@@ -2,6 +2,7 @@ extends TestHarness
 ## Smällarna när man slår i sig: samma krascher varje gång, så att gammalt och nytt går att jämföra.
 ## small:mat (och :gata_mat) skriver ut siffror, kan köras --headless. small:film (:gata_film) är för --write-movie, med ljud i filen.
 ## small:sida är samma krascher med en kamera bredvid. toma i namnet = höga farter (small:toma_film, small:berg_toma_sida ...).
+## small:mega_film / mega_sida är megahoppen på The Hill: ett fall högt uppifrån och en volt som inte hinner runt.
 ## RAD=1 skriver ut kroppens bana, FRO=n byter slumpfrö, BARA="snurr 14,träd 15" tar bara de krascherna.
 var side: Camera3D
 var cam_: Camera3D
@@ -32,10 +33,10 @@ func _physics_process(dt: float) -> void:
 			if a.length() > 1.2: _log.append([r.time, n, a.length(), a.normalized().dot(up), p.y - rider.field.height(p.x, p.z), a])
 		_v[n] = v
 	com = r.velocity()
-	if OS.has_environment("RAD") and int(roundf(r.time * 120.0)) % 4 == 1 and r.time < (3.5 if part.contains("toma") else 1.0):
+	if OS.has_environment("RAD") and int(roundf(r.time * 120.0)) % 4 == 1 and r.time < (6.0 if part.begins_with("mega") else (3.5 if part.contains("toma") else 1.0)):
 		var c: RigidBody3D = r.body.chest; var hp: RigidBody3D = r.body.hips; var up := rider.field.normal(c.global_position.x, c.global_position.z)
 		var h := func(q: RigidBody3D) -> float: return q.global_position.y - rider.field.height(q.global_position.x, q.global_position.z)
-		if part.contains("toma"):
+		if part.contains("toma") or part.begins_with("mega"):
 			var cc: Vector3 = r.call("_com"); var fl := (com - up * com.dot(up)).normalized()
 			print("      %.2f h %.2f huvud %.2f bräda %.2f n %5.1f flat %5.1f varv/s %4.1f varv %.2f" % [r.time, cc.y - rider.field.height(cc.x, cc.z), h.call(r.body.head), h.call(r.body.board), com.dot(up), (com - up * com.dot(up)).length(), float(r.call("spin_about", up.cross(fl))) / TAU, r.get("turns")]); return
 		print("      %.2f  com n %5.1f flat %5.1f | bröst h %.2f n %5.1f snurr %4.1f | höft h %.2f n %5.1f | huvud %.2f bräda %.2f" % [r.time, com.dot(up), (com - up * com.dot(up)).length(), h.call(c), c.linear_velocity.dot(up), c.angular_velocity.length(), h.call(hp), hp.linear_velocity.dot(up), h.call(r.body.head), h.call(r.body.board)])
@@ -61,7 +62,7 @@ func crash(n: String, start: Callable) -> void:
 	if OS.has_environment("BARA") and not n in OS.get_environment("BARA").split(","): return
 	_log.clear(); _speed.clear(); _v.clear(); _spin = 0.0; _up = 0.0; _first = -1.0
 	seed(11)
-	if "_rng" in rider.ragdoll: rider.ragdoll.get("_rng").seed = int(OS.get_environment("FRO")) if OS.has_environment("FRO") else 11
+	rider.ragdoll.luck = int(OS.get_environment("FRO")) if OS.has_environment("FRO") else 11
 	await start.call()
 	var ok := await until(func() -> bool: return rider.state == RiderBody.State.BAIL, 3.0)
 	print("  == %s%s | bild %d | in %.1f m/s" % [n, "" if ok else " INGEN KRASCH", Engine.get_process_frames(), rider.bail_from.length()])
@@ -98,6 +99,18 @@ func _fly(v: float, h: float, up: float, sp: float, fl: float, s := 340.0, x := 
 		rider.spin_rate = deg_to_rad(sp) / time; rider.flip_rate = deg_to_rad(fl) / time
 		await ticks(1)
 	if part.begins_with("berg") and rider.state != RiderBody.State.BAIL: rider.do_bail("test") # brant: landningen kan bli för mjuk
+
+
+## Över ett megahopp i full fart. Kraschar efter drop sekunder i luften, eller när brädan når snön snett (sp, fl grader på hela luftfärden)
+func _mega(id: String, drop: float, sp: float, fl: float) -> void:
+	var k: SnowField.Kicker = main.course.kicker_by_id[id]
+	await at(k.lip - (82.0 if k.lip < 900.0 else 86.0), k.x, 27.5)
+	while -rider.global_position.z < k.lip + 1.0: left(0, -0.8); await ticks(1)
+	neutral(); print("    luft från bild %d" % Engine.get_process_frames())
+	while rider.state == RiderBody.State.AIR and rider.air_time < drop:
+		rider.spin_rate = deg_to_rad(sp) / 3.1; rider.flip_rate = deg_to_rad(fl) / 3.1
+		await ticks(1)
+	if rider.state == RiderBody.State.AIR: rider.do_bail("test")
 
 
 ## Friaste hindret bredvid pisten: en punkt framför och riktningen dit
@@ -148,7 +161,10 @@ func run() -> void:
 	if rider.has_signal("slammed"): rider.connect("slammed", func(h: Dictionary) -> void: print("    %.2fs SMÄLL %.1f (%.2f) %s %s %s" % [rider.ragdoll.time, h.power, h.size, h.part, h.way, "" if h.hard == null else "hinder"]))
 	side = Camera3D.new(); side.fov = 46; main.add_child(side)
 	await secs(0.5)
-	if part.begins_with("gata"):
+	if part.begins_with("mega"):
+		await crash("högt uppe", _mega.bind("morfar", 1.0, 140.0, float(OS.get_environment("FL")) if OS.has_environment("FL") else 430.0))
+		await crash("nedslaget", _mega.bind("gammelmorfar", 9.0, 0.0, 285.0))
+	elif part.begins_with("gata"):
 		await crash("räcket", _rail)
 		await crash("snurr 14", _fly.bind(14.0, 1.6, 2.5, 270.0, 0.0, 168.0, -5.0))
 	elif part.contains("toma"):

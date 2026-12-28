@@ -77,7 +77,7 @@ func setup(r: RiderBody, t: Terrain, v: RiderVisual) -> void:
 	fm.initial_velocity_min = 0.2; fm.initial_velocity_max = 0.8
 	_flakes.amount_ratio = 1.0
 	r.landed.connect(_on_land)
-	r.bailed.connect(func(_c: String) -> void: _puff(clampf(r.bail_from.length() / 40.0, 0.1, 0.45))) # kanten hugger, resten kommer med slam()
+	r.bailed.connect(func(_c: String) -> void: if r.near_snow(): _puff(clampf(r.bail_from.length() / 40.0, 0.1, 0.45))) # kanten hugger, resten kommer med slam()
 	r.slammed.connect(slam)
 	r.reverted.connect(func() -> void: _puff(0.35))
 	r.teleported.connect(func() -> void: _joint = {}; _last = Vector3.INF; _burst_t = 0.0)
@@ -361,8 +361,11 @@ func slam(h: Dictionary) -> void:
 	if hard: at.y = rider.field.height(at.x, at.z); v = (h.n as Vector3) * 2.0 # stammen skakar av sig, inget moln genom väggen
 	var way := v - n * v.dot(n)
 	way = way.normalized() if way.length() > 0.5 else _axis().slide(n).normalized()
+	if h.size > 1.0 and not hard and rider.ragdoll: # de allra hårdaste: molnet följer med kroppen en bit
+		var with := rider.ragdoll.velocity() * 1.45
+		if with.length() > v.length(): v = with
 	_slam_i = 5 - _slam_i
-	_feed(_bursts[_slam_i], at, way * lerpf(0.2, 0.5, a), Vector2(-1, 1), n, v * 0.62, way.cross(n), Vector2(1.6 + 1.6 * a, 2.2 + 5.4 * a), Vector2(0.6, 1.0 + 4.2 * a), 0.5) # ut åt sidorna: kroppen ska synas i mitten
+	_feed(_bursts[_slam_i], at, way * lerpf(0.2, 0.5, a), Vector2(-1, 1), n, v * 0.62, way.cross(n), Vector2(1.6 + 1.6 * a, 2.2 + 5.4 * h.size), Vector2(0.6, 1.0 + 4.2 * h.size), 0.5) # ut åt sidorna: kroppen ska synas i mitten
 	for k: String in _bursts[_slam_i]:
 		var p: GPUParticles3D = _bursts[_slam_i][k]
 		_path(p, at, at)

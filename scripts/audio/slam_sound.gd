@@ -23,7 +23,7 @@ func setup(r: RiderBody, sound: Sound) -> void:
 			_players[k].append(p)
 	r.bailed.connect(func(_c: String) -> void: # kanten hugger
 		var v := clampf(r.bail_from.length() / 20.0, 0.0, 1.0)
-		sound.play("revert", 0.25 + 0.5 * v, 0.8)
+		if r.near_snow(): sound.play("revert", 0.25 + 0.5 * v, 0.8)
 		Game.rumble(0.2 + 0.3 * v, 0.2, 0.12))
 	r.slammed.connect(func(h: Dictionary) -> void:
 		hit(h, 1.0)
