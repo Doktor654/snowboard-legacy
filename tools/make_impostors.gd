@@ -1,7 +1,8 @@
 extends Node
 ## Bakar granarnas impostorbilder: sh tools/godot.sh res://tools/make_impostors.tscn (inte --headless, den måste rita)
-## Kör om när trädmodellerna i props.glb eller barrens material ändras.
-## Ger assets/textures/tree_impostor.png (färg + täckning) och tree_impostor_n.png (riktning + barr), en ruta per sort.
+## Kör om när trädmodellerna (trees.glb), snön i treeload.gdshaderinc eller barrens material ändras.
+## Ger assets/textures/tree_impostor.png (färg + täckning) och tree_impostor_n.png (riktning + barr), en ruta per sort
+## i sidled och en rad per snönivå.
 
 const SS := 4 ## Ritas så här många gånger större och skalas ner, för mjuka kanter
 
@@ -10,10 +11,7 @@ func _ready() -> void:
 
 
 func _run() -> void:
-	var root: Node3D = (load("res://assets/models/props.glb") as PackedScene).instantiate()
-	var meshes := {}
-	for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D"): meshes[str(mi.name)] = mi.mesh
-	root.free()
+	var meshes := {}; SnowLoad.trees(meshes, "hill")
 	var cell := Scenery.IMPOSTOR_CELL
 	var vp := SubViewport.new()
 	vp.size = cell * SS; vp.transparent_bg = true; vp.own_world_3d = true
@@ -28,7 +26,7 @@ func _run() -> void:
 	vp.add_child(cam); cam.make_current()
 	var mi := MeshInstance3D.new(); vp.add_child(mi)
 	var shader: Shader = load("res://tools/impostor_bake.gdshader")
-	var out: Array[Image] = [Image.create(cell.x * Scenery.TREE_KINDS.size(), cell.y, false, Image.FORMAT_RGBA8), null]
+	var out: Array[Image] = [Image.create(cell.x * Scenery.TREE_KINDS.size(), cell.y * SnowLoad.LEVELS, false, Image.FORMAT_RGBA8), null]
 	out[1] = out[0].duplicate()
 	for k in Scenery.TREE_KINDS.size():
 		var mesh: Mesh = meshes[Scenery.TREE_KINDS[k]]
@@ -36,21 +34,22 @@ func _run() -> void:
 		print("%s aabb %s  ruta b %.2f h %.2f botten %.2f" % [Scenery.TREE_KINDS[k], mesh.get_aabb(), box.x, box.y, box.z])
 		cam.size = box.y; cam.position = Vector3(0, box.z + box.y * 0.5, 50.0)
 		mi.mesh = mesh
-		for mode in 2:
+		for step in 2 * SnowLoad.LEVELS:
+			var mode := step % 2; var level := step / 2
 			for i in mesh.get_surface_count():
 				var name_ := mesh.surface_get_material(i).resource_name
 				var src := Scenery.material(name_) as ShaderMaterial
 				var m := ShaderMaterial.new(); m.shader = shader
-				for p: String in ["tex", "tint", "frost", "strands"]: m.set_shader_parameter(p, src.get_shader_parameter(p))
+				if name_ != "snowcap": for p: String in ["tex", "tint", "frost", "strands"]: m.set_shader_parameter(p, src.get_shader_parameter(p))
 				m.set_shader_parameter("needle", 1.0 if name_ == "needle" else 0.0)
-				m.set_shader_parameter("mode", mode)
+				m.set_shader_parameter("mode", mode); m.set_shader_parameter("level", float(level)); m.set_shader_parameter("snowy", 1.0 if name_ == "snowcap" else 0.0)
 				mi.set_surface_override_material(i, m)
 			for f in 4: await get_tree().process_frame
 			await RenderingServer.frame_post_draw
 			var img := vp.get_texture().get_image(); img.convert(Image.FORMAT_RGBA8)
 			for h in int(log(SS) / log(2)): img.resize(img.get_width() / 2, img.get_height() / 2, Image.INTERPOLATE_BILINEAR)
 			_unpremultiply(img)
-			out[mode].blit_rect(img, Rect2i(Vector2i.ZERO, cell), Vector2i(k * cell.x, 0))
+			out[mode].blit_rect(img, Rect2i(Vector2i.ZERO, cell), Vector2i(k * cell.x, level * cell.y))
 	out[0].save_png("res://assets/textures/tree_impostor.png")
 	out[1].save_png("res://assets/textures/tree_impostor_n.png")
 	print("klart")

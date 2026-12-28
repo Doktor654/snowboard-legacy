@@ -19,6 +19,7 @@ var ink: MeshInstance3D ## Hoppens tuschlinjer, syns bara i tecknat läge
 static func material(n: String) -> Material:
 	if _mats.has(n):
 		return _mats[n]
+	if n == "snowcap_tree": _mats[n] = SnowLoad.tree_material(_toon); return _mats[n]
 	var s: Dictionary = { # textur, färg, råhet, metall, frost, variation
 		"needle": ["", "33452f", 1.0, 0.0, 0.0, 0.5], "snowcap": ["", "d6dce8", 0.95, 0.0, 0.0, 0.06], "bark": ["bark", "ffffff", 1.0, 0.0, 0.2, 0.0],
 		"rust": ["rust", "ffffff", 0.7, 0.35, 0.05, 0.0], "steel": ["steel", "b9bcc4", 0.45, 0.6, 0.2, 0.0], "paint": ["paint", "6f8a86", 0.7, 0.1, 0.2, 0.0],
@@ -61,6 +62,7 @@ static func set_toon(on: bool) -> void:
 		if n == "impostor":
 			_mats[n].shader = load("res://shaders/impostor_toon.gdshader" if on else "res://shaders/impostor.gdshader")
 			continue
+		if n == "snowcap_tree": _mats[n].shader = SnowLoad.tree_shader(on); continue
 		if n.begins_with("town") or n in ["snowfall", "water", "cave_top", "cave"]:
 			_mats[n].set_shader_parameter("toon", 1.0 if on else 0.0)
 			continue
@@ -90,7 +92,7 @@ static func _impostor() -> ArrayMesh:
 	var m := ShaderMaterial.new()
 	m.set_shader_parameter("albedo_tex", load(TEX + "tree_impostor.png"))
 	m.set_shader_parameter("normal_tex", load(TEX + "tree_impostor_n.png"))
-	m.set_shader_parameter("kinds", float(TREE_KINDS.size()))
+	m.set_shader_parameter("kinds", float(TREE_KINDS.size())); m.set_shader_parameter("levels", float(SnowLoad.LEVELS))
 	m.shader = load("res://shaders/impostor_toon.gdshader" if _toon else "res://shaders/impostor.gdshader")
 	_mats["impostor"] = m
 	var arr := []; arr.resize(Mesh.ARRAY_MAX) # bara uv betyder något, shadern bygger rutan
@@ -107,6 +109,7 @@ static func _impostor() -> ArrayMesh:
 ## Planterar granar. trees = [[sort, Transform3D], ...]. Varje ruta får riktiga granar nära och en impostor per gran
 ## längre bort; Godot tonar mellan dem per ruta (visibility range).
 func plant(trees: Array) -> void:
+	SnowLoad.trees(meshes, course.id)
 	for k: String in TREE_KINDS:
 		var mesh: Mesh = meshes[k]
 		for i in mesh.get_surface_count():
