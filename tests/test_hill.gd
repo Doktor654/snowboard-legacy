@@ -220,7 +220,7 @@ func _slams() -> void:
 		for way: String in ["luft", "nedslag", "efter"]:
 			for f in 3:
 				if not await _send(id, f % 2 == 1): check(false, "%s: kom inte ut i luften" % id); continue
-				rider.ragdoll._rng.seed = f + 1
+				rider.ragdoll.luck = f + 1
 				var g := 0
 				while g < 900 and (rider.air_time < 1.2 if way == "luft" else rider.state == RiderBody.State.AIR and rider.land_eta > 0.03): g += 1; await ticks(1)
 				if way == "efter": await secs(0.35)

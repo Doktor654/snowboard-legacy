@@ -31,7 +31,7 @@ func _hit(h: Dictionary) -> void:
 
 ## En krasch i fart v. Ger [största smällen, varv, tid, antal, tätaste avståndet, avtar kraften, reste sig]
 func _crash(v: float, s: float, frozen: int) -> Array:
-	_hits.clear(); _when.clear(); rider.ragdoll._rng.seed = frozen
+	_hits.clear(); _when.clear(); rider.ragdoll.luck = frozen
 	await at(s, main.field.center(s) + 2.0, v, frozen % 2 == 0)
 	await secs(0.15 + 0.03 * (frozen % 5))
 	rider.do_bail("test"); var t := 0.0

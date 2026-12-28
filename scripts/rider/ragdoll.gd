@@ -60,6 +60,11 @@ var _flat := 0.0 ## Hur länge den legat platt
 var _whirl := 0.0 ## Så mycket fortare delarna får snurra just nu, klingar av
 var _shoves: Array = [] ## Stötar som håller på: [fart, vridning, längd, tid]
 var _rng := RandomNumberGenerator.new() ## Egen slump, så att en krasch inte ändrar något annat i spelet
+var luck := 0 ## Läggs till fröet, så att testerna kan prova samma krasch med annan slump
+var falling := false ## Kraschade högt uppe: klockorna och tomahawken börjar först när kroppen tar i något
+var gap := 0.0 ## Luft mellan snön och den lägsta delen
+var _down := 0.0 ## Tid sedan den tog i
+var _fell := 0.0 ## Så länge föll den. Tas av första smällen, som blir den hårdaste
 var _wait := 0
 var _kick := {} ## Studsen som väntar
 var _mask := 0.0 ## Förra smällen, klingar av: tätt efter märks bara det som är större
@@ -179,6 +184,7 @@ func _joint(j: String, d: Array) -> void:
 ## pose: benens läge i världen. vel: åkarens fart, spin: rotationen den redan har, trip: rotationen när kanten hugger
 func start(pose: Dictionary, vel: Vector3, spin: Vector3, trip: Vector3, wall := Plane()) -> void:
 	cur = _legal(pose)
+	_rng.seed = hash([(cur.board as Transform3D).origin, vel, luck]) # samma krasch blir likadan varje gång, två olika blir aldrig lika
 	if wall.normal != Vector3.ZERO: # armar och bräda kan sticka in i väggen: börja precis utanför, annars skjuts kroppen iväg
 		var into := 0.0
 		for n: String in body:
@@ -207,14 +213,60 @@ func start(pose: Dictionary, vel: Vector3, spin: Vector3, trip: Vector3, wall :=
 		b.angular_velocity = spin
 		b.reset_physics_interpolation()
 	_remember()
-	turns = 0.0; _dug = 0.1; _out = 0.5; _reach = 0.45; _whirl = 0.0; _flat = 0.0; _lap = 0.0; _since = 1.0; _shoves.clear()
+	_out = 0.5; _reach = 0.45; _whirl = 0.0; _since = 1.0; _shoves.clear(); _fell = 0.0
+	falling = wall.normal == Vector3.ZERO and _clear() > 0.5
+	_begin(vel, wall.normal == Vector3.ZERO and not falling)
 	var n := field.normal(com.x, com.z)
-	var fast := (vel - n * vel.dot(n)).length()
-	tumbling = fast >= t.toma_from and wall.normal == Vector3.ZERO
 	if trip != Vector3.ZERO: _shove(-(vel - n * vel.dot(n)) * 0.06, trip, 0.13) # kanten hugger: rotationen växer fram ur bromsen
-	energy = lerpf(0.62, 1.0, smoothstep(t.toma_from, t.toma_full, fast)) if tumbling else 0.0
 	active = true
 	set_physics_process(true)
+
+
+## Kraschen på marken börjar här. Farten just nu avgör om det blir en tomahawk.
+func _begin(vel: Vector3, roll: bool) -> void:
+	var c := _com(); var n := field.normal(c.x, c.z); var fast := (vel - n * vel.dot(n)).length()
+	_down = 0.0; turns = 0.0; _lap = 0.0; _flat = 0.0; _dug = 0.1
+	tumbling = roll and fast >= t.toma_from
+	energy = lerpf(0.62, 1.0, smoothstep(t.toma_from, t.toma_full, fast)) if tumbling else 0.0
+
+
+## Avståndet från snön till den lägsta delen
+func _clear() -> float:
+	var low := 99.0
+	for k: String in body:
+		var p := (body[k] as RigidBody3D).global_position
+		low = minf(low, p.y - field.height(p.x, p.z))
+	return low
+
+
+## Faller fritt tills någon del når snön eller slår i ett hinder. Tiden är ett skydd: ingen blir hängande.
+func _fall() -> void:
+	var hit: bool = _peak.size() > 0 and _peak.hard != null
+	if not hit and _clear() > 0.25 and time < t.bail_fall: return
+	falling = false; _fell = time
+	_begin(velocity(), not hit)
+	_dug = 0.5 # första nedslaget räknas direkt
+
+
+## Rakt in i snön fortare än kroppen tål: snön tar överskottet från hela kroppen på en gång, i samma steg som den når ytan.
+## Annars tvärstannar brädan medan bålen far vidare, och då slits det i lederna. Det snön tog räknas in i smällen.
+func _meet(dt: float) -> void:
+	var c := _com(); var n := field.normal(c.x, c.z)
+	var over := -velocity().dot(n) - t.slam_sink
+	if over <= 0.0: return
+	for k: String in body:
+		var b: RigidBody3D = body[k]; var p := b.global_position
+		if (p.y - field.height(p.x, p.z)) * n.y + b.linear_velocity.dot(n) * dt < 0.05:
+			push(n * over, Vector3.ZERO); _load += n * over; _core += n * over
+			return
+
+
+## Första smällen efter ett långt fall är den hårdaste som finns, vad som än tog i först
+func _from_high(h: Dictionary) -> void:
+	if _fell <= 0.0: return
+	h.size = maxf(h.size, lerpf(0.8, 1.25, smoothstep(0.3, 1.2, _fell)))
+	if _fell > 0.6: rest = maxf(rest, t.slam_rest) if rest >= 0.0 else rest
+	_fell = 0.0
 
 
 func stop() -> void:
@@ -271,11 +323,14 @@ func _physics_process(dt: float) -> void:
 	time += dt
 	prev = cur.duplicate()
 	_feel(dt)
+	if falling: _fall()
+	else: _down += dt
+	_meet(dt)
 	if _kick: _rebound(dt)
 	if tumbling: _tumble(dt)
 	_shove_step(dt)
-	var rise := lerpf(_lift, 2.0, clampf(time / 1.2, 0.0, 1.0)) if not tumbling else 6.0 # ingen krasch kastar upp kroppen högre än farten räcker till
-	var deep := 0.0
+	var rise := lerpf(_lift, 2.0, clampf(_down / 1.2, 0.0, 1.0)) if not tumbling else 6.0 # ingen krasch kastar upp kroppen högre än farten räcker till
+	var deep := 0.0; gap = 99.0
 	_whirl = move_toward(_whirl, 5.0 if tumbling else 0.0, dt * 12.0)
 	for n: String in body:
 		var b: RigidBody3D = body[n]
@@ -287,7 +342,7 @@ func _physics_process(dt: float) -> void:
 			b.angular_velocity = b.angular_velocity.limit_length(top)
 		if h > 0.3 and b.linear_velocity.y > rise:
 			b.linear_velocity.y = rise
-		deep = minf(deep, h)
+		deep = minf(deep, h); gap = minf(gap, h)
 		if h < 0.0: # skyddsnät: tryck upp ur snön med fart, utan att slita i lederna
 			var up := field.normal(p.x, p.z) # räknat mot backen, inte mot lodlinjen
 			b.linear_velocity += up * maxf(0.0, minf(-h * 25.0, 3.0) - b.linear_velocity.dot(up))
@@ -305,7 +360,7 @@ func _physics_process(dt: float) -> void:
 	# muskler: dämpa varje led och håll emot lite mot ett skyddande läge. Slapp efter en smäll, spänd när det är dags att resa sig
 	_loose = move_toward(_loose, 0.0, dt / 0.45)
 	var slack_ := smoothstep(0.0, 0.7, _loose)
-	var tone := lerpf(1.0, 0.45, clampf(time / 0.8, 0.0, 1.0)) * (1.0 - 0.9 * slack_) + 0.8 * smoothstep(0.35, 0.0, left)
+	var tone := lerpf(1.0, 0.45, clampf(_down / 0.8, 0.0, 1.0)) * (1.0 - 0.9 * slack_) + 0.8 * smoothstep(0.35, 0.0, left)
 	var damp := 1.0 - 0.6 * slack_
 	if tumbling: tone = 1.15 * (1.0 - 0.7 * slack_)
 	for j: String in JointLimits.JOINTS:
@@ -408,6 +463,7 @@ func _slam(h: Dictionary) -> void:
 	var legs: bool = h.way == "limbs" and h.hard == null
 	var k := smoothstep(t.slam_soft, t.slam_hard, h.power)
 	h.size = minf(pow(maxf(inverse_lerp(t.slam_soft * 0.5, t.slam_hard, h.power), 0.0), 0.75), 1.25) * (0.55 if legs else 1.0)
+	_from_high(h)
 	_mask_limb = maxf(_mask_limb, h.power)
 	if not legs: _mask = maxf(_mask, h.power)
 	var n: Vector3 = h.n
@@ -444,14 +500,14 @@ func _tumble(dt: float) -> void:
 	if flat.length() > 1.0: turns += spin_about(n.cross(flat.normalized())) * dt / TAU
 	_flat = _flat + dt if c.y - field.height(c.x, c.z) < 0.24 else 0.0 # ligger och glider: den är över
 	_out = lerpf(_out, _reach, 1.0 - exp(-7.0 * dt))
-	if energy < 0.36 or flat.length() < 6.0 or time > t.toma_time or _dug > 1.1 or _flat > 0.28: tumbling = false; energy = 0.0
+	if energy < 0.36 or flat.length() < 6.0 or _down > t.toma_time or _dug > 1.1 or _flat > 0.28: tumbling = false; energy = 0.0
 
 
 ## Ett nedslag: änden som gräver ner sig bromsas av snön. Bromsen verkar där den tar i, så resten av kroppen slungas över.
 ## Sitter den rakt under tyngdpunkten blir det mycket rotation, ligger kroppen platt blir det nästan ingen: rytmen blir ojämn av sig själv.
 func _dig(h: Dictionary) -> void:
 	if _dug < 0.16: return
-	if time > 0.5 and turns - _lap < 0.10: # studsar utan att gå runt: då är det bara att glida klart
+	if _down > 0.5 and turns - _lap < 0.10: # studsar utan att gå runt: då är det bara att glida klart
 		tumbling = false; energy = 0.0; _slam(h); return
 	_dug = 0.0; _lap = turns
 	var n: Vector3 = h.n; var v := velocity(); var flat := v - n * v.dot(n)
@@ -470,6 +526,7 @@ func _dig(h: Dictionary) -> void:
 	_shove(dv, dw, 0.07)
 	_reach = _rng.randf_range(0.0, 0.65); _loose = maxf(_loose, 0.45 * energy) # än utfläkt, än hopkrupen
 	h.size = (0.25 + 0.80 * energy) * lerpf(0.75, 1.0, minf(high, 1.0)); h.way = "tumble"
+	_from_high(h)
 	energy *= t.toma_keep
 	slammed.emit(h)
 
