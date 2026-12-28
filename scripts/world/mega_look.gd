@@ -5,7 +5,7 @@ extends Node3D
 
 const MEN: Array[String] = ["MORFAR", "GAMMELMORFAR"] ## Vilka som sitter där. Tom lista tar bort dem, inget annat hänger på dem
 const SCALE := {"MORFAR": 5.2, "GAMMELMORFAR": 6.4} ## Gubbens storlek mot en människa
-const SEAT := {"MORFAR": Vector2(-30.0, -7.0), "GAMMELMORFAR": Vector2(41.0, -7.0)} ## Fåtöljen: meter i sidled från mitten, meter efter läppen. På hyllan, där det är som plattast, och utanför liften
+const SEAT := {"MORFAR": Vector2(-30.0, -7.0), "GAMMELMORFAR": Vector2(-32.0, -7.0)} ## Fåtöljen: meter i sidled från mitten, meter efter läppen. På hyllan, där det är som plattast. Till vänster: på högra sidan går liften framför
 const PRINT := {"MORFAR": Rect2(0.298, 0.0, 0.404, 0.5), "GAMMELMORFAR": Rect2(0.095, 0.5, 0.81, 0.5)} ## Namnet i mega_snow
 var s: Scenery
 var f: SnowField

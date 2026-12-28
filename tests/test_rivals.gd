@@ -45,7 +45,7 @@ func _run(seed_: int) -> void:
 		r.grind_started.connect(func(g: GrindRail) -> void: grinds[g.id] = grinds.get(g.id, 0) + 1)
 		r.bailed.connect(func(c: String) -> void: causes.append("%s %s s%.0f x%.1f" % [r.info.name, c, r.s(), r.global_position.x]))
 		r.recovered.connect(func() -> void: stood[r.info.name] += 1)
-	var still := 0.0; var here := {}; var best := {}
+	var still := 0.0; var here := {}; var best := {}; var from := {}
 	var n := 0; var t0 := Time.get_ticks_usec()
 	while n < 120 * 110 and not rv.list.all(func(r: Rival) -> bool: return r.done):
 		n += 1
@@ -56,7 +56,10 @@ func _run(seed_: int) -> void:
 			if r.score() > int(best.get(r.info.name, 0)): best[r.info.name] = r.score()
 			var p := r.global_position; var h := f.height(p.x, p.z)
 			deep = maxf(deep, h - p.y); out = maxf(out, absf(p.x - f.center(-p.z)) - f.half(-p.z))
-			if r.state == RiderBody.State.BAIL: high = maxf(high, p.y - h)
+			if r.state != RiderBody.State.BAIL: from.erase(r)
+			else: # hur högt kroppen slängs. Över ett stort hopp är det långt till snön ändå, så det som räknas är hur mycket den stiger efter kraschen
+				if not from.has(r): from[r] = p.y
+				high = maxf(high, minf(p.y - h, p.y - float(from[r])))
 	await until(func() -> bool: return rv.list.all(func(r: Rival) -> bool: return r.state != RiderBody.State.BAIL), 5.0) # två kan krocka precis efter mål
 	for r in rv.list:
 		print("  %-11s %s %.0f s, poäng %d, %d trick, %d fall, s=%.0f" % [r.info.name, "i mål" if r.done else "INTE I MÅL", r.time, r.score(), got[r.info.name], r.bails, r.s()])
@@ -211,6 +214,7 @@ func _free() -> void:
 	for n in 120 * 100:
 		if n > 120 * 60: neutral(); await ticks(1) # spelaren står still på slutet
 		else: await bot.drive()
+		if n == 120 * 60: neutral(); await ticks(3) # annars skjuter en vriden spak i gång åket igen
 		if -rider.global_position.z > main.course.finish_s - 6.0 or n == 120 * 60: main.session.restart_top(); was.clear()
 		if n % 12: continue
 		all += 1

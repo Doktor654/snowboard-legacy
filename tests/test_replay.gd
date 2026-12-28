@@ -123,7 +123,9 @@ func _film() -> void:
 	check(bones.size() == main.vis._rot.size() and main.vis.visible, "kroppen är tillbaka")
 	# samma åk med och utan film ska sluta på samma plats
 	var ends: Array = []
-	for watch: bool in [false, true]:
+	for ride in 3: # första åket är inkörning: det börjar i det som blev kvar av förra provet och jämförs inte
+		var watch := ride == 2
+		if ride == 1: ends.clear()
 		await _hop(stora.s0 - 28.0, stora.x, 21.0, 5.0 - stora.lip); await secs(1.5)
 		if watch:
 			film.start()

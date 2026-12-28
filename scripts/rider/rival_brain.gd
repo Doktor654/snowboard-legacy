@@ -189,7 +189,8 @@ func _ground(s: float, x: float, dt: float) -> void:
 		else: enabled = false
 		return
 	var v := b.speed()
-	if s >= _end: _plan(s, x)
+	var late := spot != null and v > 28.0 and map.megas.size() and s < spot.s0 and absf(spot.x - x) - spot.w > 0.36 * 19.0 / v * 1.5 * (spot.s0 - s) + 1.0 # landade för långt ner och för fort: hinner inte ligga rätt, ta något annat
+	if s >= _end or late: _plan(s, x)
 	if _tick % 8 == 0: _look_around(s, x, v)
 	_dodge = move_toward(_dodge, _dodge_go, dt * 5.0)
 	var set_ := spot != null and s > spot.s0 - 2.0 # på rampen: inget vinglande
@@ -198,6 +199,7 @@ func _ground(s: float, x: float, dt: float) -> void:
 	if _wall_go < INF: aim = _wall_go; look = minf(look, 11.0)
 	var c := b.field.center(s + look); var h := b.field.half(s + look) - 1.4
 	aim = map.through(s, x, s + look, clampf(aim, c - h, c + h))
+	if spot == null or spot.straight < 50.0: aim = map.over(s, x, v, look, aim)
 	if map.finish_s - s < (60.0 if v < 30.0 else 100.0) or s < 14.0 and absf(x - c) < 3.4: aim = clampf(aim, c - 3.2, c + 3.2) # mitt i bågarna
 	var e := angle_difference(b.heading, RiderBody.dir_yaw(Vector3(aim - x, 0, -look)))
 	steer.x = clampf(-e * 2.6, -1.0, 1.0)

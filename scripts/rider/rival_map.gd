@@ -20,6 +20,7 @@ var field: SnowField
 var spots: Array[Spot] = []
 var lips: Array[Vector3] = [] ## s, mitt i sidled, halv bredd (från vänster väg till där snörampen börjar)
 var blocks: Array[Vector4] = [] ## Hinder: från s, till s, mitt, halv bredd
+var megas: Array[Vector3] = [] ## Stora hopp: läpp, mitt i sidled, halv bredd (minus för de som inte är mega)
 var start_s := 0.0
 var finish_s := 0.0
 var end_s := 0.0
@@ -37,6 +38,7 @@ func _init(c: Course, scenery: Node) -> void:
 	_cut()
 	for o in field.shapes:
 		if o is SnowField.Cave: cave = o
+	var mega := field.kickers.any(func(k: SnowField.Kicker) -> bool: return k.title != "") # reglerna för stora hopp gäller bara banor med megahopp
 	for k in field.kickers:
 		if k.ride_on:
 			blocks.append(Vector4(k.s0, k.lip, k.x, k.width + k.side))
@@ -46,7 +48,10 @@ func _init(c: Course, scenery: Node) -> void:
 		o.s1 = k.lip + clampf(k.deck + k.land * 0.6, 8.0, 34.0)
 		o.hard = clampf(k.height / 3.6, 0.0, 1.0)
 		if k.title != "": # i ett megahopp flyger man långt åt det håll man åkte: ligg rakt i god tid
-			o.s1 = k.lip + k.deck + k.land * 0.8; o.straight = 46.0; o.w = k.width * 0.35; o.hard = 0.6
+			o.s1 = k.lip + k.deck + k.land * 0.8; o.straight = 60.0; megas.append(Vector3(k.lip, k.x, k.width)); o.w = k.width * 0.35; o.hard = 0.6
+		elif mega and k.height > 2.0:
+			megas.append(Vector3(k.lip, k.x, -k.width))
+			if k.height > 4.0: o.straight = 30.0; o.w = k.width * 0.4
 		for id: String in c.kicker_by_id:
 			if c.kicker_by_id[id] == k: o.id = id
 		spots.append(o)
@@ -129,6 +134,21 @@ func through(s: float, x: float, s2: float, aim: float) -> float:
 	if cave == null or s2 < cave.roof.x - 26.0 or s > cave.roof.y + 3.0 or absf(x - field.center(s) - cave.mid(s)) > cave.wide(s) + 1.5: return aim
 	var m := field.center(s2) + cave.mid(s2); var r := maxf(cave.wide(s2) - 2.6, 0.4)
 	return clampf(aim, m - r, m + r)
+
+
+## Den som svänger just när snön tar slut flyger snett, långt ut i skogen på de stora hoppen. Håll rakt fram sista biten.
+## Vid ett megahopp bryter hela backen, då gäller det bredvid hoppet också, och nära kanten hellre in mot banan
+func over(s: float, x: float, v: float, look: float, aim: float) -> float:
+	for m: Vector3 in megas:
+		if m.z < 0.0: # vanligt stort hopp: bara den som är på det
+			if s > m.x - 0.8 * v and s < m.x and absf(x - m.y) < -m.z: return x
+			continue
+		if s < m.x - 60.0 or s > m.x + 32.0: continue
+		if absf(x - m.y) < m.z: return x # på rampen
+		var side := signf(x - m.y)
+		var most := x if absf(x - m.y) < 20.0 else x - side * look * 0.12
+		return minf(aim, most) if side > 0.0 else maxf(aim, most)
+	return aim
 
 
 func lane(s: float) -> float:

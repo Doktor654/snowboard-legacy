@@ -27,7 +27,7 @@ func run() -> void:
 
 func _mega_look() -> void:
 	for id: String in ["morfar", "gammelmorfar"]:
-		var k: SnowField.Kicker = main.course.kicker_by_id[id]; var sd := -1.0 if id == "morfar" else 1.0
+		var k: SnowField.Kicker = main.course.kicker_by_id[id]; var sd := signf(MegaLook.SEAT[k.title].x)
 		await at(k.s0 - 60.0, 0)
 		await look(id, Vector3(-sd * 3.0, 3.2, k.s0 - 26.0), Vector3(sd * 4.0, 2.0, k.lip), 62)
 		await look(id + "_stol", Vector3(sd * 12.0, 6, k.lip - 34.0), Vector3(k.x + MegaLook.SEAT[k.title].x, 4, k.lip - 7.0), 58)
@@ -42,7 +42,7 @@ func _all() -> void:
 ## Fast kamera från sidan. Bilderna läggs ihop till en sekvens av shots/h/sekvens.py, åkarens plats i bilden skrivs ut.
 func _side() -> void:
 	DisplayServer.window_set_size(Vector2i(1920, 1080)); await secs(0.2)
-	for a: Array in [["morfar", Vector3(40, 15, 40), Vector3(-4, 1, 36)], ["gammelmorfar", Vector3(-38, 15, 46), Vector3(4, 1, 36)]]:
+	for a: Array in [["morfar", Vector3(40, 15, 40), Vector3(-4, 1, 36)], ["gammelmorfar", Vector3(40, 16, 46), Vector3(-4, 1, 38)]]:
 		if "_" in part and part.get_slice("_", 1) != a[0]: continue
 		var k: SnowField.Kicker = main.course.kicker_by_id[a[0]]; var f: SnowField = main.field
 		var c := Camera3D.new(); main.add_child(c); c.far = 3000; c.fov = 62.0; var o: Vector3 = a[1]; var to: Vector3 = a[2]
@@ -66,7 +66,7 @@ func _film(which: String) -> void:
 		"stora": await _pass("big", 26.0, Vector2.ZERO, 0.0, Vector3(25, 8, 26))
 		"sida":
 			await _pass("morfar", 27.5, Vector2(3, 0), 0.0, Vector3(25, 8, 40))
-			await _pass("gammelmorfar", 26.0, Vector2(0, 2), 0.0, Vector3(-26, 9, 44))
+			await _pass("gammelmorfar", 26.0, Vector2(0, 2), 0.0, Vector3(25, 9, 44))
 			await _rail_pass("trossen", Vector3(9, 2.6, 34))
 		"ake":
 			var bot := RideBot.new(self); var way: Array[Vector2] = [Vector2(570, 0), Vector2(596, 0), Vector2(652, 1.6), Vector2(690, 0), Vector2(1400, 0)]; bot.way = way
@@ -97,7 +97,7 @@ func _pass(id: String, v: float, turns: Vector2, off: float, eye: Vector3) -> vo
 	var k: SnowField.Kicker = main.course.kicker_by_id[id]; var f: SnowField = main.field
 	await at(k.lip - 60.0, k.x + off, v); left(0, -0.8)
 	var c := Camera3D.new(); main.add_child(c); c.far = 3000; c.fov = 48.0; c.position = Vector3(k.x + eye.x, f.height(k.x, -k.lip - eye.z) + eye.y, -k.lip - eye.z)
-	var aim := [Vector3(k.x, f.height(k.x, -k.lip) + 1.0, -k.lip + 8.0)]; c.look_at(aim[0]); c.make_current() # i en lista, annars får funktionen en egen kopia; await secs(0.1); mark(id + "_start")
+	var aim := [Vector3(k.x, f.height(k.x, -k.lip) + 1.0, -k.lip + 8.0)]; c.look_at(aim[0]); c.make_current(); await secs(0.1); mark(id + "_start") # aim i en lista, annars får funktionen en egen kopia
 	var follow := func() -> void:
 		var want := rider.global_position + Vector3(0, 0.5, -3.0)
 		if -rider.global_position.z > k.lip - 12.0: aim[0] = (aim[0] as Vector3).lerp(want, 0.05)
