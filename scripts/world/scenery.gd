@@ -375,6 +375,8 @@ func _forest() -> void:
 			continue
 		if sin(s * 0.045 + side * 2.0) + sin(s * 0.017) > 1.25 and u < 38.0: # gläntor
 			continue
+		if MegaLook.keeps(course, x, s):
+			continue
 		var kind: String = "tree_a" if rng.randf() < 0.5 else ("tree_b" if rng.randf() < 0.6 else "tree_c")
 		var sc := rng.randf_range(0.72, 1.25)
 		var p := Vector3(x, field.height(x, -s) - 0.1, -s)
